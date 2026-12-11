@@ -17,12 +17,14 @@
 #include "core/launcher.h"
 #include "core/shortcuts.h"
 #include "core/settingsstore.h"
+#include "core/sessionaction.h"
 #include "core/shellipc.h"
 #include "core/superkeygrab.h"
 #include "core/theme.h"
 #include "core/windowlist.h"
 #include "desktop/desktopwindow.h"
 #include "panel/calendar.h"
+#include "panel/confirm.h"
 #include "panel/notice.h"
 #include "panel/panel.h"
 #include "quicksettings/quicksettings.h"
@@ -166,6 +168,11 @@ int main(int argc, char *argv[])
         QStringLiteral("command"),
         QStringLiteral("Ask the running shell to run one shortcut id, then exit."),
         QStringLiteral("id"));
+    const QCommandLineOption pinOption(
+        QStringLiteral("pin"),
+        QStringLiteral("Pin a command to the first free slot of the task bar, then exit. "
+                       "The bar's own menu writes the same store; the build uses this one."),
+        QStringLiteral("command"));
     const QCommandLineOption shortcutsDump(
         QStringLiteral("shortcuts-dump"),
         QStringLiteral("Print the shortcut table as TSV, with the resolved action, and exit."));
@@ -189,6 +196,11 @@ int main(int argc, char *argv[])
     const QCommandLineOption appsDump(
         QStringLiteral("apps-dump"),
         QStringLiteral("Print the applications the start menu lists as TSV, and exit."));
+    const QCommandLineOption sessionDryRun(
+        QStringLiteral("session-dry-run"),
+        QStringLiteral("Print the command this machine would run for a session action "
+                       "(lock, poweroff, reboot) and exit. The build uses it."),
+        QStringLiteral("action"));
     const QCommandLineOption launchDryRun(
         QStringLiteral("launch-dry-run"),
         QStringLiteral("Print the command an application resolves to and exit. The build uses it."),
@@ -204,7 +216,9 @@ int main(int argc, char *argv[])
         QStringLiteral("1024x768"));
 
     parser.addOption(toggleMenu);
+    parser.addOption(pinOption);
     parser.addOption(launchDryRun);
+    parser.addOption(sessionDryRun);
     parser.addOption(appsDump);
     parser.addOption(windowsDump);
     parser.addOption(noticeOption);
@@ -265,6 +279,29 @@ int main(int argc, char *argv[])
 
     // Both of these resolve through the same Launcher the menu and the icons
     // use, so what the build checks is what a click does.
+    if (parser.isSet(sessionDryRun)) {
+        const QString action = parser.value(sessionDryRun);
+        SessionAction chosen;
+        if (action == QLatin1String("lock"))
+            chosen = SessionAction::Lock;
+        else if (action == QLatin1String("poweroff"))
+            chosen = SessionAction::Shutdown;
+        else if (action == QLatin1String("reboot"))
+            chosen = SessionAction::Reboot;
+        else {
+            QTextStream(stderr) << "sakhr-shell: not a session action: " << action << Qt::endl;
+            return 2;
+        }
+        const QString command = sessionCommand(chosen);
+        if (command.isEmpty()) {
+            QTextStream(stderr) << "sakhr-shell: this machine has no tool for " << action
+                                << Qt::endl;
+            return 1;
+        }
+        QTextStream(stdout) << command << Qt::endl;
+        return 0;
+    }
+
     if (parser.isSet(launchDryRun)) {
         const LaunchResult result = Launcher::preview(parser.value(launchDryRun));
         QTextStream out(stdout);
@@ -353,6 +390,17 @@ int main(int argc, char *argv[])
         return 0;
     }
 
+    if (parser.isSet(pinOption)) {
+        // The running shell owns the bar, and it is the one that has to notice:
+        // writing the store from here leaves its own copy of the settings stale.
+        const QString command = QStringLiteral("pin:") + parser.value(pinOption);
+        if (!ShellIpc::sendCommand(command)) {
+            qWarning("sakhr-shell: no running shell answered; is the session up?");
+            return 1;
+        }
+        return 0;
+    }
+
     if (parser.isSet(toggleMenu) || parser.isSet(toggleQuick) || parser.isSet(toggleCalendar)) {
         const QString command = parser.isSet(toggleMenu)     ? QStringLiteral("toggle-menu")
             : parser.isSet(toggleQuick)                      ? QStringLiteral("toggle-quick")
@@ -387,6 +435,7 @@ int main(int argc, char *argv[])
     QuickSettings quick(&settings);
     CalendarPopup calendar;
     Notice notice;
+    Confirm confirm;
     menu.setCaptureMode(capture);
     quick.setCaptureMode(capture);
     calendar.setCaptureMode(capture);
@@ -401,6 +450,28 @@ int main(int argc, char *argv[])
     auto showNotice = [&notice](const QString &title, const QString &body) {
         notice.present(title, body);
     };
+
+    // Every session action goes through the same two steps: the question, then
+    // the machine's own tool. Nothing powers anything off on the click alone,
+    // and a machine with no tool says so on the screen.
+    SessionAction pendingSession = SessionAction::Lock;
+    auto askSessionAction = [&confirm, &pendingSession](SessionAction action) {
+        pendingSession = action;
+        confirm.ask(sessionActionName(action),
+                    QStringLiteral("هيتم تنفيذ الأمر على الجهاز. تقدر تلغي."));
+    };
+    QObject::connect(&confirm, &Confirm::confirmed, &app,
+                     [&pendingSession, showNotice]() {
+        QString error;
+        if (!runSessionAction(pendingSession, &error)) {
+            qWarning("sakhr-shell: %s did not run: %s",
+                     qUtf8Printable(sessionActionName(pendingSession)), qUtf8Printable(error));
+            showNotice(sessionActionName(pendingSession), error);
+            return;
+        }
+        qInfo("sakhr-shell: %s sent: %s", qUtf8Printable(sessionActionName(pendingSession)),
+              qUtf8Printable(sessionCommand(pendingSession)));
+    });
 
     auto toggleMenuPopup = [&menu, &panel, menuRightEdge]() {
         if (menu.isVisible())
@@ -456,21 +527,41 @@ int main(int argc, char *argv[])
                 showNotice(QStringLiteral("مش قادر أشغّل %1").arg(target), result.error);
             }
         } else if (command.startsWith(QLatin1String("task:"))) {
-            qInfo("sakhr-shell: pinned task %s has no entry yet", qUtf8Printable(command.mid(5)));
+            // Win+1..9 runs the command pinned in that slot, the way Windows runs
+            // the app in that taskbar place. An empty slot says so.
+            const int slot = command.mid(5).toInt() - 1;
+            const QString pinned = slot >= 0 ? settings.pinnedCommand(slot) : QString();
+            if (pinned.isEmpty()) {
+                showNotice(QStringLiteral("مفيش زرار في الخانة %1").arg(slot + 1),
+                           QStringLiteral("الخانة دي فاضية في الشريط."));
+                return;
+            }
+            const LaunchResult result = Launcher::launchApplication(pinned);
+            if (!result.ok) {
+                showNotice(QStringLiteral("مش قادر أشغّل %1").arg(pinned), result.error);
+            }
         } else if (command == QLatin1String("lock")) {
-            qInfo("sakhr-shell: lock is not wired to logind yet");
+            askSessionAction(SessionAction::Lock);
         } else if (command == QLatin1String("screenshot")) {
             qInfo("sakhr-shell: the screenshot tool is not built yet");
         } else if (command == QLatin1String("tools-menu")) {
-            qInfo("sakhr-shell: the tools menu is not built yet");
+            // The store's own category, opened as a list: one list, one meaning,
+            // and the wording the person already uses.
+            const LaunchResult result =
+                Launcher::launchApplication(QStringLiteral("sakhr-store --category أدوات النظام"));
+            if (!result.ok) {
+                qWarning("sakhr-shell: the tools list did not open: %s",
+                         qUtf8Printable(result.error));
+                showNotice(QStringLiteral("مش قادر أفتح أدوات النظام"), result.error);
+            }
         } else {
             qWarning("sakhr-shell: no action for shortcut %s", qUtf8Printable(id));
         }
     };
 
-    ipc.setStateProvider([&menu, &quick, &panel, &calendar, &notice]() {
+    ipc.setStateProvider([&menu, &quick, &panel, &calendar, &notice, &confirm]() {
         return QStringLiteral("menu=%1 quick=%2 calendar=%3 month=%4 results=%5 notice=%6 %7 "
-                              "recent=%8")
+                              "recent=%8 confirm=%9")
             .arg(menu.isVisible() ? 1 : 0)
             .arg(quick.isVisible() ? 1 : 0)
             .arg(calendar.isVisible() ? 1 : 0)
@@ -478,11 +569,15 @@ int main(int argc, char *argv[])
             .arg(menu.resultCount())
             .arg(notice.isVisible() ? 1 : 0)
             .arg(panel.describe())
-            .arg(menu.recentCount()) + QLatin1Char(' ') + menu.recentGeometry();
+            .arg(menu.recentCount())
+            .arg(confirm.isVisible() ? QStringLiteral("1") : QStringLiteral("0"))
+            + QLatin1Char(' ') + menu.recentGeometry();
     });
 
     QObject::connect(&ipc, &ShellIpc::commandReceived, &menu, [&](const QString &command) {
-        if (command.startsWith(QLatin1String("shortcut:")))
+        if (command.startsWith(QLatin1String("pin:"))) {
+            emit panel.pinRequested(command.mid(4));
+        } else if (command.startsWith(QLatin1String("shortcut:")))
             runShortcut(command.mid(9));
         else if (command == QLatin1String("toggle-menu"))
             toggleMenuPopup();
@@ -496,10 +591,19 @@ int main(int argc, char *argv[])
         else
             qWarning("sakhr-shell: unknown command %s", qUtf8Printable(command));
     });
-    QObject::connect(&menu, &StartMenu::powerActionRequested, &app, [](PowerAction action) {
-        // Milestone 2 wires this to logind. Until then it only records the ask.
-        qInfo("sakhr-shell: session action %d requested, not wired to logind yet",
-              static_cast<int>(action));
+    QObject::connect(&menu, &StartMenu::powerActionRequested, &app,
+                     [askSessionAction](PowerAction action) {
+        switch (action) {
+        case PowerAction::Shutdown:
+            askSessionAction(SessionAction::Shutdown);
+            break;
+        case PowerAction::Reboot:
+            askSessionAction(SessionAction::Reboot);
+            break;
+        case PowerAction::Lock:
+            askSessionAction(SessionAction::Lock);
+            break;
+        }
     });
     QObject::connect(&menu, &StartMenu::appActivated, &app, [showNotice](const QString &id) {
         const LaunchResult result = Launcher::launchApplication(id);
@@ -518,6 +622,21 @@ int main(int argc, char *argv[])
             qWarning("sakhr-shell: the network page did not open: %s", qUtf8Printable(result.error));
             showNotice(QStringLiteral("مش قادر أفتح صفحة الشبكة"), result.error);
         }
+    });
+    // Pinning puts the program in the first free slot, and says so when there is
+    // none: two slots is what the bar has, and a silent refusal would look like
+    // a click that did nothing.
+    QObject::connect(&panel, &Panel::pinRequested, &app,
+                     [&settings, &panel, showNotice](const QString &command) {
+        for (int slot = 0; slot < 2; ++slot) {
+            if (settings.pinnedCommand(slot).isEmpty()) {
+                settings.setPinnedCommand(slot, command);
+                panel.refreshPinned();
+                return;
+            }
+        }
+        showNotice(QStringLiteral("مفيش خانة فاضية"),
+                   QStringLiteral("الزرارين المثبتين مليانين. شيل واحد من الإعدادات الأول."));
     });
     QObject::connect(&panel, &Panel::pinnedRequested, &app,
                      [showNotice](const QString &command) {

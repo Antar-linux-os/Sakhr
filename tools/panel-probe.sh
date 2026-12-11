@@ -502,6 +502,37 @@ else
     fail "notice-dismisses" "the message stayed on the screen"
 fi
 
+# 9b. A session action asks first, and this machine's own command is what it
+# would run. The command is printed, not executed: a CI runner that powers itself
+# off is not a test, it is an outage.
+DRY=$("$SAKHR_SHELL" --session-dry-run poweroff 2>&1)
+case "$DRY" in
+    *poweroff*|*loginctl*|*systemctl*)
+        pass "session-command" "shut down maps to this machine's own command ($DRY)";;
+    *)
+        fail "session-command" "shut down printed '$DRY'";;
+esac
+"$SAKHR_SHELL" --command win-l 2>/dev/null
+sleep 1
+if [ "$(field "$(state)" confirm)" = "1" ]; then
+    pass "session-confirms" "the lock shortcut asks before it acts"
+else
+    fail "session-confirms" "the lock shortcut did not ask (confirm=$(field "$(state)" confirm))"
+fi
+timeout 5 xdotool key Escape 2>/dev/null
+CONFIRM_AFTER=1
+for _ in 1 2 3 4 5; do
+    sleep 1
+    CONFIRM_AFTER=$(field "$(state)" confirm)
+    [ "$CONFIRM_AFTER" = "0" ] && break
+    timeout 5 xdotool key Escape 2>/dev/null
+done
+if [ "$CONFIRM_AFTER" = "0" ]; then
+    pass "session-cancels" "Escape answered no, and nothing ran"
+else
+    fail "session-cancels" "the question stayed on the screen after Escape"
+fi
+
 # 10. The bar counts what it could not show instead of dropping it.
 S=$(state)
 TASKS=$(field "$S" tasks)
@@ -510,6 +541,49 @@ if [ "${SHOWN:-0}" -ge 1 ] && [ "${SHOWN:-0}" -le "${TASKS:-0}" ]; then
     pass "overflow-counted" "$TASKS windows, $SHOWN buttons on the bar"
 else
     fail "overflow-counted" "the bar reports tasks=$TASKS shown=$SHOWN"
+fi
+
+# 11. Win+1..9 runs what is pinned in that slot, and a right-click on a task
+# button can pin the program the window named. Both are the same two keys and
+# the same launcher the Settings app writes to.
+printf '#!/bin/sh\ntouch %s/pinned-ran-3\n' "$WORK" > "$WORK/marker3.sh"
+chmod +x "$WORK/marker3.sh"
+set_pinned "0=$WORK/marker3.sh"
+sleep 4
+"$SAKHR_SHELL" --command win-1 2>/dev/null
+sleep 3
+if [ -f "$WORK/pinned-ran-3" ]; then
+    pass "win-1" "Win+1 ran the command pinned in the first slot"
+else
+    fail "win-1" "Win+1 did not run the first pinned command"
+fi
+
+S=$(state)
+TASK_RECT=$(field "$S" rects | cut -d';' -f1)
+if [ -n "$TASK_RECT" ]; then
+    TX=$(( ${TASK_RECT%%,*} + ${TASK_RECT##*,} / 2 ))
+    TY=$(( $(echo "$TASK_RECT" | cut -d, -f2) + 17 ))
+    # The menu is opened with the right button and answered from the keyboard:
+    # تكبير، تصغير، إغلاق، تثبيت — the fourth entry is the pin. A popup takes the
+    # keyboard when it opens, so Down and Return reach it the way a person's do.
+    timeout 5 xdotool mousemove "$TX" "$TY" click 3 2>/dev/null
+    sleep 1
+    MENU=$(timeout 5 xdotool search --onlyvisible --class sakhr-shell 2>/dev/null | tail -1)
+    [ -n "$MENU" ] && timeout 5 xdotool windowactivate --sync "$MENU" 2>/dev/null
+    timeout 5 xdotool key --clearmodifiers Down Down Down Down Return 2>/dev/null
+    for _ in 1 2 3 4 5 6; do
+        sleep 1
+        S=$(state)
+        [ "$(field "$S" pinned)" = "2" ] && break
+    done
+    PINNED_CMD2=$(field "$S" pinned-cmd | cut -d'|' -f2)
+    if [ "$(field "$S" pinned)" = "2" ] && [ -n "$PINNED_CMD2" ] && [ "$PINNED_CMD2" != "-" ]; then
+        pass "task-pin" "right-clicking a task button and picking تثبيت pinned its program ($PINNED_CMD2)"
+    else
+        fail "task-pin" "right-clicking a task button did not pin it (pinned=$(field "$S" pinned) cmd=$(field "$S" pinned-cmd))"
+    fi
+else
+    fail "task-pin" "the bar reported no task buttons to right-click"
 fi
 
 echo

@@ -15,3 +15,6 @@ add_subdirectory(settings)
 
 # المتجر: a thin window over apk.
 add_subdirectory(store)
+
+# مدير المهام: reads /proc, so it needs nothing but Qt.
+add_subdirectory(taskmanager)

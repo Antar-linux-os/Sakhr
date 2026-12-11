@@ -178,6 +178,29 @@ jobs:
           pkill -f "Xvfb :99" 2>/dev/null || true
           sleep 1
 
+      - name: The task manager reads the machine
+        env:
+          # --dump needs no screen, but QApplication still wants a platform.
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          set -eu
+          # The window's own reading, printed: a process this step starts has to
+          # appear in it, with its own pid and its own memory, or the window is
+          # showing something that is not this machine.
+          sleep 300 &
+          WANT=$!
+          ./build/src/apps/taskmanager/sakhr-taskmanager --dump > /tmp/tasks.tsv
+          wc -l < /tmp/tasks.tsv | sed 's/^/processes: /'
+          if ! awk -F'\t' -v want="$WANT" '$1 == want { found = 1 } END { exit !found }' /tmp/tasks.tsv; then
+            echo "the task manager did not list pid $WANT"; head -5 /tmp/tasks.tsv; exit 1
+          fi
+          awk -F'\t' -v want="$WANT" '$1 == want { print "found: pid " $1 " " $2 " state " $3 " rss " $4 "kB" }' /tmp/tasks.tsv
+          # And the shell's own command line check: the shortcut is bound to it.
+          ./build/src/sakhr-shell --shortcuts-dump | grep -q 'sakhr-taskmanager' || {
+            echo "Ctrl+Shift+Esc is not bound to the task manager"; exit 1; }
+          kill "$WANT" 2>/dev/null || true
+          echo "task manager ok: it lists a process this step started"
+
       - name: The weak-mode question the session wrapper asks
         run: |
           set +e

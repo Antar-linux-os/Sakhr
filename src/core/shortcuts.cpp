@@ -34,13 +34,13 @@ QVector<Shortcut> Shortcuts::all()
         row("win-s", "Win+S", "focus-search", "shell", "bound"),
         row("win-i", "Win+I", "launch sakhr-settings", "shell", "stub"),
         row("win-a", "Win+A", "toggle-quick", "shell", "bound"),
-        row("win-x", "Win+X", "tools-menu", "shell", "stub"),
+        row("win-x", "Win+X", "tools-menu", "shell", "bound"),
         row("win-1..9", "Win+1..9", "run the pinned task", "shell", "bound"),
         row("win-arrows", "Win+arrows", "snap, maximise, restore", "compositor", "bound"),
         row("alt-tab", "Alt+Tab", "next-window", "compositor", "bound"),
         row("win-tab", "Win+Tab", "task view", "none", "none"),
         row("alt-f4", "Alt+F4", "close-window", "compositor", "bound"),
-        row("ctrl-shift-esc", "Ctrl+Shift+Esc", "launch sakhr-tasks", "shell", "stub"),
+        row("ctrl-shift-esc", "Ctrl+Shift+Esc", "launch sakhr-taskmanager", "shell", "bound"),
         row("print", "PrintScreen", "screenshot", "shell", "stub"),
         row("lang-alt-shift", "Alt+Shift", "next-layout", "xkb", "bound"),
         row("lang-ctrl-shift", "Ctrl+Shift", "next-layout", "xkb", "bound"),
@@ -79,7 +79,7 @@ QString Shortcuts::commandFor(const QString &id)
     if (id == QLatin1String("win-i"))
         return QStringLiteral("launch:sakhr-settings");
     if (id == QLatin1String("ctrl-shift-esc"))
-        return QStringLiteral("launch:sakhr-tasks");
+        return QStringLiteral("launch:sakhr-taskmanager");
     if (id == QLatin1String("win-x"))
         return QStringLiteral("tools-menu");
     if (id == QLatin1String("win-l"))

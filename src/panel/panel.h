@@ -31,6 +31,10 @@ public:
     // "tasks=2 active=0 rects=44,120;170,120".
     QString describe() const;
 
+    // Re-reads the pinned keys now, so a button pinned from the bar itself
+    // appears before the menu is gone instead of on the next tick.
+    void refreshPinned();
+
 signals:
     void startButtonClicked();
     void quickSettingsRequested();
@@ -39,6 +43,9 @@ signals:
     // truth for what the network is doing.
     void networkRequested();
     void pinnedRequested(const QString &command);
+    // Pin the window's program to the bar: the command it is known by, which is
+    // its own class, and the shell resolves it the way it resolves any command.
+    void pinRequested(const QString &command);
     // Anything the bar cannot do yet says so on the screen.
     void noticeRequested(const QString &title, const QString &body);
 
