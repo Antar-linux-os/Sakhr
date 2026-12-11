@@ -19,6 +19,7 @@
 #include <functional>
 #include <utility>
 
+#include "core/assets.h"
 #include "core/glyphs.h"
 #include "core/settingsstore.h"
 #include "core/theme.h"
@@ -131,7 +132,9 @@ void StartMenu::buildUi()
     auto *header = new QHBoxLayout();
     header->setSpacing(8);
     auto *logo = new QLabel(m_body);
-    logo->setPixmap(makeGlyphIcon(Glyph::Palm, 26, theme::rowIcon()).pixmap(26, 26));
+    const QPixmap mark = assets::logo(26, theme::rowIcon());
+    logo->setPixmap(mark.isNull() ? makeGlyphIcon(Glyph::Palm, 26, theme::rowIcon()).pixmap(26, 26)
+                                  : mark);
     auto *title = new QLabel(QStringLiteral("صخر"), m_body);
     title->setFont(theme::arabicFont(14.5, QFont::DemiBold));
     auto *version = new QLabel(QCoreApplication::applicationVersion(), m_body);

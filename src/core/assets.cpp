@@ -9,6 +9,23 @@ namespace sakhr::assets {
 namespace {
 
 constexpr auto kFileName = "/wallpaper.jpg";
+constexpr auto kLogoName = "/logo.png";
+
+QString findLogo()
+{
+    const QString appDir = QCoreApplication::applicationDirPath();
+    const QStringList candidates = {
+        qEnvironmentVariable("SAKHR_LOGO"),
+        appDir + QStringLiteral("/../../data") + QLatin1String(kLogoName),   // running from a build tree
+        appDir + QStringLiteral("/../share/sakhr") + QLatin1String(kLogoName), // installed beside the binary
+        QStringLiteral(SAKHR_DATA_DIR) + QLatin1String(kLogoName),           // the configured data dir
+    };
+    for (const QString &candidate : candidates) {
+        if (!candidate.isEmpty() && QFileInfo::exists(candidate))
+            return candidate;
+    }
+    return QString();
+}
 
 QString findWallpaper()
 {
@@ -54,13 +71,30 @@ Image wallpaper()
     return image;
 }
 
-QPixmap emblemTinted(int size, const QColor &color)
+QString logoPath()
 {
-    const Image picture = wallpaper();
-    if (picture.isNull())
-        return QPixmap();
+    static const QString path = findLogo();
+    return path;
+}
 
-    const QImage source = picture.pixmap.toImage().convertToFormat(QImage::Format_ARGB32);
+QPixmap logo(int size, const QColor &color)
+{
+    // The logo file is the mark on transparency. Without it, the wallpaper's own
+    // copy of the same drawing is used, which is what the button used before.
+    QImage source;
+    const QString path = logoPath();
+    if (!path.isEmpty()) {
+        const QImage file(path);
+        if (!file.isNull())
+            source = file.convertToFormat(QImage::Format_ARGB32);
+    }
+    const bool fromWallpaper = source.isNull();
+    if (fromWallpaper) {
+        const Image picture = wallpaper();
+        if (picture.isNull())
+            return QPixmap();
+        source = picture.pixmap.toImage().convertToFormat(QImage::Format_ARGB32);
+    }
     // Straight alpha while the pixels are written, premultiplied only at the end:
     // setPixel takes the format's own byte order, and qRgba is straight.
     QImage out(source.size(), QImage::Format_ARGB32);
@@ -68,7 +102,10 @@ QPixmap emblemTinted(int size, const QColor &color)
     for (int y = 0; y < source.height(); ++y) {
         for (int x = 0; x < source.width(); ++x) {
             const QRgb pixel = source.pixel(x, y);
-            const int alpha = qMax(qMax(qRed(pixel), qGreen(pixel)), qBlue(pixel));
+            // The logo file already carries its own alpha; the wallpaper carries
+            // the mark as brightness on black, so there the luminance is alpha.
+            const int alpha = fromWallpaper ? qMax(qMax(qRed(pixel), qGreen(pixel)), qBlue(pixel))
+                                            : qAlpha(pixel);
             out.setPixel(x, y, qRgba(color.red(), color.green(), color.blue(), alpha));
         }
     }

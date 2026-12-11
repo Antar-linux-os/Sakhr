@@ -23,8 +23,13 @@ Image wallpaper();
 // Where it was found, for the log line and for the report.
 QString wallpaperPath();
 
-// The same mark lifted to a flat tint, for the start button: the artwork's own
-// luminance becomes the alpha, so it drops onto the button with no black box.
-QPixmap emblemTinted(int size, const QColor &color);
+// The interface's one logo, lifted to a flat tint at the size asked for: the
+// artwork's own luminance is the alpha, so it drops onto the button with no
+// black box. data/logo.png is the logo Yahya sent; when that file is missing the
+// same mark is taken from the wallpaper instead, so an old install still draws.
+QPixmap logo(int size, const QColor &color);
+
+// Where the logo came from, for the log line and for the report.
+QString logoPath();
 
 } // namespace sakhr::assets
