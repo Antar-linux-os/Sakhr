@@ -19,6 +19,9 @@ jobs:
 
       - name: Install Qt6 and the toolchain
         run: |
+          # The runner image ships a Microsoft apt source that has started
+          # returning 403 and fails the whole update; nothing here needs it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft* /etc/apt/sources.list.d/azure*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build \
@@ -318,6 +321,7 @@ jobs:
 
       - name: Install Qt6 and the X tools
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft* /etc/apt/sources.list.d/azure*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools \

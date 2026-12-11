@@ -71,6 +71,18 @@ if ! kill -0 "$SHELL_PID" 2>/dev/null; then
 fi
 
 state() { "$SAKHR_SHELL" --state 2>/dev/null || echo "menu=0 quick=0"; }
+
+# A popup that stays open holds the keyboard, and every later row would then be
+# testing the popup instead of the shortcut. Each row that can open one closes
+# it before the next row runs.
+close_popups() {
+    case "$(state)" in
+        *menu=1*) "$SAKHR_SHELL" --command win >/dev/null 2>&1; sleep 0.5 ;;
+    esac
+    case "$(state)" in
+        *quick=1*) "$SAKHR_SHELL" --command win-a >/dev/null 2>&1; sleep 0.5 ;;
+    esac
+}
 BASE=$(shell_windows)
 xterm -title sakhr-probe-one -geometry 40x10+40+40 -e sleep 600 >/dev/null 2>&1 &
 sleep 2
@@ -138,15 +150,17 @@ else
     fail "win-s" "the shell never saw it"
 fi
 timeout 5 xdotool key --clearmodifiers Escape; sleep 1
+close_popups
 
 # 7: quick settings open.
+timeout 5 close_popups
 timeout 5 xdotool key --clearmodifiers super+a; sleep 1
 AFTER_Q=$(state)
 case "$AFTER_Q" in
     *quick=1*) pass "win-a" "quick settings opened ($AFTER_Q)" ;;
     *) fail "win-a" "the shell still reports $AFTER_Q after Win+A" ;;
 esac
-timeout 5 xdotool key --clearmodifiers super+a; sleep 1
+close_popups
 
 # 10: the digits.
 DIGIT_OK=1
@@ -177,6 +191,8 @@ if [ -n "$BEFORE_L" ] && [ "$BEFORE_L" != "$AFTER_L" ]; then
 else
     fail "lang-win-space" "layout unchanged ($BEFORE_L -> $AFTER_L)"
 fi
+
+close_popups
 
 # 14: Alt+Tab moves the focus.
 FIRST=$(xdotool getactivewindow 2>/dev/null || echo 0)
