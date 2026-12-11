@@ -171,6 +171,76 @@ void drawSearch(QPainter &p, qreal x, qreal y, qreal w, qreal h)
     p.drawLine(QPointF(x + w * 0.66, y + h * 0.66), QPointF(x + w * 0.90, y + h * 0.90));
 }
 
+// عام: a sun, eight rays around a small disc.
+void drawSun(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    const qreal cx = x + w * 0.5;
+    const qreal cy = y + h * 0.5;
+    p.drawEllipse(QRectF(cx - w * 0.17, cy - h * 0.17, w * 0.34, h * 0.34));
+    for (int angle = 0; angle < 360; angle += 45) {
+        const qreal rad = angle * kPi / 180.0;
+        p.drawLine(QPointF(cx + std::cos(rad) * w * 0.30, cy + std::sin(rad) * h * 0.30),
+                   QPointF(cx + std::cos(rad) * w * 0.44, cy + std::sin(rad) * h * 0.44));
+    }
+}
+
+// المظهر: a disc half filled, the usual mark for contrast.
+void drawContrast(QPainter &p, qreal x, qreal y, qreal w, qreal h, const QColor &color)
+{
+    const QRectF disc(x + w * 0.10, y + h * 0.10, w * 0.80, h * 0.80);
+    p.drawEllipse(disc);
+    QPainterPath half;
+    half.moveTo(disc.center().x(), disc.top());
+    half.arcTo(disc, 90, -180);
+    half.closeSubpath();
+    p.setBrush(color);
+    p.setPen(Qt::NoPen);
+    p.drawPath(half);
+}
+
+// الشاشة: a monitor on a stand.
+void drawDesktop(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    p.drawRoundedRect(QRectF(x + w * 0.08, y + h * 0.16, w * 0.84, h * 0.56), w * 0.08, w * 0.08);
+    p.drawLine(QPointF(x + w * 0.50, y + h * 0.72), QPointF(x + w * 0.50, y + h * 0.84));
+    p.drawLine(QPointF(x + w * 0.30, y + h * 0.86), QPointF(x + w * 0.70, y + h * 0.86));
+}
+
+// الشبكة: a globe with a meridian and the equator.
+void drawGlobe(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    p.drawEllipse(QRectF(x + w * 0.10, y + h * 0.10, w * 0.80, h * 0.80));
+    p.drawEllipse(QRectF(x + w * 0.32, y + h * 0.10, w * 0.36, h * 0.80));
+    p.drawLine(QPointF(x + w * 0.10, y + h * 0.50), QPointF(x + w * 0.90, y + h * 0.50));
+}
+
+// الحساب: a head and shoulders.
+void drawPerson(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    p.drawEllipse(QRectF(x + w * 0.32, y + h * 0.12, w * 0.36, h * 0.36));
+    p.drawArc(QRectF(x + w * 0.16, y + h * 0.52, w * 0.68, h * 0.62), 0, 180 * 16);
+}
+
+// A cross, for the one place the design wants a dismiss mark.
+void drawClose(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    p.drawLine(QPointF(x + w * 0.26, y + h * 0.26), QPointF(x + w * 0.74, y + h * 0.74));
+    p.drawLine(QPointF(x + w * 0.74, y + h * 0.26), QPointF(x + w * 0.26, y + h * 0.74));
+}
+
+// A line triangle with an exclamation, the warning mark: no yellow anywhere.
+void drawWarning(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    QPainterPath path;
+    path.moveTo(x + w * 0.50, y + h * 0.10);
+    path.lineTo(x + w * 0.94, y + h * 0.86);
+    path.lineTo(x + w * 0.06, y + h * 0.86);
+    path.closeSubpath();
+    p.drawPath(path);
+    p.drawLine(QPointF(x + w * 0.50, y + h * 0.36), QPointF(x + w * 0.50, y + h * 0.60));
+    p.drawPoint(QPointF(x + w * 0.50, y + h * 0.72));
+}
+
 } // namespace
 
 void paintGlyph(QPainter &painter, Glyph glyph, const QRectF &rect, const QColor &color)
@@ -207,6 +277,13 @@ void paintGlyph(QPainter &painter, Glyph glyph, const QRectF &rect, const QColor
     case Glyph::Restart: drawRestart(painter, x, y, w, h); break;
     case Glyph::Lock: drawLock(painter, x, y, w, h); break;
     case Glyph::Search: drawSearch(painter, x, y, w, h); break;
+    case Glyph::Sun: drawSun(painter, x, y, w, h); break;
+    case Glyph::Contrast: drawContrast(painter, x, y, w, h, color); break;
+    case Glyph::Desktop: drawDesktop(painter, x, y, w, h); break;
+    case Glyph::Globe: drawGlobe(painter, x, y, w, h); break;
+    case Glyph::Person: drawPerson(painter, x, y, w, h); break;
+    case Glyph::Close: drawClose(painter, x, y, w, h); break;
+    case Glyph::Warning: drawWarning(painter, x, y, w, h); break;
     case Glyph::Dot:
         painter.setBrush(color);
         painter.drawEllipse(QRectF(x + w * 0.2, y + h * 0.2, w * 0.6, h * 0.6));

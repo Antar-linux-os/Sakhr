@@ -14,6 +14,9 @@ constexpr auto kTransparency = "appearance/transparency";
 constexpr auto kWeakMode = "appearance/weak_mode";
 constexpr auto kPanelHeight = "panel/height";
 constexpr auto kFirstRun = "general/first_run_done";
+constexpr auto kDisplayName = "account/name";
+constexpr auto kArabicDigits = "language/arabic_digits";
+constexpr auto kHijriCalendar = "language/hijri_calendar";
 
 constexpr int kDefaultTransparency = 35;
 constexpr int kDefaultPanelHeight = 46; // token: panel-height
@@ -132,6 +135,48 @@ void SettingsStore::setPanelHeight(int height)
 {
     m_settings.setValue(kPanelHeight, qBound(32, height, 96));
     m_settings.sync();
+}
+
+QString SettingsStore::displayName() const
+{
+    return m_settings.value(kDisplayName, QString()).toString();
+}
+
+void SettingsStore::setDisplayName(const QString &name)
+{
+    if (displayName() == name)
+        return;
+    m_settings.setValue(kDisplayName, name);
+    m_settings.sync();
+    emit displayNameChanged(name);
+}
+
+bool SettingsStore::arabicDigits() const
+{
+    return m_settings.value(kArabicDigits, true).toBool();
+}
+
+void SettingsStore::setArabicDigits(bool enabled)
+{
+    if (arabicDigits() == enabled)
+        return;
+    m_settings.setValue(kArabicDigits, enabled);
+    m_settings.sync();
+    emit arabicDigitsChanged(enabled);
+}
+
+bool SettingsStore::hijriCalendar() const
+{
+    return m_settings.value(kHijriCalendar, false).toBool();
+}
+
+void SettingsStore::setHijriCalendar(bool enabled)
+{
+    if (hijriCalendar() == enabled)
+        return;
+    m_settings.setValue(kHijriCalendar, enabled);
+    m_settings.sync();
+    emit hijriCalendarChanged(enabled);
 }
 
 } // namespace sakhr

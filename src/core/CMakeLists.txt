@@ -7,7 +7,9 @@ add_library(sakhr_core STATIC
     assets.cpp assets.h
     launcher.cpp launcher.h
     shortcuts.cpp shortcuts.h
-    framewindow.cpp framewindow.h)
+    framewindow.cpp framewindow.h
+    display.cpp display.h
+    network.cpp network.h)
 
 target_include_directories(sakhr_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 

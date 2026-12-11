@@ -37,6 +37,19 @@ public:
     int panelHeight() const;
     void setPanelHeight(int height);
 
+    // The language's own choices, which the Settings app writes and the panel
+    // reads: Arabic-Indic or Latin digits, and a Hijri or Gregorian date.
+    bool arabicDigits() const;
+    void setArabicDigits(bool enabled);
+    bool hijriCalendar() const;
+    void setHijriCalendar(bool enabled);
+
+    // The name the shell shows for the local account: the start menu's greeting
+    // and the lock screen. The person's own text, stored exactly as typed,
+    // Arabic or Latin, spaces and all. Empty means "use the account's own name".
+    QString displayName() const;
+    void setDisplayName(const QString &name);
+
     // Switches weak mode on the first time the shell runs on a machine with one
     // CPU or under 2 GB of RAM, and never again: after that the user owns it.
     void applyFirstRunDefaults();
@@ -46,6 +59,9 @@ signals:
     void effectsEnabledChanged(bool enabled);
     void transparencyPercentChanged(int percent);
     void weakModeChanged(bool enabled);
+    void arabicDigitsChanged(bool enabled);
+    void hijriCalendarChanged(bool enabled);
+    void displayNameChanged(const QString &name);
 
 private:
     QSettings m_settings;

@@ -29,6 +29,16 @@ enum class Glyph {
     Lock,
     Search,
     Dot,
+    // Added for the Settings app's category list, and for the two marks the
+    // file manager needed: a muted cross on a tab and a line triangle on a
+    // dialog. Drawn here, like the rest, so neither window needs an icon theme.
+    Sun,
+    Contrast,
+    Desktop,
+    Globe,
+    Person,
+    Close,
+    Warning,
 };
 
 void paintGlyph(QPainter &painter, Glyph glyph, const QRectF &rect, const QColor &color);
