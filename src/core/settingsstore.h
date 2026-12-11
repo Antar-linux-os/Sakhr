@@ -57,6 +57,12 @@ public:
     QString pinnedCommand(int index) const;
     void setPinnedCommand(int index, const QString &command);
 
+    // What weak-device mode is *now*, without writing anything: the stored
+    // answer, or the machine's own first-run answer when nothing is stored yet.
+    // The session wrapper asks this at login, so asking must not edit the
+    // machine's settings.
+    bool weakModeNow() const;
+
     // Switches weak mode on the first time the shell runs on a machine with one
     // CPU or under 2 GB of RAM, and never again: after that the user owns it.
     void applyFirstRunDefaults();

@@ -31,7 +31,7 @@ const TileSpec kTiles[] = {
     {"الموسيقى", Glyph::Music, "audacious"},
     {"الطرفية", Glyph::Terminal, "sakhr-terminal"},
     {"الإعدادات", Glyph::Settings, "sakhr-settings"},
-    {"المتجر", Glyph::Store, "antarlinux-store"},
+    {"المتجر", Glyph::Store, "sakhr-store"},
 };
 
 } // namespace

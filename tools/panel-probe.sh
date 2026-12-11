@@ -8,6 +8,7 @@
 set -u
 
 SAKHR_SHELL="${SAKHR_SHELL:-sakhr-shell}"
+SAKHR_SETTINGS="${SAKHR_SETTINGS:-sakhr-settings}"
 DISPLAY_NUM="${SAKHR_PROBE_DISPLAY:-:96}"
 WORK="${TMPDIR:-/tmp}/sakhr-panel-$$"
 FAILS=0
@@ -53,13 +54,95 @@ cp "$(dirname "$0")/../data/openbox/rc.xml" "$HOME/.config/openbox/rc.xml"
 openbox >"$WORK/openbox.log" 2>&1 &
 sleep 2
 
-"$SAKHR_SHELL" >"$WORK/shell.log" 2>&1 &
+# The first pinned button comes from the settings store, the same key the
+# Settings app writes. A throwaway home holds it, so the panel is started with
+# that key already set and a marker script behind it.
+PROBE_HOME="$WORK/home"
+mkdir -p "$PROBE_HOME/.config/sakhr"
+printf '#!/bin/sh\ntouch %s/pinned-ran\n' "$WORK" > "$WORK/marker.sh"
+chmod +x "$WORK/marker.sh"
+printf '[panel]\npinned0=%s/marker.sh\npinned1=\n' "$WORK" > "$PROBE_HOME/.config/sakhr/settings.conf"
+
+HOME="$PROBE_HOME" XDG_CONFIG_HOME="$PROBE_HOME/.config" "$SAKHR_SHELL" >"$WORK/shell.log" 2>&1 &
 SHELL_PID=$!
 sleep 3
 
 if ! kill -0 "$SHELL_PID" 2>/dev/null; then
     echo "the shell did not stay up:"; cat "$WORK/shell.log"; exit 1
 fi
+
+# 2. The pinned keys cross from the store into the panel, and back out again.
+# Done before any other window is opened: a settings window or a popup on top of
+# the bar would swallow the click and the check would blame the panel.
+S=$(state)
+if [ "$(field "$S" pinned)" = "1" ]; then
+    pass "pinned-from-store" "the store's pinned0 gave the bar one button (pinned1 empty)"
+else
+    fail "pinned-from-store" "the store had one pinned command, the bar reports pinned=$(field "$S" pinned)"
+fi
+# The panel says where its pinned buttons are and what the store told it, so the
+# click lands on the button rather than on the probe's arithmetic.
+PIN_RECT=$(field "$(state)" pinned-rects | cut -d';' -f1)
+PIN_CMD=$(field "$(state)" pinned-cmd | cut -d'|' -f1)
+PIN_X=$(( ${PIN_RECT%%,*} + ${PIN_RECT##*,} / 2 ))
+PIN_Y=$(( $(echo "$PIN_RECT" | cut -d, -f2) + 17 ))
+echo "pinned: rect=$PIN_RECT command=$PIN_CMD"
+click "$PIN_X" "$PIN_Y"
+RAN=0
+for _ in 1 2 3 4 5; do
+    if [ -f "$WORK/pinned-ran" ]; then RAN=1; break; fi
+    sleep 1
+done
+if [ "$RAN" = "1" ]; then
+    pass "pinned-launches" "clicking the first pinned button ran the command from the store"
+else
+    fail "pinned-launches" "the pinned button did not run the command in panel/pinned0"
+    tail -5 "$WORK/shell.log" 2>/dev/null
+fi
+# The key is written by the Settings app when it can: that is the boundary the
+# value actually crosses. Without that flag yet, the same file is written by
+# hand so the panel's half is still checked.
+set_pinned() {
+    if "$SAKHR_SETTINGS" --help 2>&1 | grep -q -- "--set-pinned"; then
+        "$SAKHR_SETTINGS" --home "$PROBE_HOME" --set-pinned "$1" >/dev/null 2>&1
+    else
+        printf '[panel]\npinned0=%s\npinned1=\n' "${1#0=}" > "$PROBE_HOME/.config/sakhr/settings.conf"
+    fi
+}
+
+# Clearing the key while the shell runs must take the button away.
+set_pinned "0="
+sleep 4
+if [ "$(field "$(state)" pinned)" = "0" ]; then
+    pass "pinned-cleared" "an emptied key took the button away, no fallback put it back"
+else
+    fail "pinned-cleared" "the key was emptied and the bar still reports pinned=$(field "$(state)" pinned)"
+fi
+
+# And a second command set while the shell runs reaches the live button, so the
+# path is proved after startup too, not only at start.
+printf '#!/bin/sh\ntouch %s/pinned-ran-2\n' "$WORK" > "$WORK/marker2.sh"
+chmod +x "$WORK/marker2.sh"
+set_pinned "0=$WORK/marker2.sh"
+sleep 4
+if [ "$(field "$(state)" pinned)" = "1" ]; then
+    pass "pinned-set-live" "a command set while the shell ran brought the button back"
+else
+    fail "pinned-set-live" "the key was set and the bar reports pinned=$(field "$(state)" pinned)"
+fi
+click "$PIN_X" "$PIN_Y"
+RAN2=0
+for _ in 1 2 3 4 5; do
+    if [ -f "$WORK/pinned-ran-2" ]; then RAN2=1; break; fi
+    sleep 1
+done
+if [ "$RAN2" = "1" ]; then
+    pass "pinned-launches-live" "the live button ran the second command"
+else
+    fail "pinned-launches-live" "the live button did not run the second command"
+    tail -5 "$WORK/shell.log" 2>/dev/null
+fi
+
 
 BEFORE=$(field "$(state)" tasks)
 xterm -title sakhr-panel-one -geometry 40x10+40+40 -e sleep 600 >/dev/null 2>&1 &
@@ -166,10 +249,16 @@ S=$(state)
 CAL=$(field "$S" calendar)
 MONTH=$(field "$S" month)
 EXPECTED=$(date +%Y-%m)
+TODAY=$(date +%Y-%m-%d)
 if [ "$CAL" = "1" ] && [ "$MONTH" = "$EXPECTED" ]; then
     pass "clock-calendar" "the clock opened the calendar on $MONTH"
 else
     fail "clock-calendar" "expected the calendar on $EXPECTED, the shell reports calendar=$CAL month=$MONTH"
+fi
+if [ "$(field "$S" day)" = "$TODAY" ]; then
+    pass "calendar-today" "the calendar starts on today, $TODAY"
+else
+    fail "calendar-today" "the calendar starts on $(field "$S" day), expected $TODAY"
 fi
 click "$CLOCK_X" "$PANEL_Y"
 if [ "$(field "$(state)" calendar)" = "0" ]; then

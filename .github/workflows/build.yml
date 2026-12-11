@@ -167,6 +167,51 @@ jobs:
           pkill -f "Xvfb :99" 2>/dev/null || true
           sleep 1
 
+      - name: The weak-mode question the session wrapper asks
+        run: |
+          # The answer is an exit code and 1 is a real answer, so no -e here.
+          set +e
+          export SAKHR_OFFSCREEN=1
+          HOME_DIR="$RUNNER_TEMP/weak-home"
+          rm -rf "$HOME_DIR"; mkdir -p "$HOME_DIR/.config/sakhr"
+          # Both, because QStandardPaths prefers XDG_CONFIG_HOME when the runner
+          # sets it, and a test that writes to the wrong directory proves nothing.
+          export HOME="$HOME_DIR"
+          export XDG_CONFIG_HOME="$HOME_DIR/.config"
+          OUT=$(./build/src/sakhr-shell --weak-mode); CODE=$?
+          if [ -n "$OUT" ]; then echo "the flag printed something: $OUT"; exit 1; fi
+          case "$CODE" in 0|1) echo "first run answer -> $CODE";; *) echo "bad exit $CODE"; exit 1;; esac
+          # Asking must not change the machine: no file written, no value stored.
+          if [ -e "$HOME_DIR/.config/sakhr/settings.conf" ]; then
+            echo "the flag wrote settings.conf; a query must not persist anything"
+            exit 1
+          fi
+          printf '[appearance]\nweak_mode=true\n' > "$HOME_DIR/.config/sakhr/settings.conf"
+          ./build/src/sakhr-shell --weak-mode; ON=$?
+          printf '[appearance]\nweak_mode=false\n' > "$HOME_DIR/.config/sakhr/settings.conf"
+          ./build/src/sakhr-shell --weak-mode; OFF=$?
+          if [ "$ON" != "0" ]; then
+            echo "weak mode on answered $ON, expected 0; the file it read:"
+            cat "$HOME_DIR/.config/sakhr/settings.conf"
+            exit 1
+          fi
+          if [ "$OFF" != "1" ]; then echo "weak mode off answered $OFF, expected 1"; exit 1; fi
+          echo "weak mode: on -> 0, off -> 1, nothing printed, nothing written"
+
+      - name: The Hijri date the calendar would show
+        run: |
+          export SAKHR_OFFSCREEN=1
+          # Umm al-Qura reference: 11 December 2026 is 2 Rajab 1448. If the
+          # platform falls back to the arithmetic civil calendar this differs by
+          # a day or two, and for an Arabic distro a wrong Hijri date is worse
+          # than an absent one, so the check fails loudly instead.
+          GOT=$(./build/src/sakhr-shell --hijri 2026-12-11)
+          echo "2026-12-11 -> $GOT"
+          if [ "$GOT" != "umm-al-qura 1448-7-2" ]; then
+            echo "expected umm-al-qura 1448-7-2 (Umm al-Qura); got: $GOT"
+            exit 1
+          fi
+
       - name: Measure the shell
         env:
           SAKHR_SHELL: build/src/sakhr-shell

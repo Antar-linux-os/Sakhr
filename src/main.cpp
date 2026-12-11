@@ -11,6 +11,7 @@
 #include <QTextStream>
 #include <QVector>
 
+#include "core/hijricalendar.h"
 #include "core/launcher.h"
 #include "core/shortcuts.h"
 #include "core/settingsstore.h"
@@ -94,23 +95,6 @@ void cycleKeyboardLayout()
     qInfo("sakhr-shell: keyboard layout -> %s", qUtf8Printable(next));
 }
 
-// The Settings app is built as sakhr-settings-app while it still sits beside
-// the frame, but the icon column and the session menu call it sakhr-settings.
-// Both names are tried, in that order, so the shell works whether it is the
-// build tree's name or the installed one - and neither being installed stays a
-// failed launch, with its notice, like any other.
-QString resolveKnownProgram(const QString &command)
-{
-    if (command != QLatin1String("sakhr-settings"))
-        return command;
-    for (const QString &candidate : {QStringLiteral("sakhr-settings-app"),
-                                     QStringLiteral("sakhr-settings")}) {
-        if (!QStandardPaths::findExecutable(candidate).isEmpty())
-            return candidate;
-    }
-    return command;
-}
-
 // --version, --help and --screenshot must work with no display attached: a
 // build machine and an SSH session both run the binary without one.
 bool worksWithoutDisplay(int argc, char *argv[])
@@ -119,7 +103,8 @@ bool worksWithoutDisplay(int argc, char *argv[])
         const QLatin1String arg(argv[i]);
         if (arg == QLatin1String("--version") || arg == QLatin1String("-v")
             || arg == QLatin1String("--help") || arg == QLatin1String("-h")
-            || arg == QLatin1String("--screenshot"))
+            || arg == QLatin1String("--screenshot") || arg == QLatin1String("--apps-dump")
+            || arg == QLatin1String("--weak-mode") || arg == QLatin1String("--hijri"))
             return true;
     }
     return false;
@@ -181,6 +166,15 @@ int main(int argc, char *argv[])
     const QCommandLineOption shortcutsDump(
         QStringLiteral("shortcuts-dump"),
         QStringLiteral("Print the shortcut table as TSV, with the resolved action, and exit."));
+    const QCommandLineOption weakModeOption(
+        QStringLiteral("weak-mode"),
+        QStringLiteral("Exit 0 when weak-device mode is on, 1 when it is not, and print nothing. "
+                       "The session wrapper asks this before it starts a compositor."));
+    const QCommandLineOption hijriOption(
+        QStringLiteral("hijri"),
+        QStringLiteral("Print the Hijri date the shell would show for this Gregorian date "
+                       "(YYYY-MM-DD, default today), and which calendar answered."),
+        QStringLiteral("date"));
     const QCommandLineOption noticeOption(
         QStringLiteral("notice"),
         QStringLiteral("Ask the running shell to put a notice on the screen, then exit. "
@@ -207,6 +201,8 @@ int main(int argc, char *argv[])
     parser.addOption(launchDryRun);
     parser.addOption(appsDump);
     parser.addOption(noticeOption);
+    parser.addOption(weakModeOption);
+    parser.addOption(hijriOption);
     parser.addOption(commandOption);
     parser.addOption(stateOption);
     parser.addOption(shortcutsDump);
@@ -219,6 +215,39 @@ int main(int argc, char *argv[])
     parser.addOption(withCalendar);
     parser.addOption(sizeOption);
     parser.process(app);
+
+    // The session wrapper's question, asked before the shell exists: does this
+    // machine want a compositor at all? Weak-device mode means none, so the
+    // answer comes from the same store the shell reads, and the exit code is the
+    // whole answer - nothing on stdout or stderr, so the wrapper needs no parser.
+    if (parser.isSet(weakModeOption)) {
+        // Read only: asking the machine whether it is weak must never change the
+        // machine's settings, so the first-run answer is computed, not written.
+        const SettingsStore settings;
+        return settings.weakModeNow() ? 0 : 1;
+    }
+
+    // The date the calendar would show, in the calendar it would use, so the
+    // build can check the Hijri date against a reference instead of trusting
+    // that the platform shipped the calendar we expect.
+    if (parser.isSet(hijriOption)) {
+        const QString value = parser.value(hijriOption);
+        const QDate date = value.isEmpty() ? QDate::currentDate() : QDate::fromString(value, Qt::ISODate);
+        if (!date.isValid()) {
+            QTextStream(stderr) << "sakhr-shell: not a date: " << value << Qt::endl;
+            return 2;
+        }
+        const HijriDate hijri = hijriDate(date);
+        if (!hijri.valid) {
+            QTextStream(stderr) << "sakhr-shell: no Hijri date for " << value
+                                << " (outside the tables)" << Qt::endl;
+            return 2;
+        }
+        QTextStream out(stdout);
+        out << hijriSourceId() << ' ' << hijri.year << '-' << hijri.month << '-' << hijri.day
+            << Qt::endl;
+        return 0;
+    }
 
     // Both of these resolve through the same Launcher the menu and the icons
     // use, so what the build checks is what a click does.
@@ -447,7 +476,7 @@ int main(int argc, char *argv[])
               static_cast<int>(action));
     });
     QObject::connect(&menu, &StartMenu::appActivated, &app, [showNotice](const QString &id) {
-        const LaunchResult result = Launcher::launchApplication(resolveKnownProgram(id));
+        const LaunchResult result = Launcher::launchApplication(id);
         if (!result.ok) {
             qWarning("sakhr-shell: %s did not start: %s", qUtf8Printable(id),
                      qUtf8Printable(result.error));
@@ -458,7 +487,7 @@ int main(int argc, char *argv[])
     // already reads the machine, and the shell does not keep a second copy of it.
     QObject::connect(&panel, &Panel::networkRequested, &app, [showNotice]() {
         const LaunchResult result = Launcher::launchApplication(
-            resolveKnownProgram(QStringLiteral("sakhr-settings")) + QStringLiteral(" --page الشبكة"));
+            QStringLiteral("sakhr-settings --page الشبكة"));
         if (!result.ok) {
             qWarning("sakhr-shell: the network page did not open: %s", qUtf8Printable(result.error));
             showNotice(QStringLiteral("مش قادر أفتح صفحة الشبكة"), result.error);
@@ -466,7 +495,7 @@ int main(int argc, char *argv[])
     });
     QObject::connect(&panel, &Panel::pinnedRequested, &app,
                      [showNotice](const QString &command) {
-        const LaunchResult result = Launcher::launchApplication(resolveKnownProgram(command));
+        const LaunchResult result = Launcher::launchApplication(command);
         if (!result.ok) {
             qWarning("sakhr-shell: pinned %s did not start: %s", qUtf8Printable(command),
                      qUtf8Printable(result.error));
@@ -483,7 +512,7 @@ int main(int argc, char *argv[])
                      });
     QObject::connect(&desktop, &DesktopWindow::iconActivated, &app,
                      [showNotice](const QString &label, const QString &command) {
-        const LaunchResult result = Launcher::launchApplication(resolveKnownProgram(command));
+        const LaunchResult result = Launcher::launchApplication(command);
         if (!result.ok) {
             qWarning("sakhr-shell: %s did not start: %s", qUtf8Printable(label),
                      qUtf8Printable(result.error));

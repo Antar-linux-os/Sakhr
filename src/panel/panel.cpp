@@ -67,15 +67,6 @@ Glyph glyphForClass(const QString &wmClass)
     return Glyph::Grid;
 }
 
-QString firstInstalled(const QStringList &candidates)
-{
-    for (const QString &candidate : candidates) {
-        if (!QStandardPaths::findExecutable(candidate).isEmpty())
-            return candidate;
-    }
-    return QString();
-}
-
 } // namespace
 
 Panel::Panel(SettingsStore *settings, QWidget *parent)
@@ -200,17 +191,13 @@ QVector<QRectF> Panel::pinnedRects() const
 
 QVector<QString> Panel::pinnedCommands() const
 {
+    // The store is the only truth. An empty key means no button: the Settings
+    // page offers "empty" so a person can remove one, and a fallback here would
+    // put it back with something they did not choose. The defaults for a fresh
+    // machine are written once, by applyFirstRunDefaults(), not at paint time.
     QVector<QString> commands;
-    for (int i = 0; i < 2; ++i) {
-        QString command = m_settings->pinnedCommand(i);
-        if (command.isEmpty()) {
-            command = i == 0
-                ? firstInstalled({QStringLiteral("firefox"), QStringLiteral("chromium"),
-                                  QStringLiteral("google-chrome"), QStringLiteral("epiphany")})
-                : firstInstalled({QStringLiteral("sakhr-filemanager")});
-        }
-        commands.append(command);
-    }
+    for (int i = 0; i < 2; ++i)
+        commands.append(m_settings->pinnedCommand(i));
     return commands;
 }
 
@@ -230,7 +217,21 @@ QString Panel::describe() const
         : !m_tray.online                        ? QStringLiteral("down")
         : m_tray.wifiBars > 0                   ? QStringLiteral("wifi")
                                                 : QStringLiteral("wired");
-    return QStringLiteral("tasks=%1 shown=%2 active=%3 rects=%4 net=%5 bars=%6 vol=%7 mute=%8 mixer=%9 pinned=%10")
+    // The pinned buttons answer for themselves: where they are on the screen and
+    // what the store currently says. A probe that computes the rect from the
+    // token instead of asking gets a test of its own arithmetic, which is how
+    // the tray marks were clicked in the wrong place once already.
+    QStringList pinnedPlaces;
+    for (const QRectF &rect : pinnedRects()) {
+        const QPoint topLeft = mapToGlobal(QPoint(int(rect.left()), int(rect.top())));
+        pinnedPlaces.append(QStringLiteral("%1,%2,%3").arg(topLeft.x()).arg(topLeft.y()).arg(int(rect.width())));
+    }
+    QStringList pinnedValues;
+    for (const QString &command : m_pinned)
+        pinnedValues.append(command.isEmpty() ? QStringLiteral("-") : command);
+
+    return QStringLiteral("tasks=%1 shown=%2 active=%3 rects=%4 net=%5 bars=%6 vol=%7 mute=%8 "
+                          "mixer=%9 pinned=%10 pinned-rects=%11 pinned-cmd=%12")
         .arg(m_windows.size())
         .arg(rects.size())
         .arg(active)
@@ -240,7 +241,9 @@ QString Panel::describe() const
         .arg(m_tray.knownVolume ? QString::number(m_tray.volume) : QStringLiteral("unknown"))
         .arg(m_tray.muted ? 1 : 0)
         .arg(SystemState::mixerAvailable() ? QStringLiteral("yes") : QStringLiteral("no"))
-        .arg(m_pinned.size() - int(m_pinned.count(QString())));
+        .arg(m_pinned.size() - int(m_pinned.count(QString())))
+        .arg(pinnedPlaces.join(QLatin1Char(';')))
+        .arg(pinnedValues.join(QLatin1Char('|')));
 }
 
 QSize Panel::sizeHint() const

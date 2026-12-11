@@ -61,7 +61,7 @@ QVector<AppEntry> AppCatalog::fallback()
         {QStringLiteral("الموسيقى"), QStringLiteral("audacious")},
         {QStringLiteral("الطرفية"), QStringLiteral("qterminal")},
         {QStringLiteral("الإعدادات"), QStringLiteral("sakhr-settings")},
-        {QStringLiteral("المتجر"), QStringLiteral("antarlinux-store")},
+        {QStringLiteral("المتجر"), QStringLiteral("sakhr-store")},
     };
     QVector<AppEntry> apps;
     for (const auto &entry : entries) {

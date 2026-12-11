@@ -4,6 +4,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QStandardPaths>
+
+#include "core/programs.h"
 #include <QThread>
 
 namespace sakhr {
@@ -62,6 +64,15 @@ bool SettingsStore::detectWeakDevice()
     return fewCores || littleMemory;
 }
 
+bool SettingsStore::weakModeNow() const
+{
+    if (m_settings.contains(kWeakMode))
+        return m_settings.value(kWeakMode).toBool();
+    // Nothing stored yet: the same answer applyFirstRunDefaults() would write,
+    // computed and not persisted.
+    return detectWeakDevice();
+}
+
 void SettingsStore::applyFirstRunDefaults()
 {
     if (m_settings.value(kFirstRun, false).toBool())
@@ -73,6 +84,30 @@ void SettingsStore::applyFirstRunDefaults()
         m_settings.setValue(kTransparency, weak ? 0 : kDefaultTransparency);
     if (!m_settings.contains(kEffects))
         m_settings.setValue(kEffects, false);
+    // The two pinned buttons start with something useful on a machine that has
+    // never run the shell: a browser if one is installed, and the file manager.
+    // Written once, here, so the panel never invents a fallback afterwards and
+    // an empty key stays empty.
+    if (!m_settings.contains(QStringLiteral("panel/pinned0"))) {
+        // Asked of the programs the distro actually installs, through the same
+        // module the Settings app lists them with, rather than a guess at what a
+        // browser binary is called.
+        const QVector<programs::Program> installed = programs::installed();
+        QString browser;
+        for (const QString &candidate : {QStringLiteral("firefox"), QStringLiteral("chromium"),
+                                         QStringLiteral("google-chrome"),
+                                         QStringLiteral("epiphany")}) {
+            if (!programs::nameFor(candidate, installed).isEmpty()) {
+                browser = candidate;
+                break;
+            }
+        }
+        m_settings.setValue(QStringLiteral("panel/pinned0"), browser);
+    }
+    if (!m_settings.contains(QStringLiteral("panel/pinned1"))
+        && !QStandardPaths::findExecutable(QStringLiteral("sakhr-filemanager")).isEmpty())
+        m_settings.setValue(QStringLiteral("panel/pinned1"), QStringLiteral("sakhr-filemanager"));
+
     m_settings.setValue(kFirstRun, true);
     m_settings.sync();
 }
@@ -181,6 +216,11 @@ void SettingsStore::setHijriCalendar(bool enabled)
 
 QString SettingsStore::pinnedCommand(int index) const
 {
+    // The Settings app writes this file from another process, so the panel asks
+    // for the current text rather than the copy this process read at startup.
+    // Without the sync a live change never reaches the bar: the value is read
+    // once and the file is never looked at again.
+    const_cast<QSettings &>(m_settings).sync();
     return m_settings.value(QStringLiteral("panel/pinned%1").arg(index), QString()).toString();
 }
 
