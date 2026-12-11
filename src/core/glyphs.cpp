@@ -239,6 +239,8 @@ void drawWarning(QPainter &p, qreal x, qreal y, qreal w, qreal h)
     p.drawPath(path);
     p.drawLine(QPointF(x + w * 0.50, y + h * 0.36), QPointF(x + w * 0.50, y + h * 0.60));
     p.drawPoint(QPointF(x + w * 0.50, y + h * 0.72));
+}
+
 // ---- the file manager's set -------------------------------------------------
 
 // The folder: a tab on the top edge, rounded corners, stroke only, as the
@@ -280,13 +282,6 @@ void drawHome(QPainter &p, qreal x, qreal y, qreal w, qreal h)
     p.drawLine(QPointF(x + w * 0.24, y + h * 0.46), QPointF(x + w * 0.24, y + h * 0.84));
     p.drawLine(QPointF(x + w * 0.76, y + h * 0.46), QPointF(x + w * 0.76, y + h * 0.84));
     p.drawLine(QPointF(x + w * 0.24, y + h * 0.84), QPointF(x + w * 0.76, y + h * 0.84));
-}
-
-void drawDesktop(QPainter &p, qreal x, qreal y, qreal w, qreal h)
-{
-    p.drawRoundedRect(QRectF(x + w * 0.10, y + h * 0.20, w * 0.80, h * 0.46), w * 0.06, w * 0.06);
-    p.drawLine(QPointF(x + w * 0.50, y + h * 0.66), QPointF(x + w * 0.50, y + h * 0.82));
-    p.drawLine(QPointF(x + w * 0.34, y + h * 0.82), QPointF(x + w * 0.66, y + h * 0.82));
 }
 
 void drawDownload(QPainter &p, qreal x, qreal y, qreal w, qreal h)
@@ -350,27 +345,6 @@ void drawChevronRight(QPainter &p, qreal x, qreal y, qreal w, qreal h)
     p.drawLine(QPointF(x + w * 0.64, y + h * 0.50), QPointF(x + w * 0.38, y + h * 0.82));
 }
 
-void drawClose(QPainter &p, qreal x, qreal y, qreal w, qreal h)
-{
-    p.drawLine(QPointF(x + w * 0.26, y + h * 0.26), QPointF(x + w * 0.74, y + h * 0.74));
-    p.drawLine(QPointF(x + w * 0.74, y + h * 0.26), QPointF(x + w * 0.26, y + h * 0.74));
-}
-
-// The triangle the dialogs use instead of the stock yellow one: the same
-// stroke as every other mark, so nothing in the window wears a colour the
-// design does not have.
-void drawWarning(QPainter &p, qreal x, qreal y, qreal w, qreal h)
-{
-    QPainterPath path;
-    path.moveTo(x + w * 0.50, y + h * 0.14);
-    path.lineTo(x + w * 0.94, y + h * 0.86);
-    path.lineTo(x + w * 0.06, y + h * 0.86);
-    path.closeSubpath();
-    p.drawPath(path);
-    p.drawLine(QPointF(x + w * 0.50, y + h * 0.42), QPointF(x + w * 0.50, y + h * 0.62));
-    p.drawLine(QPointF(x + w * 0.50, y + h * 0.72), QPointF(x + w * 0.50, y + h * 0.74));
-}
-
 void drawMenu(QPainter &p, qreal x, qreal y, qreal w, qreal h)
 {
     for (qreal fy : {0.28, 0.50, 0.72})
@@ -431,8 +405,6 @@ void paintGlyph(QPainter &painter, Glyph glyph, const QRectF &rect, const QColor
     case Glyph::ChevronLeft: drawChevronLeft(painter, x, y, w, h); break;
     case Glyph::ChevronRight: drawChevronRight(painter, x, y, w, h); break;
     case Glyph::Menu: drawMenu(painter, x, y, w, h); break;
-    case Glyph::Close: drawClose(painter, x, y, w, h); break;
-    case Glyph::Warning: drawWarning(painter, x, y, w, h); break;
     case Glyph::Dot:
         painter.setBrush(color);
         painter.drawEllipse(QRectF(x + w * 0.2, y + h * 0.2, w * 0.6, h * 0.6));
