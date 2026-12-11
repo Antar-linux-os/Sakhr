@@ -228,6 +228,10 @@ else
 fi
 
 echo
+if grep -qi "error\|invalid\|unknown" "$WORK/openbox.log" 2>/dev/null; then
+    echo "--- openbox said ---"
+    grep -i "error\|invalid\|unknown" "$WORK/openbox.log" | head -5
+fi
 echo "rows: $ROWS  failures: $FAILS"
 [ "$FAILS" -eq 0 ] || exit 1
 exit 0

@@ -33,11 +33,10 @@
   </theme>
 
   <keyboard>
-    <keybind key="Super_L">
-      <action name="Execute">
-        <command>sakhr-shell --toggle-menu</command>
-      </action>
-    </keybind>
+    <!-- No Super_L binding here on purpose: on X11 the shell grabs the Windows
+         key itself (src/core/superkeygrab.cpp). A binding here would take the
+         key first, and the shell's grab would fail with BadAccess. On Wayland
+         the compositor has to own it, so labwc/rc.xml keeps its binding. -->
     <!-- Alt+Tab, Alt+F4, snap and show-desktop belong to the window manager;
          the Super+letter rows are grabbed by the shell itself, so they are not
          repeated here. -->
@@ -54,13 +53,13 @@
       <action name="Close"/>
     </keybind>
     <keybind key="W-Left">
-      <action name="UnmaximizeFull"/>
+      <action name="Unmaximize"/>
       <action name="MoveResizeTo">
         <x>0</x><y>0</y><width>50%</width><height>100%</height>
       </action>
     </keybind>
     <keybind key="W-Right">
-      <action name="UnmaximizeFull"/>
+      <action name="Unmaximize"/>
       <action name="MoveResizeTo">
         <x>-0</x><y>0</y><width>50%</width><height>100%</height>
       </action>
