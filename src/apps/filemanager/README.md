@@ -120,3 +120,9 @@ half sizes are rounded up.
 
 Back and forward are mirrored for RTL: back is the chevron pointing right, at the
 leading (right) edge, and forward points left beside it.
+
+## Driving the engine
+
+libfm-qt reloads the folders a job touched when it finishes. Asking for another
+reload from inside that signal crashes the engine, rarely and in another stack;
+`docs/engine-notes.md` has the rule and the pattern this app uses.
