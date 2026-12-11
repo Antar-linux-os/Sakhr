@@ -67,6 +67,16 @@ PROBE_HOME="$WORK/home"
 mkdir -p "$PROBE_HOME/.config/sakhr"
 printf '#!/bin/sh\ntouch %s/pinned-ran\n' "$WORK" > "$WORK/marker.sh"
 chmod +x "$WORK/marker.sh"
+# The mark the pinned button wears comes from the program's own .desktop entry
+# and the icon theme, so both are written here the way an install would: an
+# entry naming an icon, and a scalable file for the theme to hand back.
+mkdir -p "$PROBE_HOME/.local/share/applications" \
+         "$PROBE_HOME/.local/share/icons/hicolor/scalable/apps"
+printf '[Desktop Entry]\nType=Application\nName=Sakhr probe mark\nExec=%s/marker.sh\nIcon=sakhr-panel-test\n' \
+    "$WORK" > "$PROBE_HOME/.local/share/applications/sakhr-panel-test.desktop"
+printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22">' \
+    '  <rect width="22" height="22" fill="#b4b9bf"/>' '</svg>' \
+    > "$PROBE_HOME/.local/share/icons/hicolor/scalable/apps/sakhr-panel-test.svg"
 printf '[panel]\npinned0=%s/marker.sh\npinned1=\n' "$WORK" > "$PROBE_HOME/.config/sakhr/settings.conf"
 
 HOME="$PROBE_HOME" XDG_CONFIG_HOME="$PROBE_HOME/.config" "$SAKHR_SHELL" >"$WORK/shell.log" 2>&1 &
@@ -96,6 +106,18 @@ else
     # missing from it.
     echo "state: $S"
 fi
+# The button's mark: the entry's Icon=, resolved to the scalable file the theme
+# has. A neutral mark here would mean the resolver never found the entry, which
+# is the difference between a button that wears its program's mark and one that
+# wears a placeholder nobody can name.
+PIN_ICON=$(field "$S" pinned-icons | cut -d'|' -f1)
+EXPECT_ICON="sakhr-panel-test@$PROBE_HOME/.local/share/icons/hicolor/scalable/apps/sakhr-panel-test.svg"
+if [ "$PIN_ICON" = "$EXPECT_ICON" ]; then
+    pass "pinned-icon" "the pinned button wears its entry's own mark, the scalable file"
+else
+    fail "pinned-icon" "the pinned button resolved to '$PIN_ICON', expected '$EXPECT_ICON'"
+fi
+
 # The panel says where its pinned buttons are and what the store told it, so the
 # click lands on the button rather than on the probe's arithmetic.
 PIN_RECT=$(field "$(state)" pinned-rects | cut -d';' -f1)
