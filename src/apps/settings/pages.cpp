@@ -1,5 +1,15 @@
 #include "pages.h"
 
+#include <QComboBox>
+#include <QDir>
+#include <QFile>
+#include <QPainterPath>
+#include <QCoreApplication>
+#include <QDialog>
+#include <QProcess>
+#include <QPushButton>
+#include <QTimer>
+
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -317,12 +327,37 @@ ScreenPage::ScreenPage(QWidget *parent)
 
     addDivider();
 
-    mode_ = text(sakhr::display::currentModeSummary(), tokens::fontRowLabel, tokens::rowLabel);
-    mode_->setWordWrap(false);
-    addRow(QStringLiteral("الدقة"), QStringLiteral("الوضع الحالي"), mode_);
+    outputs_ = sakhr::display::outputs();
+    if (!outputs_.isEmpty())
+        output_ = outputs_.first();
+
+    if (hasOutputs()) {
+        modes_ = new QComboBox(this);
+        modes_->setLayoutDirection(Qt::RightToLeft);
+        modes_->setFont(theme::arabicFont(tokens::fontRowLabel));
+        modes_->setMinimumWidth(150);
+        const sakhr::display::Mode current = output_.currentMode();
+        for (int i = 0; i < output_.modes.size(); ++i) {
+            const sakhr::display::Mode &mode = output_.modes.at(i);
+            modes_->addItem(mode.label(), i);
+            if (mode == current)
+                modes_->setCurrentIndex(i);
+        }
+        addRow(QStringLiteral("الدقة"), QStringLiteral("الوضع الحالي"), modes_);
+        connect(modes_, QOverload<int>::of(&QComboBox::activated), this, [this](int index) {
+            applyMode(modes_->itemData(index).toInt());
+        });
+    } else {
+        mode_ = text(sakhr::display::currentModeSummary(), tokens::fontRowLabel, tokens::rowLabel);
+        mode_->setWordWrap(false);
+        addRow(QStringLiteral("الدقة"), QStringLiteral("الوضع الحالي"), mode_);
+    }
 
     column_->addStretch(1);
-    addNote(QStringLiteral("تغيير الدقة محتاج wlr-randr أو xrandr، ومش مثبّت هنا."));
+    if (hasOutputs())
+        addNote(QStringLiteral("الوضع بيرجع لوحده بعد 15 ثانية لو مأكدتوش."));
+    else
+        addNote(QStringLiteral("محتاج wlr-randr أو xrandr، ومش مثبّت هنا."));
 }
 
 QString ScreenPage::deviceName() const
@@ -362,6 +397,163 @@ QString ScreenPage::modeSummary() const
 QString ScreenPage::noBacklightText() const
 {
     return QStringLiteral("مفيش شاشة على الجهاز ده بتقبل التحكم في السطوع من النظام.");
+}
+
+
+// ---- the mode change, with a way back ---------------------------------------
+
+namespace {
+
+// A countdown that restores the old mode by itself: if the person cannot see
+// the dialog, or the app dies, the machine still comes back to a mode that
+// worked. The watchdog is a detached shell, so it survives this process.
+class ModeCountdown : public QDialog
+{
+public:
+    ModeCountdown(const QString &newMode, const QString &oldMode, int seconds,
+                  QWidget *parent = nullptr)
+        : QDialog(parent)
+        , seconds_(seconds)
+    {
+        setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);
+        setAttribute(Qt::WA_TranslucentBackground);
+        setLayoutDirection(Qt::RightToLeft);
+        setModal(true);
+
+        auto *outer = new QVBoxLayout(this);
+        outer->setContentsMargins(16, 14, 16, 14);
+        outer->setSpacing(8);
+
+        auto *title = new QLabel(QStringLiteral("الوضع الجديد: ") + newMode);
+        title->setFont(theme::arabicFont(tokens::fontPaneTitle, QFont::DemiBold));
+        outer->addWidget(title);
+
+        countdown_ = new QLabel;
+        countdown_->setFont(theme::arabicFont(tokens::fontRowDesc));
+        outer->addWidget(countdown_);
+
+        auto *row = new QHBoxLayout();
+        auto *confirm = new QPushButton(QStringLiteral("أيوه، شايفها"));
+        auto *revert = new QPushButton(QStringLiteral("رجّع ") + oldMode);
+        confirm->setDefault(true);
+        row->addWidget(confirm);
+        row->addWidget(revert);
+        outer->addLayout(row);
+
+        connect(confirm, &QPushButton::clicked, this, &QDialog::accept);
+        connect(revert, &QPushButton::clicked, this, &QDialog::reject);
+
+        timer_ = new QTimer(this);
+        timer_->setInterval(1000);
+        connect(timer_, &QTimer::timeout, this, [this]() {
+            --seconds_;
+            updateCountdown();
+            if (seconds_ <= 0)
+                reject();
+        });
+        updateCountdown();
+        timer_->start();
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        QPainterPath frame;
+        frame.addRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), tokens::radiusWindow,
+                             tokens::radiusWindow);
+        painter.fillPath(frame, tokens::winBg);
+        painter.setPen(QPen(tokens::winBorder, 1));
+        painter.drawPath(frame);
+    }
+
+private:
+    void updateCountdown()
+    {
+        countdown_->setText(QStringLiteral("بترجع لوحدها بعد %1 ثانية").arg(qMax(0, seconds_)));
+    }
+
+    int seconds_ = 15;
+    QLabel *countdown_ = nullptr;
+    QTimer *timer_ = nullptr;
+};
+
+} // namespace
+
+bool ScreenPage::applyMode(int index, int seconds)
+{
+    lastModeError_.clear();
+    if (!hasOutputs() || index < 0 || index >= output_.modes.size())
+        return false;
+    const sakhr::display::Mode target = output_.modes.at(index);
+    const sakhr::display::Mode old = output_.currentMode();
+    if (target == old)
+        return true;
+
+    // The watchdog: a detached shell that puts the old mode back unless a file
+    // says the person could see the new one. It runs whether or not this
+    // process is still alive.
+    const QString ack = QDir::tempPath()
+                        + QStringLiteral("/sakhr-mode-%1.ack").arg(QCoreApplication::applicationPid());
+    QFile::remove(ack);
+    const QString tool = sakhr::display::toolName();
+    if (tool.isEmpty()) {
+        lastModeError_ = QStringLiteral("مفيش أداة للدقة على الجهاز");
+        return false;
+    }
+    QStringList restoreArgs;
+    if (tool.endsWith(QStringLiteral("wlr-randr"))) {
+        restoreArgs << QStringLiteral("--output") << output_.name << QStringLiteral("--mode")
+                    << QStringLiteral("%1x%2@%3Hz").arg(old.width).arg(old.height).arg(qRound(old.refresh));
+    } else {
+        restoreArgs << QStringLiteral("--output") << output_.name << QStringLiteral("--mode")
+                    << old.argument();
+        if (old.refresh > 0)
+            restoreArgs << QStringLiteral("--rate") << QString::number(old.refresh, 'f', 2);
+    }
+    const QString script = QStringLiteral("sleep %1; [ -f '%2' ] || '%3' %4")
+                               .arg(seconds + 5)
+                               .arg(ack, tool, restoreArgs.join(QLatin1Char(' ')));
+    QProcess::startDetached(QStringLiteral("/bin/sh"), {QStringLiteral("-c"), script});
+
+    QString error;
+    if (!sakhr::display::setMode(output_, target, &error)) {
+        // A refused mode is reported, not swallowed.
+        lastModeError_ = error;
+        QFile::remove(ack);
+        if (modes_) {
+            const int currentIndex = modes_->findData(-1);
+            Q_UNUSED(currentIndex);
+            modes_->blockSignals(true);
+            for (int i = 0; i < output_.modes.size(); ++i) {
+                if (output_.modes.at(i) == old) {
+                    modes_->setCurrentIndex(i);
+                    break;
+                }
+            }
+            modes_->blockSignals(false);
+        }
+        return false;
+    }
+
+    ModeCountdown dialog(target.label(), old.label(), seconds, this);
+    const bool confirmed = dialog.exec() == QDialog::Accepted;
+    QFile ackFile(ack);
+    ackFile.open(QIODevice::WriteOnly);
+    ackFile.close();
+    if (!confirmed)
+        sakhr::display::restoreMode(output_, old);
+    return confirmed;
+}
+
+int ScreenPage::modeCount() const
+{
+    return output_.modes.size();
+}
+
+QString ScreenPage::outputName() const
+{
+    return output_.name;
 }
 
 // ---- StubPage ---------------------------------------------------------------

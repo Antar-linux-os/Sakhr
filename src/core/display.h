@@ -38,4 +38,46 @@ bool setPercent(const Backlight &device, int percent);
 // What the screen is currently set to, for the page's own line of text.
 QString currentModeSummary();
 
+// ---- outputs and modes ------------------------------------------------------
+
+// The mode list comes from the session, never from a table we carry: wlr-randr
+// on Wayland (wlroots, which is what labwc is), xrandr on X11. Whichever the
+// session has is the one that answers; a session with neither says so.
+struct Mode
+{
+    int width = 0;
+    int height = 0;
+    qreal refresh = 0;
+    bool current = false;
+    bool preferred = false;
+
+    QString label() const;   // 1920x1080 · 60 Hz
+    QString argument() const; // what the tool is asked for
+    bool operator==(const Mode &other) const;
+};
+
+struct Output
+{
+    QString name;
+    QVector<Mode> modes;
+
+    Mode currentMode() const;
+};
+
+QString toolName();          // wlr-randr, xrandr, or empty
+bool hasTool();
+
+// Parsers are separate so the self-test can feed them a session's own text.
+QVector<Output> parseWlrRandr(const QByteArray &json, QString *error = nullptr);
+QVector<Output> parseXrandr(const QString &text);
+
+QVector<Output> outputs(QString *error = nullptr);
+
+// Asks the session for a mode. Returns false and fills `error` when the session
+// refuses it; the caller reports that rather than pretending.
+bool setMode(const Output &output, const Mode &mode, QString *error = nullptr);
+
+// Puts a mode back without a watchdog, for the restore path.
+bool restoreMode(const Output &output, const Mode &mode);
+
 } // namespace sakhr::display

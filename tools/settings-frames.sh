@@ -36,6 +36,27 @@ echo 620 > "$HOME_DIR/backlight/intel_backlight/brightness"
 SAKHR_BACKLIGHT_ROOT="$HOME_DIR/backlight"
 export SAKHR_BACKLIGHT_ROOT
 
+# The same for the resolution list: no wlr-randr on a build machine either, so a
+# stand-in answers --json and the frame shows the list a wlroots session shows.
+mkdir -p "$HOME_DIR/bin"
+cat > "$HOME_DIR/bin/wlr-randr" <<'SH'
+#!/bin/sh
+[ "$1" = "--json" ] && cat <<'JSON'
+[{"name":"eDP-1","enabled":true,"modes":[
+ {"width":1920,"height":1080,"refresh":60.0,"current":true,"preferred":true},
+ {"width":1600,"height":900,"refresh":60.0,"current":false,"preferred":false},
+ {"width":1280,"height":720,"refresh":60.0,"current":false,"preferred":false}]}]
+JSON
+exit 0
+SH
+chmod +x "$HOME_DIR/bin/wlr-randr"
+PATH="$HOME_DIR/bin:$PATH"
+export PATH
+# Offscreen, and no WAYLAND_DISPLAY: Qt would otherwise look for a Wayland
+# plugin this machine does not have.
+QT_QPA_PLATFORM=offscreen
+export QT_QPA_PLATFORM
+
 # The emblem the desktop is drawn around, when the tree has it.
 if [ -z "${SAKHR_WALLPAPER:-}" ] && [ -f data/wallpaper.jpg ]; then
     SAKHR_WALLPAPER="$(pwd)/data/wallpaper.jpg"

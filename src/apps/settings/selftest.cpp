@@ -111,6 +111,42 @@ int runSelfTest(const QString &root)
         check(raw >= 1, QStringLiteral("zero is clamped to %1, never a black screen").arg(raw));
     }
 
+
+    // A stand-in wlr-randr, so the resolution path runs here as it would on a
+    // wlroots session: it answers --json with two modes, accepts one of them,
+    // refuses another with a message, and records every call it gets.
+    {
+        const QString binDir = root_ + QStringLiteral("/bin");
+        QDir().mkpath(binDir);
+        const QString tool = binDir + QStringLiteral("/wlr-randr");
+        QFile script(tool);
+        script.open(QIODevice::WriteOnly | QIODevice::Text);
+        script.write(R"SH(#!/bin/sh
+log="$(dirname "$0")/calls.log"
+echo "$@" >> "$log"
+case "$1" in
+  --json)
+    printf '%s' '[{"name":"eDP-1","enabled":true,"modes":['
+    printf '%s' '{"width":1920,"height":1080,"refresh":60.0,"current":true,"preferred":true},'
+    printf '%s' '{"width":1280,"height":720,"refresh":60.0,"current":false,"preferred":false},'
+    printf '%s' '{"width":1024,"height":768,"refresh":60.0,"current":false,"preferred":false}]}]'
+    ;;
+  *)
+    case "$4" in
+      *1280x720*) echo "cannot apply mode" >&2; exit 1 ;;
+      *) exit 0 ;;
+    esac
+    ;;
+esac
+)SH");
+        script.close();
+        QFile::setPermissions(tool, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner
+                                        | QFile::ReadGroup | QFile::ExeGroup
+                                        | QFile::ReadOther | QFile::ExeOther);
+        qputenv("PATH", binDir.toUtf8() + ':' + qgetenv("PATH"));
+        qputenv("WAYLAND_DISPLAY", "wayland-sakhr-test");
+    }
+
     SettingsWindow window;
     // Shown (on the offscreen platform), because focus, and therefore the focus
     // ring, only exists for a window that is up.
@@ -298,9 +334,13 @@ int runSelfTest(const QString &root)
         check(screen && screen->hasBacklight(),
               QStringLiteral("الشاشة page found the device (%1)")
                   .arg(screen ? screen->deviceName() : QString()));
-        check(screen && !screen->modeSummary().isEmpty(),
-              QStringLiteral("الشاشة page shows the mode: %1")
-                  .arg(screen ? screen->modeSummary() : QString()));
+        check(screen && (screen->hasOutputs() ? screen->modeCount() > 0
+                                             : !screen->modeSummary().isEmpty()),
+              QStringLiteral("الشاشة page shows the mode (%1)")
+                  .arg(screen && screen->hasOutputs()
+                           ? QStringLiteral("%1 modes on %2").arg(screen->modeCount())
+                                 .arg(screen->outputName())
+                           : (screen ? screen->modeSummary() : QString())));
         window.showCategory(2);
         settle();
         if (screen) {
@@ -310,6 +350,93 @@ int runSelfTest(const QString &root)
             file.open(QIODevice::ReadOnly | QIODevice::Text);
             const int raw = QString::fromUtf8(file.readAll()).trimmed().toInt();
             check(raw == 550, QStringLiteral("the page's slider wrote %1 of 1000").arg(raw));
+        }
+    }
+
+    // ---- resolution: the session's own mode list, and a refusal said out loud
+    {
+        const QByteArray wlrJson = R"([
+            {"name":"eDP-1","enabled":true,"modes":[
+              {"width":1920,"height":1080,"refresh":60.000000,"current":true,"preferred":true},
+              {"width":1280,"height":720,"refresh":59.940000,"current":false,"preferred":false}
+            ]},
+            {"name":"HDMI-A-1","enabled":false,"modes":[
+              {"width":1024,"height":768,"refresh":60.000000,"current":false,"preferred":true}
+            ]}
+        ])";
+        QString parseError;
+        const QVector<sakhr::display::Output> wlr =
+            sakhr::display::parseWlrRandr(wlrJson, &parseError);
+        check(wlr.size() == 2 && wlr.first().name == QStringLiteral("eDP-1"),
+              QStringLiteral("wlr-randr's JSON gives %1 output(s), first %2")
+                  .arg(wlr.size())
+                  .arg(wlr.isEmpty() ? QString() : wlr.first().name));
+        if (!wlr.isEmpty()) {
+            const sakhr::display::Output &first = wlr.first();
+            check(first.modes.size() == 2, QStringLiteral("eDP-1 has 2 modes"));
+            check(first.currentMode().width == 1920 && first.currentMode().height == 1080,
+                  QStringLiteral("the current mode reads as %1").arg(first.currentMode().label()));
+            check(first.modes.at(1).label() == QStringLiteral("1280x720 · 60 Hz"),
+                  QStringLiteral("a mode labels as %1").arg(first.modes.at(1).label()));
+        }
+
+        const QString xrandrText = QStringLiteral(
+            "Screen 0: minimum 8 x 8, current 1920 x 1080, maximum 32767 x 32767\n"
+            "eDP-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 344mm x 194mm\n"
+            "   1920x1080     60.00*+  59.97\n"
+            "   1280x720      59.94\n"
+            "HDMI-1 disconnected (normal left inverted right x axis y axis)\n");
+        const QVector<sakhr::display::Output> xr = sakhr::display::parseXrandr(xrandrText);
+        check(xr.size() == 1 && xr.first().name == QStringLiteral("eDP-1"),
+              QStringLiteral("xrandr's text gives %1 connected output(s)").arg(xr.size()));
+        if (!xr.isEmpty()) {
+            check(xr.first().modes.size() == 2, QStringLiteral("eDP-1 has 2 modes in xrandr too"));
+            check(xr.first().currentMode().width == 1920,
+                  QStringLiteral("xrandr's star marks the current mode (%1)")
+                      .arg(xr.first().currentMode().label()));
+        }
+
+
+        // The page now sees the stand-in session's three modes.
+        ScreenPage *screen = window.screenPage();
+        check(screen && screen->hasOutputs() && screen->modeCount() == 3,
+              QStringLiteral("الشاشة lists the session's %1 modes on %2")
+                  .arg(screen ? screen->modeCount() : 0)
+                  .arg(screen ? screen->outputName() : QString()));
+
+        // A mode the session refuses is reported, not swallowed, and the list
+        // goes back to the mode that is actually running.
+        if (screen && screen->modeCount() == 3) {
+            const bool applied = screen->applyMode(1, 15);
+            check(!applied && screen->lastModeError().contains(QStringLiteral("cannot apply mode")),
+                  QStringLiteral("a refused mode is reported: %1").arg(screen->lastModeError()));
+        }
+
+        // The countdown: with a one-second timer and nobody to confirm, the old
+        // mode is put back by itself.
+        if (screen && screen->modeCount() == 3) {
+            const QString log = root_ + QStringLiteral("/bin/calls.log");
+            QFile::remove(log);
+            const bool applied = screen->applyMode(2, 1);
+            QFile calls(log);
+            calls.open(QIODevice::ReadOnly | QIODevice::Text);
+            const QString recorded = QString::fromUtf8(calls.readAll());
+            check(!applied, QStringLiteral("an unconfirmed mode change reports that it was reverted"));
+            check(recorded.contains(QStringLiteral("1024x768")),
+                  QStringLiteral("the new mode was asked for"));
+            check(recorded.contains(QStringLiteral("1920x1080")),
+                  QStringLiteral("the old mode was put back on timeout"));
+        }
+
+        // No tool on this machine: the page must say so rather than pretend.
+        QString refusal;
+        const bool applied = sakhr::display::setMode(wlr.isEmpty() ? sakhr::display::Output()
+                                                                   : wlr.first(),
+                                                     sakhr::display::Mode(), &refusal);
+        if (!sakhr::display::hasTool()) {
+            check(!applied && !refusal.isEmpty(),
+                  QStringLiteral("a mode change with no tool is refused and reported: %1")
+                      .arg(refusal));
         }
     }
 

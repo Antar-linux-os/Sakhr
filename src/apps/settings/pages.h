@@ -4,6 +4,7 @@
 
 #include "core/display.h"
 
+class QComboBox;
 class QLabel;
 class QVBoxLayout;
 class QHBoxLayout;
@@ -117,6 +118,17 @@ public:
     // The line the page shows under السطوع when there is no device.
     QString noBacklightText() const;
 
+    // Resolution: the mode list from the session, and the guarded setter.
+    bool hasOutputs() const { return !outputs_.isEmpty(); }
+    int modeCount() const;
+    QString outputName() const;
+    // Applies a mode with the 15-second countdown; returns true only when the
+    // person confirmed they can see it.
+    bool applyMode(int index, int seconds = 15);
+    // The last thing the session said when it refused a mode, for the page and
+    // for the check.
+    QString lastModeError() const { return lastModeError_; }
+
 private:
     void applyBrightness(int percent);
 
@@ -125,6 +137,10 @@ private:
     TokenSlider *brightness_ = nullptr;
     QLabel *brightnessValue_ = nullptr;
     QLabel *mode_ = nullptr;
+    QComboBox *modes_ = nullptr;
+    QVector<sakhr::display::Output> outputs_;
+    sakhr::display::Output output_;
+    QString lastModeError_;
 };
 
 // A page that is not built yet, and says so.

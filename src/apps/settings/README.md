@@ -30,9 +30,13 @@ and the page says so when it is not.
 - **الشاشة**: the panel's brightness through the kernel's own
   `/sys/class/backlight` device (no daemon, same code on Wayland and X11), with
   the current mode read from the screen. A machine with no backlight device says
-  so instead of showing a slider that does nothing. Changing the resolution
-  needs `wlr-randr` (Wayland) or `xrandr` (X11), which the page says out loud;
-  it does not pretend to set a mode it cannot.
+  so instead of showing a slider that does nothing. The mode list comes from the
+  session itself, through `wlr-randr --json` on Wayland or `xrandr --query` on
+  X11, never from a table we carry, and a mode the session refuses is reported
+  with the session's own words. A change is guarded: a 15-second countdown
+  offers the new mode and puts the old one back unless the person confirms they
+  can see it, and a detached watchdog restores the old mode even if this app
+  dies first. A session with neither tool says so instead of offering a list.
 - **عن صخر**: the shell's version, the Qt version it is running on, the libfm-qt
   version it was built against, the licence and the distro. No telemetry, and
   the page says so.
@@ -49,10 +53,12 @@ is wired yet. They are marked as stubs in the window itself, not only here.
 build/src/apps/settings/sakhr-settings-app --selftest /tmp/sakhr-settings-check
 ```
 
-43 checks, headless, in a throwaway home: the window size and direction, the
+55 checks, headless, in a throwaway home: the window size and direction, the
 category order, the title bar text, the two appearance controls writing the
 store and the file, weak mode overruling them, the two language switches, the
-stub pages saying what they hold, and the About page naming Qt and libfm-qt.
+stub pages saying what they hold, the About page naming Qt and libfm-qt, and the resolution path against a
+stand-in `wlr-randr`: the session's modes are listed, a refused mode is reported
+with its message, and an unconfirmed change puts the old mode back on timeout.
 
 Frames at 1024x768:
 
