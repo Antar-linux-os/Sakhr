@@ -1,0 +1,267 @@
+#include <QApplication>
+#include <QCommandLineParser>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QImage>
+#include <QMessageBox>
+#include <QPainter>
+#include <QPixmap>
+#include <QLineEdit>
+#include <QThread>
+#include <QTimer>
+
+#include "chrome.h"
+#include "core/assets.h"
+#include "core/theme.h"
+#include "filemanagerwindow.h"
+#include "iconview.h"
+#include "selftest.h"
+#include "tokens.h"
+
+namespace {
+
+using sakhr::fm::FileManagerWindow;
+using sakhr::fm::FileIconView;
+using sakhr::fm::tokens::defaultWindowHeight;
+using sakhr::fm::tokens::defaultWindowWidth;
+
+QString optionValue(int argc, char *argv[], const QString &name)
+{
+    for (int i = 1; i + 1 < argc; ++i) {
+        if (QString::fromLocal8Bit(argv[i]) == name)
+            return QString::fromLocal8Bit(argv[i + 1]);
+    }
+    return QString();
+}
+
+// The widget's own painting, with the corners it leaves alone left alone.
+QPixmap grabWidget(QWidget *widget)
+{
+    QImage image(widget->size(), QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    widget->render(&painter, QPoint(), QRegion(), QWidget::DrawChildren);
+    painter.end();
+    return QPixmap::fromImage(image);
+}
+
+// The concept's window shadow: 0 20px 46px rgba(0,0,0,.55).
+void drawWindowShadow(QPainter &painter, const QRect &rect, int radius)
+{
+    painter.save();
+    painter.setPen(Qt::NoPen);
+    for (int step = 26; step >= 1; --step) {
+        painter.setBrush(QColor(0, 0, 0, 7));
+        const QRect box = rect.adjusted(-step, -step + 20, step, step + 20);
+        painter.drawRoundedRect(box, radius + step, radius + step);
+    }
+    painter.restore();
+}
+
+// The desktop the window sits on: flat #000000 (bg-body / screen-bg), with his
+// emblem behind everything at full strength, 700x700 on the 1600x900 design
+// screen and centred. The frame is smaller than the design screen, so the
+// emblem is scaled with the screen's width.
+void fillDesktop(QImage &frame)
+{
+    frame.fill(QColor(0x00, 0x00, 0x00));
+    const auto wallpaper = sakhr::assets::wallpaper();
+    if (wallpaper.isNull())
+        return;
+    const int side = qRound(700.0 * frame.width() / 1600.0);
+    const QPixmap emblem =
+        wallpaper.pixmap.scaled(side, side, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    QPainter painter(&frame);
+    painter.drawPixmap(QPoint((frame.width() - emblem.width()) / 2,
+                              (frame.height() - emblem.height()) / 2),
+                       emblem);
+}
+
+bool waitForListing(FileManagerWindow &window, const QString &name = QString())
+{
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() < 8000) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 25);
+        if (name.isEmpty() ? window.itemCount() > 0 : window.itemNames().contains(name))
+            return true;
+        QThread::msleep(15);
+    }
+    return false;
+}
+
+// "1024x768"
+QSize parseSize(const QString &text)
+{
+    const QStringList parts = text.split(QLatin1Char('x'), Qt::SkipEmptyParts);
+    if (parts.size() != 2)
+        return QSize();
+    return QSize(parts.at(0).toInt(), parts.at(1).toInt());
+}
+
+struct FrameOptions
+{
+    QString output;
+    QSize size{1024, 768};
+    QSize window{defaultWindowWidth, defaultWindowHeight};
+    QString path;
+    QString select;
+    QString search;
+    bool deleteDialog = false;
+};
+
+int captureFrame(const FrameOptions &options)
+{
+    FileManagerWindow window;
+    window.resize(options.window);
+    window.show();
+    QCoreApplication::processEvents();
+
+    if (!options.path.isEmpty()) {
+        const QByteArray local = options.path.toUtf8();
+        window.browseTo(Fm::FilePath::fromPathStr(local.constData()));
+    }
+    if (!waitForListing(window, options.select))
+        qWarning("sakhr-filemanager: the folder did not list in time");
+
+    if (!options.select.isEmpty())
+        window.iconView()->selectFile(options.select);
+    if (!options.search.isEmpty())
+        window.navigation()->searchEdit()->setText(options.search);
+    QCoreApplication::processEvents();
+    QThread::msleep(120);
+    QCoreApplication::processEvents();
+
+    QImage frame(options.size, QImage::Format_ARGB32_Premultiplied);
+    fillDesktop(frame);
+
+    QRect geometry(QPoint(0, 0), options.window);
+    geometry.moveCenter(QPoint(options.size.width() / 2, options.size.height() / 2));
+
+    QPainter painter(&frame);
+    drawWindowShadow(painter, geometry, sakhr::fm::tokens::radiusWindow);
+    painter.drawPixmap(geometry.topLeft(), grabWidget(&window));
+
+    if (options.deleteDialog) {
+        QMessageBox *box = window.createDeleteConfirmation(1);
+        box->show();
+        QCoreApplication::processEvents();
+        QRect boxGeometry(QPoint(0, 0), box->size());
+        boxGeometry.moveCenter(geometry.center());
+        drawWindowShadow(painter, boxGeometry, sakhr::fm::tokens::radiusWindow);
+        painter.drawPixmap(boxGeometry.topLeft(), grabWidget(box));
+        box->hide();
+        delete box;
+    }
+    painter.end();
+
+    const bool saved = frame.save(options.output);
+    if (!saved)
+        qWarning("sakhr-filemanager: could not write %s", qUtf8Printable(options.output));
+    else
+        qInfo("frame %s: %dx%d, window %dx%d, %d items, %s", qUtf8Printable(options.output),
+              frame.width(), frame.height(), options.window.width(), options.window.height(),
+              window.itemCount(), qUtf8Printable(window.displayPath()));
+    return saved ? 0 : 1;
+}
+
+} // namespace
+
+int main(int argc, char *argv[])
+{
+    // The self-test owns a sandbox home, so the places, the trash and the MIME
+    // config all live inside the test's own directory. This has to happen
+    // before QApplication, because Qt caches the standard paths.
+    const QString selftestRoot = optionValue(argc, argv, QStringLiteral("--selftest"));
+    if (!selftestRoot.isEmpty()) {
+        const QByteArray home = (selftestRoot + QStringLiteral("/home")).toUtf8();
+        qputenv("HOME", home);
+        qputenv("XDG_CONFIG_HOME", home + "/.config");
+        qputenv("XDG_DATA_HOME", home + "/.local/share");
+        qputenv("XDG_CACHE_HOME", home + "/.cache");
+        qputenv("XDG_RUNTIME_DIR", (selftestRoot + QStringLiteral("/run")).toUtf8());
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+        QDir().mkpath(selftestRoot + QStringLiteral("/run"));
+    }
+
+    // A build machine has no display, and a screenshot does not need one.
+    if (qEnvironmentVariableIsEmpty("DISPLAY") && qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")
+        && qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+
+    QApplication app(argc, argv);
+    QApplication::setApplicationName(QStringLiteral("sakhr-filemanager"));
+    QApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    QApplication::setOrganizationName(QStringLiteral("Sakhr"));
+    sakhr::fm::applyLightDefaults(app);
+
+    QCommandLineParser parser;
+    parser.setApplicationDescription(QStringLiteral(
+        "مدير ملفات صخر: our window, on the libfm-qt engine."));
+    parser.addHelpOption();
+    parser.addVersionOption();
+
+    const QCommandLineOption pathOption(QStringLiteral("path"),
+                                        QStringLiteral("Folder to open first."),
+                                        QStringLiteral("dir"));
+    const QCommandLineOption screenshotOption(
+        QStringLiteral("screenshot"), QStringLiteral("Render one frame to this PNG and exit."),
+        QStringLiteral("path"));
+    const QCommandLineOption sizeOption(QStringLiteral("size"),
+                                        QStringLiteral("Frame size, WxH."),
+                                        QStringLiteral("size"), QStringLiteral("1024x768"));
+    const QCommandLineOption windowOption(QStringLiteral("window-size"),
+                                          QStringLiteral("Window size, WxH."),
+                                          QStringLiteral("size"),
+                                          QStringLiteral("780x452"));
+    const QCommandLineOption selectOption(QStringLiteral("select"),
+                                          QStringLiteral("Select this name before capturing."),
+                                          QStringLiteral("name"));
+    const QCommandLineOption searchOption(QStringLiteral("search"),
+                                          QStringLiteral("Type this into the search box."),
+                                          QStringLiteral("text"));
+    const QCommandLineOption deleteOption(
+        QStringLiteral("with-delete-dialog"),
+        QStringLiteral("Draw the permanent-delete confirmation over the window."));
+    const QCommandLineOption selftestOption(
+        QStringLiteral("selftest"), QStringLiteral("Run the headless behaviour check in this dir."),
+        QStringLiteral("dir"));
+
+    parser.addOption(pathOption);
+    parser.addOption(screenshotOption);
+    parser.addOption(sizeOption);
+    parser.addOption(windowOption);
+    parser.addOption(selectOption);
+    parser.addOption(searchOption);
+    parser.addOption(deleteOption);
+    parser.addOption(selftestOption);
+    parser.process(app);
+
+    if (parser.isSet(selftestOption))
+        return sakhr::fm::runSelfTest(parser.value(selftestOption));
+
+    if (parser.isSet(screenshotOption)) {
+        FrameOptions options;
+        options.output = parser.value(screenshotOption);
+        options.size = parseSize(parser.value(sizeOption));
+        options.window = parseSize(parser.value(windowOption));
+        options.path = parser.value(pathOption);
+        options.select = parser.value(selectOption);
+        options.search = parser.value(searchOption);
+        options.deleteDialog = parser.isSet(deleteOption);
+        if (!options.size.isValid() || !options.window.isValid()) {
+            qWarning("sakhr-filemanager: --size and --window-size want WxH");
+            return 2;
+        }
+        return captureFrame(options);
+    }
+
+    FileManagerWindow window;
+    window.resize(defaultWindowWidth, defaultWindowHeight);
+    if (parser.isSet(pathOption)) {
+        const QByteArray local = parser.value(pathOption).toUtf8();
+        window.browseTo(Fm::FilePath::fromPathStr(local.constData()));
+    }
+    window.show();
+    return app.exec();
+}
