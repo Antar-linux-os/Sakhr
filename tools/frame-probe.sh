@@ -43,15 +43,26 @@ sleep 2
 
 "$SAKHR_SETTINGS" >"$WORK/app.log" 2>&1 &
 APP_PID=$!
-sleep 4
 
-if ! kill -0 "$APP_PID" 2>/dev/null; then
-    echo "the settings window did not stay up:"; cat "$WORK/app.log"; exit 1
-fi
-
-WIN=$(xdotool search --class sakhr-settings 2>/dev/null | head -1)
+# Wait for the window instead of guessing a sleep. The app grew pages tonight and
+# a loaded runner can take seconds to draw the first one; a fixed four seconds
+# turned that into "no window on screen" with an empty log and nothing to go on.
+WIN=""
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    WIN=$(xdotool search --class sakhr-settings 2>/dev/null | head -1)
+    [ -n "$WIN" ] && break
+    if ! kill -0 "$APP_PID" 2>/dev/null; then
+        echo "the settings app exited before it drew a window:"; cat "$WORK/app.log"; exit 1
+    fi
+    sleep 2
+done
 if [ -z "$WIN" ]; then
-    echo "no sakhr-settings window on screen"; cat "$WORK/app.log"; exit 1
+    echo "no sakhr-settings window on screen after 20 seconds"
+    echo "--- windows on the display ---"
+    xwininfo -root -tree 2>&1 | head -20
+    echo "--- the app's own output ---"
+    cat "$WORK/app.log"
+    exit 1
 fi
 
 import -window "$WIN" "$WORK/window.png" 2>/dev/null || {
