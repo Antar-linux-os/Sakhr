@@ -146,7 +146,7 @@ QString Panel::describe() const
         : !m_tray.online                        ? QStringLiteral("down")
         : m_tray.wifiBars > 0                   ? QStringLiteral("wifi")
                                                 : QStringLiteral("wired");
-    return QStringLiteral("tasks=%1 shown=%2 active=%3 rects=%4 net=%5 bars=%6 vol=%7 mute=%8")
+    return QStringLiteral("tasks=%1 shown=%2 active=%3 rects=%4 net=%5 bars=%6 vol=%7 mute=%8 mixer=%9")
         .arg(m_windows.size())
         .arg(rects.size())
         .arg(active)
@@ -154,7 +154,8 @@ QString Panel::describe() const
         .arg(network)
         .arg(m_tray.wifiBars)
         .arg(m_tray.knownVolume ? QString::number(m_tray.volume) : QStringLiteral("unknown"))
-        .arg(m_tray.muted ? 1 : 0);
+        .arg(m_tray.muted ? 1 : 0)
+        .arg(SystemState::mixerAvailable() ? QStringLiteral("yes") : QStringLiteral("no"));
 }
 
 QSize Panel::sizeHint() const

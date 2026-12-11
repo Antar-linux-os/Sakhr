@@ -198,6 +198,13 @@ else
     "$SAKHR_SHELL" --toggle-menu >/dev/null 2>&1
 fi
 
+# 8b. The sound line tells the truth about the mixer that is here.
+if [ -n "$(field "$(state)" mixer)" ]; then
+    pass "mixer-state" "the shell reports mixer=$(field "$(state)" mixer) and volume=$(field "$(state)" vol)"
+else
+    fail "mixer-state" "the shell does not say whether there is a mixer"
+fi
+
 # 9. A failure says so on the screen, not only in the log.
 "$SAKHR_SHELL" --notice "اختبار|جملة تجريبية" >/dev/null 2>&1
 sleep 1

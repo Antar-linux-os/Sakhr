@@ -169,6 +169,33 @@ else
     fail "resize-edge" "right edge drag: $BEFORE -> $AFTER, expected width only"
 fi
 
+# 6. The close dot closes the window, and the process goes with it.
+# Tokens: titlebar-dot 9, dot-gap 12, dot-left 10, titlebar-height 34. The third
+# dot from the left is the close one, as the concept draws them.
+CLOSE_X=$((10 + 2 * (9 + 12) + 4))
+CLOSE_Y=$((1 + 17))
+timeout 5 xdotool mousemove --window "$WIN" "$CLOSE_X" "$CLOSE_Y" click 1 2>/dev/null
+sleep 2
+GONE=0
+for _ in 1 2 3 4 5; do
+    if ! xdotool search --class sakhr-settings >/dev/null 2>&1; then
+        GONE=1
+        break
+    fi
+    sleep 1
+done
+if [ "$GONE" = "1" ]; then
+    pass "close-dot" "the close dot took the window off the screen"
+else
+    fail "close-dot" "the window is still there after a click on the close dot"
+fi
+
+if kill -0 "$APP_PID" 2>/dev/null; then
+    fail "close-exits" "the process is still running after its last window closed"
+else
+    pass "close-exits" "the process ended with its window"
+fi
+
 # Keep the picture: the frame is a visual decision, and the artifact is what
 # the review looks at.
 cp "$WORK/window.png" ./shot-frame.png 2>/dev/null || true

@@ -9,17 +9,21 @@
 #include <QStyle>
 #include <QPropertyAnimation>
 #include <QSlider>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include "core/glyphs.h"
 #include "core/settingsstore.h"
+#include "core/systemstate.h"
 #include "core/theme.h"
 
 namespace sakhr {
 namespace {
 
 constexpr int kPopupWidth = 330;
-constexpr int kPopupHeight = 292;
+// 292 was the popup's own height before the sound row: the mute switch and the
+// mixer's answer needed one more line, so the card is 32 px taller.
+constexpr int kPopupHeight = 324;
 constexpr int kEffectsDurationMs = 140;
 constexpr int kHandleSize = 14;
 constexpr int kGrooveHeight = 4;
@@ -125,13 +129,40 @@ void QuickSettings::buildUi()
     auto *volumeRow = new QHBoxLayout();
     auto *volumeIcon = new QLabel(m_body);
     volumeIcon->setPixmap(makeGlyphIcon(Glyph::Volume, 18, theme::trayIcon()).pixmap(18, 18));
-    auto *volume = new MirroredSlider(m_body);
-    volume->setRange(0, 100);
-    volume->setValue(40);
-    volume->setToolTip(QStringLiteral("الصوت مش متوصل بالخلاط لسه"));
+    m_volume = new MirroredSlider(m_body);
+    m_volume->setRange(0, 100);
+    m_volume->setValue(40);
+    m_volume->setToolTip(QStringLiteral("الصوت"));
     volumeRow->addWidget(volumeIcon);
-    volumeRow->addWidget(volume, 1);
+    volumeRow->addWidget(m_volume, 1);
     column->addLayout(volumeRow);
+
+    auto *soundRow = new QHBoxLayout();
+    m_mute = new QCheckBox(QStringLiteral("كتم"), m_body);
+    m_volumeState = new QLabel(m_body);
+    m_volumeState->setFont(theme::arabicFont(9.5));
+    soundRow->addWidget(m_mute);
+    soundRow->addStretch(1);
+    soundRow->addWidget(m_volumeState);
+    column->addLayout(soundRow);
+
+    // The slider writes on a short delay: dragging it would otherwise start one
+    // mixer process per pixel.
+    m_volumeApply = new QTimer(this);
+    m_volumeApply->setSingleShot(true);
+    m_volumeApply->setInterval(250);
+    connect(m_volumeApply, &QTimer::timeout, this, [this]() {
+        applyVolume(m_volume->value());
+    });
+    connect(m_volume, &QSlider::valueChanged, this, [this](int) { m_volumeApply->start(); });
+    connect(m_mute, &QCheckBox::toggled, this, [this](bool checked) { applyMute(checked); });
+
+    // While the popup is open the mixer is asked every two seconds, so a change
+    // made with the keyboard's volume keys, or by another program, shows up here
+    // instead of leaving the slider lying about the real state.
+    m_volumePoll = new QTimer(this);
+    m_volumePoll->setInterval(2000);
+    connect(m_volumePoll, &QTimer::timeout, this, &QuickSettings::syncFromSystem);
 
     connect(m_effects, &QCheckBox::toggled, this, [this](bool checked) {
         m_settings->setEffectsEnabled(checked);
@@ -164,6 +195,61 @@ void QuickSettings::refreshStyle()
         "QCheckBox::indicator:disabled { background: #2b2e32; }"));
 }
 
+void QuickSettings::syncFromSystem()
+{
+    const TrayState state = SystemState::read();
+    const QSignalBlocker blockVolume(m_volume);
+    const QSignalBlocker blockMute(m_mute);
+
+    // No mixer at all is a different sentence from a mixer that cannot tell us
+    // the level, and both are different from "muted". The line says which.
+    if (!SystemState::mixerAvailable()) {
+        m_volume->setEnabled(false);
+        m_mute->setEnabled(false);
+        m_volumeState->setText(QStringLiteral("مفيش خلاط صوت على الجهاز"));
+        return;
+    }
+    if (!state.knownVolume) {
+        m_volume->setEnabled(false);
+        m_mute->setEnabled(true);
+        m_mute->setChecked(state.muted);
+        m_volumeState->setText(QStringLiteral("الخلاط مش بيرد"));
+        return;
+    }
+    m_volume->setEnabled(true);
+    m_mute->setEnabled(true);
+    if (!m_volumeApply->isActive())
+        m_volume->setValue(state.volume);
+    m_mute->setChecked(state.muted);
+    m_volumeState->setText(state.muted ? QStringLiteral("مكتوم")
+                                       : QStringLiteral("%1%").arg(state.volume));
+}
+
+void QuickSettings::applyVolume(int percent)
+{
+    if (!SystemState::setVolume(percent)) {
+        m_volumeState->setText(QStringLiteral("الخلاط رفض التغيير"));
+        return;
+    }
+    syncFromSystem();
+}
+
+void QuickSettings::applyMute(bool muted)
+{
+    if (!SystemState::setMuted(muted)) {
+        m_volumeState->setText(QStringLiteral("الخلاط رفض التغيير"));
+        return;
+    }
+    syncFromSystem();
+}
+
+void QuickSettings::hideEvent(QHideEvent *event)
+{
+    if (m_volumePoll)
+        m_volumePoll->stop();
+    QWidget::hideEvent(event);
+}
+
 void QuickSettings::syncFromSettings()
 {
     const bool weak = m_settings->weakMode();
@@ -188,6 +274,8 @@ void QuickSettings::syncFromSettings()
 void QuickSettings::popUp(const QRect &panelGeometry, bool animated)
 {
     syncFromSettings();
+    syncFromSystem();
+    m_volumePoll->start();
 
     const int x = panelGeometry.left() + 14;
     const int y = panelGeometry.top() - height() - 6;

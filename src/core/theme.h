@@ -57,6 +57,7 @@ QColor tileBorder();
 
 // Windows, light grey
 QColor windowTitlebar();
+QColor windowTitlebarBorderBottom();
 QColor windowTitlebarTitle();
 QColor windowTitlebarDot();
 QColor windowBorder();

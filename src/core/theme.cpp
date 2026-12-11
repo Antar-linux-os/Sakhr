@@ -62,6 +62,7 @@ QColor tileSelectedBg() { return QColor(255, 255, 255, 44); } // rgba(255,255,25
 QColor tileBorder() { return QColor(255, 255, 255, 26); }     // rgba(255,255,255,.10)
 
 QColor windowTitlebar() { return hex(0xd9dbde); }
+QColor windowTitlebarBorderBottom() { return hex(0xb8bcc1); }
 QColor windowTitlebarTitle() { return hex(0x3a3d41); }
 QColor windowTitlebarDot() { return hex(0xa8adb3); }
 QColor windowBorder() { return hex(0x9ea3a9); }

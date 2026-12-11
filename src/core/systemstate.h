@@ -24,6 +24,15 @@ class SystemState
 {
 public:
     static TrayState read();
+
+    // Is there a mixer to talk to at all? Without one the quick settings say so
+    // instead of offering a slider that does nothing.
+    static bool mixerAvailable();
+
+    // Both write through the mixer the machine actually has: PipeWire's wpctl
+    // first, PulseAudio's pactl as the fallback, the same order read() uses.
+    static bool setVolume(int percent);
+    static bool setMuted(bool muted);
 };
 
 } // namespace sakhr

@@ -9,7 +9,8 @@
 namespace sakhr {
 namespace {
 
-constexpr int kBarHeight = 30;
+// docs/design-tokens.md: titlebar-height 34, titlebar-border-bottom #b8bcc1.
+constexpr int kBarHeight = 34;
 constexpr int kBorder = 1;
 constexpr int kDotSize = 9;
 constexpr int kDotGap = 12;
@@ -95,9 +96,13 @@ void FrameWindow::paintEvent(QPaintEvent *)
     painter.fillRect(rect().adjusted(kBorder, kBorder, -kBorder, -kBorder),
                      theme::background());
 
-    // The bar.
+    // The bar, with the hairline the token asks for along its bottom edge: the
+    // line belongs to the frame, so an application never draws its own to
+    // imitate the shell.
     const QRect bar = m_bar->geometry();
     painter.fillRect(bar, theme::windowTitlebar());
+    painter.fillRect(QRect(bar.left(), bar.bottom(), bar.width(), kBorder),
+                     theme::windowTitlebarBorderBottom());
 
     // The three dots, left to right: minimise, maximise, close.
     painter.setPen(Qt::NoPen);

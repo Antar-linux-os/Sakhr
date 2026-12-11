@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QProcess>
+#include <QStandardPaths>
 #include <QVector>
 
 #include "core/network.h"
@@ -116,7 +117,58 @@ void readVolume(TrayState &state)
         state.muted = true;
 }
 
+// One fixed command with a short deadline; false when it refuses or is missing.
+bool runQuiet(const QString &program, const QStringList &arguments)
+{
+    QProcess process;
+    process.start(program, arguments);
+    if (!process.waitForFinished(900)) {
+        process.kill();
+        process.waitForFinished(100);
+        return false;
+    }
+    return process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
+}
+
+bool haveTool(const QString &program)
+{
+    return !QStandardPaths::findExecutable(program).isEmpty();
+}
+
 } // namespace
+
+bool SystemState::mixerAvailable()
+{
+    return haveTool(QStringLiteral("wpctl")) || haveTool(QStringLiteral("pactl"));
+}
+
+bool SystemState::setVolume(int percent)
+{
+    const QString value = QString::number(qBound(0, percent, 150));
+    if (haveTool(QStringLiteral("wpctl"))
+        && runQuiet(QStringLiteral("wpctl"),
+                    {QStringLiteral("set-volume"), QStringLiteral("@DEFAULT_AUDIO_SINK@"),
+                     value + QLatin1Char('%')}))
+        return true;
+    if (haveTool(QStringLiteral("pactl")))
+        return runQuiet(QStringLiteral("pactl"),
+                        {QStringLiteral("set-sink-volume"), QStringLiteral("@DEFAULT_SINK@"),
+                         value + QLatin1Char('%')});
+    return false;
+}
+
+bool SystemState::setMuted(bool muted)
+{
+    const QString on = muted ? QStringLiteral("1") : QStringLiteral("0");
+    if (haveTool(QStringLiteral("wpctl"))
+        && runQuiet(QStringLiteral("wpctl"),
+                    {QStringLiteral("set-mute"), QStringLiteral("@DEFAULT_AUDIO_SINK@"), on}))
+        return true;
+    if (haveTool(QStringLiteral("pactl")))
+        return runQuiet(QStringLiteral("pactl"),
+                        {QStringLiteral("set-sink-mute"), QStringLiteral("@DEFAULT_SINK@"), on});
+    return false;
+}
 
 TrayState SystemState::read()
 {

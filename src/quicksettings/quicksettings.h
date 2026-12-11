@@ -5,6 +5,7 @@
 class QCheckBox;
 class QLabel;
 class QSlider;
+class QTimer;
 
 namespace sakhr {
 
@@ -28,12 +29,26 @@ private:
     void refreshStyle();
     void syncFromSettings();
 
+    // The sound: read from the machine's mixer, written back to it, and read
+    // again while the popup is open so a change made anywhere else shows here.
+    void syncFromSystem();
+    void applyVolume(int percent);
+    void applyMute(bool muted);
+
+protected:
+    void hideEvent(QHideEvent *event) override;
+
     SettingsStore *m_settings = nullptr;
     QWidget *m_body = nullptr;
     QCheckBox *m_effects = nullptr;
     QCheckBox *m_weak = nullptr;
     QSlider *m_transparency = nullptr;
     QLabel *m_transparencyValue = nullptr;
+    QSlider *m_volume = nullptr;
+    QCheckBox *m_mute = nullptr;
+    QLabel *m_volumeState = nullptr;
+    QTimer *m_volumePoll = nullptr;
+    QTimer *m_volumeApply = nullptr;
 };
 
 } // namespace sakhr
