@@ -189,10 +189,16 @@
 
 ## ٩. الخطوات
 
-1. القياس اللي فوق، وتقرير مكتوب هنا في المستودع.
-2. البانل + قائمة ابدأ + اختصارات ويندوز + الإعدادات، بالعربي الأول، وبناء واحد على ألباين.
-3. مدير الملفات: التصفح والعمليات والتبويبات، وبعدها البحث والمعاينات والأرشيف والأقراص.
-4. تجربة على جهاز P4 الحقيقي، وبعدها deb وrpm وPKGBUILD.
+قبل أي حاجة: أسبوع القياس اللي في القسم ٢. بعده الترتيب ده، وكل ميلستون بيطلع حاجة تتشاف.
+
+| الميلستون | اللي هيشوفه ويجرّبه | الأسابيع |
+| --- | --- | --- |
+| ١. نواة الواجهة | بانل وقائمة ابدأ بتفتح على ضغطة Win، عمود الأيقونات، الإعدادات السريعة، المؤثرات والشفافية ووضع الأجهزة الضعيفة، واختصارات الواجهة اللي في إيدنا (Win+E وWin+D وWin+L وWin+S وWin+I وWin+A وWin+X وWin+1..9 وتبديل اللغة) | 6–8 |
+| ٢. مدير الملفات | نافذة ملفات عربية من Win+E: تصفح وعمليات وتبويبات أول، وبعدها بحث ومعاينات وأرشيف وأقراص. واختصارات القسم ٥ (نسخ، لصق، ديليت، Shift+Delete، F2، Ctrl+Shift+N، Alt+Enter) بتشتغل هنا | 10–14، وأول نسخة تتفتح وتستعمل بعد 6–7 منها |
+| ٣. الإعدادات | نافذة إعدادات رمادية بترتيب أبواب ويندوز، نبدأ بالتخصيص والنظام والوقت واللغة (اللي بيخدموا الواجهة)، وبعدهم التطبيقات والحسابات والتحديثات | 4–6، وزايد أسبوع للموصّلات |
+| ٤. التغليف | حزمة `.apk` تتركب على عنتر وألباين بأمر واحد، والواجهة تظهر كجلسة في شاشة الدخول | 2–3، وبعدها أسبوع لكل عائلة (deb/rpm/PKGBUILD) |
+
+أول حاجة يجرّبها على جهازه هي الميلستون ١ مع الـ apk، يعني حوالي شهرين من أول يوم. والوعود اللي في القسمين ٥ و٦ بتتحقق بالترتيب ده: اختصارات الواجهة في ١، اختصارات الملفات في ٢، وأبواب الإعدادات في ٣.
 
 </div>
 
@@ -377,10 +383,16 @@ Someone arriving from Windows should find what they used to do in Windows Settin
 
 ## 9. Next steps
 
-1. The measurement above, with the report committed here.
-2. Panel + start menu + the Windows shortcuts + Settings, Arabic first, one build on Alpine.
-3. The file manager: browsing, operations and tabs first, then search, previews, archives and drives.
-4. Run it on the real P4, then the deb, rpm and PKGBUILD.
+First the one-week measurement from section 2. Then this order, where every milestone produces something to look at.
+
+| Milestone | What he can see and try | Weeks |
+| --- | --- | --- |
+| 1. Shell core | Panel and a start menu that opens on the Win key press, the icon column, quick settings, the effects, transparency and weak-device controls, and the shell shortcuts we own (Win+E, Win+D, Win+L, Win+S, Win+I, Win+A, Win+X, Win+1..9, language switching) | 6-8 |
+| 2. Our file manager | An Arabic file window from Win+E: browsing, operations and tabs first, then search, previews, archives and drives. The section 5 shortcuts work here (copy, paste, Delete, Shift+Delete, F2, Ctrl+Shift+N, Alt+Enter) | 10-14, with a usable first version after 6-7 of them |
+| 3. Settings | A grey settings window in Windows' category order, starting with Personalisation, System and Time and Language (the ones that back the shell), then Apps, Accounts and Updates | 4-6, plus a week for the adapters |
+| 4. Packaging | An `.apk` that installs on AntarLinuxOS and Alpine with one command, and the shell appearing as a session on the login screen | 2-3, then about a week per family (deb/rpm/PKGBUILD) |
+
+The first thing he can run on his own machine is milestone 1 with the apk, about two months in. The promises in sections 5 and 6 land in this order: the shell shortcuts in 1, the file manager shortcuts in 2, and the Settings categories in 3.
 
 ## Sources
 
