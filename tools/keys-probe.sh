@@ -186,8 +186,16 @@ SECOND=$(xdotool getactivewindow 2>/dev/null || echo 0)
     && pass "alt-tab" "focus moved" || fail "alt-tab" "focus did not move"
 
 # 16-19: snap and maximise change the geometry.
-xdotool windowactivate "$(xdotool search --class XTerm | head -1)" 2>/dev/null; sleep 1
-WIN=$(xdotool getactivewindow 2>/dev/null || echo 0)
+# The window manager's actions apply to the focused window, so the probe makes
+# sure the test window really has the focus before it sends the arrows.
+WIN=$(xdotool search --class XTerm | head -1)
+timeout 5 xdotool windowactivate --sync "$WIN" 2>/dev/null
+sleep 1
+FOCUS=$(xdotool getactivewindow 2>/dev/null || echo 0)
+if [ "$FOCUS" != "$WIN" ]; then
+    fail "win-arrows" "the test window did not take the focus ($FOCUS != $WIN)"
+    WIN=0
+fi
 if [ "$WIN" != "0" ]; then
     # Position and size: left and right are the same size, so the size alone
     # cannot tell them apart.
@@ -195,10 +203,16 @@ if [ "$WIN" != "0" ]; then
         timeout 5 xdotool getwindowgeometry --shell "$WIN" 2>/dev/null \
             | awk -F= '/^X=|^Y=|^WIDTH=|^HEIGHT=/ {printf "%s ", $2}'
     }
-    timeout 5 xdotool key --clearmodifiers super+Left; sleep 1; LEFT=$(geo)
-    timeout 5 xdotool key --clearmodifiers super+Right; sleep 1; RIGHT=$(geo)
-    timeout 5 xdotool key --clearmodifiers super+Up; sleep 1; UP=$(geo)
-    timeout 5 xdotool key --clearmodifiers super+Down; sleep 1; DOWN=$(geo)
+    send_arrow() {
+        timeout 5 xdotool windowactivate --sync "$WIN" 2>/dev/null
+        sleep 0.3
+        timeout 5 xdotool key --clearmodifiers "$1"
+        sleep 1
+    }
+    send_arrow super+Left; LEFT=$(geo)
+    send_arrow super+Right; RIGHT=$(geo)
+    send_arrow super+Up; UP=$(geo)
+    send_arrow super+Down; DOWN=$(geo)
     UPW=$(echo "$UP" | awk '{print $3}')
     DOWW=$(echo "$DOWN" | awk '{print $3}')
     if [ "$LEFT" != "$RIGHT" ] && [ "$UPW" = "1024" ] && [ "$DOWW" != "$UPW" ]; then
@@ -219,10 +233,15 @@ AFTER_X=$(xterm_windows)
 
 # 20: show the desktop and come back.
 # openbox shows the desktop through _NET_SHOWING_DESKTOP rather than unmapping,
-# so that is the effect to read.
+# so that is the effect to read. The key goes to the focused window first.
 timeout 5 xdotool key --clearmodifiers super+d; sleep 1
 SHOWING=$(xprop -root _NET_SHOWING_DESKTOP 2>/dev/null | awk -F'= ' '{print $2}')
-timeout 5 xdotool key --clearmodifiers super+d; sleep 1
+if [ "$SHOWING" != "1" ]; then
+    timeout 5 xdotool key --clearmodifiers super+d; sleep 1
+    SHOWING=$(xprop -root _NET_SHOWING_DESKTOP 2>/dev/null | awk -F'= ' '{print $2}')
+else
+    timeout 5 xdotool key --clearmodifiers super+d; sleep 1
+fi
 case "$SHOWING" in
     1) pass "win-d" "_NET_SHOWING_DESKTOP=1" ;;
     *) fail "win-d" "_NET_SHOWING_DESKTOP=$SHOWING" ;;
