@@ -7,6 +7,7 @@
 #include <QPainter>
 #include <QProcess>
 #include <QScreen>
+#include <QTimer>
 #include <QStandardPaths>
 #include <QTextStream>
 #include <QVector>
@@ -360,8 +361,18 @@ int main(int argc, char *argv[])
 
     ShellIpc ipc;
     if (!capture && !ipc.listen()) {
-        qInfo("sakhr-shell: another instance already owns the panel");
-        return 0;
+        // The shell cannot own the panel. A desktop that stays empty with one line
+        // in a log looks broken, so the reason goes on the screen in the shell's own
+        // notice surface, and the process still exits non-zero for the session log.
+        qWarning("sakhr-shell: cannot own the panel socket %s: %s",
+                 qPrintable(ShellIpc::socketPath()), qPrintable(ipc.errorString()));
+        Notice failure;
+        failure.present(QStringLiteral("صخر لم يبدأ"),
+                        QStringLiteral("هناك واجهة تعمل بالفعل في هذه الجلسة، ولم أستطع أخذ الشريط.\n%1\n%2")
+                            .arg(ShellIpc::socketPath(), ipc.errorString()));
+        QTimer::singleShot(12000, &app, []() { QCoreApplication::quit(); });
+        app.exec();
+        return 1;
     }
 
     DesktopWindow desktop(size);

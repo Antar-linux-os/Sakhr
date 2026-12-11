@@ -19,6 +19,9 @@ class ShellIpc : public QObject
 public:
     static QString socketPath();
 
+    // Why listen() refused, for the notice the caller puts on the screen.
+    QString errorString() const { return m_error; }
+
     explicit ShellIpc(QObject *parent = nullptr);
 
     // Fails when another shell already owns the socket.
@@ -38,6 +41,7 @@ signals:
 
 private:
     QLocalServer *m_server = nullptr;
+    QString m_error;
     std::function<QString()> m_stateProvider;
 };
 
