@@ -129,6 +129,36 @@ else
     fail "title-right" "$TITLE_RIGHT ink pixels right, $TITLE_LEFT left: the title is not at the right end"
 fi
 
+# 7. Resizing: the bottom-right corner changes both dimensions, the left edge
+#    changes only the width.
+size_of() { xdotool getwindowgeometry --shell "$WIN" | awk -F= '/^WIDTH=|^HEIGHT=/ {printf "%s ", $2}'; }
+BEFORE=$(size_of)
+timeout 10 xdotool mousemove --window "$WIN" $((W - 3)) $((H - 3)) mousedown 1 \
+    mousemove_relative --sync 80 60 mouseup 1 2>/dev/null
+sleep 1
+AFTER=$(size_of)
+set -- $BEFORE $AFTER
+if [ "$3" -gt "$1" ] && [ "$4" -gt "$2" ]; then
+    pass "resize-corner" "bottom-right drag: $BEFORE -> $AFTER"
+else
+    fail "resize-corner" "bottom-right drag did not resize: $BEFORE -> $AFTER"
+fi
+
+# Restore a known size before the edge test.
+timeout 5 xdotool windowsize "$WIN" 720 480 2>/dev/null
+sleep 1
+BEFORE=$(size_of)
+timeout 10 xdotool mousemove --window "$WIN" 2 $((H / 2)) mousedown 1 \
+    mousemove_relative --sync -40 0 mouseup 1 2>/dev/null
+sleep 1
+AFTER=$(size_of)
+set -- $BEFORE $AFTER
+if [ "$3" -gt "$1" ] && [ "$4" -eq "$2" ]; then
+    pass "resize-edge" "left edge drag: $BEFORE -> $AFTER (width only)"
+else
+    fail "resize-edge" "left edge drag: $BEFORE -> $AFTER, expected width only"
+fi
+
 # Keep the picture: the frame is a visual decision, and the artifact is what
 # the review looks at.
 cp "$WORK/window.png" ./shot-frame.png 2>/dev/null || true
