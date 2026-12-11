@@ -1,9 +1,12 @@
 #include "core/packages.h"
 
 #include <QProcess>
+#include <QRegularExpression>
 #include <QStandardPaths>
 
 #include <unistd.h>
+
+#include <algorithm>
 
 namespace sakhr::packages {
 namespace {
@@ -35,6 +38,36 @@ bool runTool(const QString &program, const QStringList &arguments, QString *out,
     return true;
 }
 
+// apk's name-version-release, split the way apk splits it: the version starts
+// at the last '-' that is followed by a digit, so "pv-1.8.9-r0" is pv / 1.8.9 /
+// r0 and "firefox-esr-115.11.0" is firefox-esr / 115.11.0. Then the trailing
+// "-rN" is the release, which apk always prints and never omits.
+void splitNameVersion(const QString &head, Package *package)
+{
+    QString name = head;
+    QString version;
+    for (int i = head.size() - 1; i > 0; --i) {
+        if (head.at(i) != QLatin1Char('-'))
+            continue;
+        if (i + 1 >= head.size() || !head.at(i + 1).isDigit())
+            continue;
+        name = head.left(i);
+        version = head.mid(i + 1);
+        break;
+    }
+    const int release = version.lastIndexOf(QLatin1String("-r"));
+    if (release > 0 && version.mid(release + 2).toInt() >= 0
+        && !version.mid(release + 2).isEmpty()
+        && version.mid(release + 2).at(0).isDigit()) {
+        package->version = version.left(release);
+        package->release = version.mid(release + 1);
+    } else {
+        package->version = version;
+        package->release.clear();
+    }
+    package->name = name;
+}
+
 } // namespace
 
 QString tool()
@@ -58,17 +91,10 @@ QVector<Package> parseSearch(const QString &text)
             continue;
         Package package;
         const int dash = line.indexOf(QStringLiteral(" - "));
-        QString head = dash >= 0 ? line.left(dash) : line;
+        const QString head = dash >= 0 ? line.left(dash) : line;
         package.description = dash >= 0 ? line.mid(dash + 3).trimmed() : QString();
-        // The version is what follows the last '-' in the head, and the name is
-        // what comes before it: apk's own -v format.
-        const int split = head.lastIndexOf(QLatin1Char('-'));
-        if (split > 0) {
-            package.name = head.left(split);
-            package.version = head.mid(split + 1);
-        } else {
-            package.name = head;
-        }
+        // apk search -v prints "name-version-release - description".
+        splitNameVersion(head.trimmed(), &package);
         if (!package.name.isEmpty())
             found.append(package);
     }
@@ -85,13 +111,8 @@ QVector<Package> parseInstalled(const QString &text)
         if (line.isEmpty())
             continue;
         Package package;
-        const int split = line.lastIndexOf(QLatin1Char('-'));
-        if (split > 0) {
-            package.name = line.left(split);
-            package.version = line.mid(split + 1);
-        } else {
-            package.name = line;
-        }
+        // apk info -v prints "name-version-release", one per line.
+        splitNameVersion(line, &package);
         package.installed = true;
         found.append(package);
     }
@@ -125,7 +146,21 @@ QVector<Package> search(const QString &term, QString *error)
             *error = message;
         return {};
     }
-    return parseSearch(out);
+    QVector<Package> found = parseSearch(out);
+    // apk search is a substring search, so "pv" comes back with forty-four
+    // packages and the one asked for buried in them. The order is the answer:
+    // the exact name, then the ones that start with it, then the rest.
+    std::stable_sort(found.begin(), found.end(), [&term](const Package &a, const Package &b) {
+        const auto rank = [&term](const Package &package) {
+            if (package.name.compare(term, Qt::CaseInsensitive) == 0)
+                return 0;
+            if (package.name.startsWith(term, Qt::CaseInsensitive))
+                return 1;
+            return 2;
+        };
+        return rank(a) < rank(b);
+    });
+    return found;
 }
 
 QVector<Package> installed(QString *error)
@@ -161,17 +196,25 @@ Plan plan(const QString &name, QString *error)
             *error = message;
         return result;
     }
-    // Every non-empty line that is not a progress or summary line names a
-    // package: apk prints them one per line, name-version.
+    // apk add --simulate prints the transaction it would run:
+    //   (1/2) Installing pv (1.8.9-r0)
+    //   (2/2) Upgrading musl (1.2.5-r0 -> 1.2.5-r1)
+    //   OK: 1056 MiB in 366 packages
+    // The names after "Installing" and "Upgrading" are the transaction. The
+    // "OK:" line is apk saying it finished the resolve, which is what makes an
+    // empty list a real "nothing else" rather than a silent blank.
+    static const QRegularExpression step(
+        QStringLiteral(R"(\(\d+/\d+\)\s+(?:Installing|Upgrading|Downgrading|Reinstalling)\s+(\S+))"));
     const QStringList lines = out.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
     for (const QString &raw : lines) {
         const QString line = raw.trimmed();
-        if (line.isEmpty())
-            continue;
-        if (line.startsWith(QLatin1Char('(')) || line.startsWith(QLatin1String("OK:"))
-            || line.startsWith(QLatin1String("Need to ")) || line.contains(QLatin1Char(' ')))
-            continue;   // a progress or summary line, not a package
-        result.packages.append(line);
+        if (line.startsWith(QLatin1String("OK:")))
+            result.reported = true;
+        const auto match = step.match(line);
+        if (match.hasMatch()) {
+            result.reported = true;
+            result.packages.append(match.captured(1));
+        }
     }
     return result;
 }
@@ -206,16 +249,26 @@ qint64 installedSize(const QString &name, QString *error)
             *error = message;
         return -1;
     }
-    // apk info -s prints "<bytes> <package>". Take the first number on the line.
+    // apk info -s prints a header and then the number on the next line:
+    //   pv-1.8.9-r0 installed size:
+    //   72 KiB
+    // A number without its unit is not a size, so the unit is required; when it
+    // is missing we say apk did not report one instead of inventing bytes.
+    static const QRegularExpression sizeLine(
+        QStringLiteral(R"(^\s*([0-9]+(?:\.[0-9]+)?)\s*([KMG]i?B)\s*$)"));
     const QStringList lines = out.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-    for (const QString &line : lines) {
-        const QStringList fields = line.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
-        for (const QString &field : fields) {
-            bool ok = false;
-            const qint64 value = field.toLongLong(&ok);
-            if (ok && value > 0)
-                return value;
-        }
+    for (const QString &raw : lines) {
+        const auto match = sizeLine.match(raw);
+        if (!match.hasMatch())
+            continue;
+        const double value = match.captured(1).toDouble();
+        const QString unit = match.captured(2).toUpper();
+        qint64 factor = 1024;
+        if (unit.startsWith(QLatin1Char('M')))
+            factor = 1024 * 1024;
+        else if (unit.startsWith(QLatin1Char('G')))
+            factor = 1024LL * 1024 * 1024;
+        return qRound64(value * factor);
     }
     return -1;
 }

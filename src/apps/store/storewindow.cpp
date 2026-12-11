@@ -30,6 +30,14 @@ QLabel *text(const QString &content, int pixelSize, const QColor &colour,
     return label;
 }
 
+// A run of Latin text inside an Arabic line. Without the embedding marks the
+// bidi algorithm breaks "0.39.0-r1 · Video player" at the separator and the
+// release jumps to the wrong end, which reads as a typo rather than a version.
+QString ltr(const QString &text)
+{
+    return QString(QChar(0x202A)) + text + QChar(0x202C);
+}
+
 QFrame *divider()
 {
     auto *line = new QFrame();
@@ -43,12 +51,17 @@ QFrame *divider()
 // version, the size when apk tells us, and the rest of the transaction when the
 // resolve drags something in. No numbers, no confirmation.
 QString summaryFor(const packages::Package &package, const QString &sizeText,
-                   const QStringList &extra)
+                   const QStringList &extra, bool planReported)
 {
-    QString text = QStringLiteral("%1 %2").arg(package.name, package.version);
-    if (!sizeText.isEmpty())
-        text += QStringLiteral("\nالحجم: %1").arg(sizeText);
-    if (!extra.isEmpty()) {
+    QString text = QStringLiteral("%1 %2").arg(package.name, package.fullVersion());
+    // A missing number is said in words. An empty line where a size should be
+    // is the confirmation quietly not telling the person what they are agreeing
+    // to, which is the one thing it exists to do.
+    text += QStringLiteral("\nالحجم: %1")
+                .arg(sizeText.isEmpty() ? QStringLiteral("apk ما قالش") : sizeText);
+    if (!planReported) {
+        text += QStringLiteral("\napk ما قالش هنجيب إيه كمان معاها.");
+    } else if (!extra.isEmpty()) {
         text += QStringLiteral("\nهيجيب معاه كمان %1 حزمة:").arg(extra.size());
         for (const QString &name : extra)
             text += QStringLiteral("\n• ") + name;
@@ -331,10 +344,13 @@ void StoreWindow::renderRows()
         words->addWidget(text(list.at(i).name, tokens::fontRowLabel, tokens::rowLabel,
                               QFont::DemiBold));
         const bool installed = installedNames_.contains(list.at(i).name);
-        QString detail = installed ? QStringLiteral("متسطّبة · ") : QString();
-        detail += list.at(i).version;
+        QStringList parts;
+        if (installed)
+            parts.append(QStringLiteral("متسطّبة"));
+        parts.append(ltr(list.at(i).fullVersion()));
         if (!list.at(i).description.isEmpty())
-            detail += QStringLiteral(" · ") + list.at(i).description;
+            parts.append(ltr(list.at(i).description));
+        const QString detail = parts.join(QStringLiteral(" · "));
         words->addWidget(text(detail, tokens::fontRowDesc, tokens::rowDesc));
         line->addLayout(words, 1);
 
@@ -389,7 +405,7 @@ QString StoreWindow::rowText(int index) const
     const bool installed = installedNames_.contains(package.name);
     return package.name + QStringLiteral(" ")
            + (installed ? QStringLiteral("متسطّبة ") : QString())
-           + package.version
+           + package.fullVersion()
            + (package.description.isEmpty() ? QString() : QStringLiteral(" · ") + package.description);
 }
 
@@ -405,7 +421,7 @@ QString StoreWindow::confirmSummary(int index) const
         if (!name.startsWith(package.name))
             extra.append(name);
     }
-    return summaryFor(package, packages::humanSize(size), extra);
+    return summaryFor(package, packages::humanSize(size), extra, plan.reported);
 }
 
 bool StoreWindow::installRow(int index, bool ask)

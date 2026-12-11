@@ -23,9 +23,16 @@ namespace sakhr::packages {
 struct Package
 {
     QString name;
-    QString version;
+    QString version;    // apk's version, without the release
+    QString release;    // "r0"; apk always prints it, and it is part of what a person sees
     QString description;
     bool installed = false;
+
+    // The version as apk writes it: 1.8.9-r0.
+    QString fullVersion() const
+    {
+        return release.isEmpty() ? version : version + QLatin1Char('-') + release;
+    }
 };
 
 QString tool();          // apk, or empty when the machine has none
@@ -48,6 +55,10 @@ QVector<Package> installed(QString *error = nullptr);
 struct Plan
 {
     QStringList packages;
+    // Whether apk actually said what the transaction would do. An empty list
+    // from a simulate that printed nothing is not "nothing else"; it is "apk did
+    // not say", and the confirmation has to tell those two apart.
+    bool reported = false;
     bool touchesMore() const { return packages.size() > 1; }
 };
 

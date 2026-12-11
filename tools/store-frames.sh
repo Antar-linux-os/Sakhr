@@ -29,9 +29,9 @@ cat > "$WORK/bin/apk" <<'SH'
 case "$1" in
   search)
     case "$3" in
-      firefox) printf 'firefox-128.5.0 - Fast, private browser\nfirefox-esr-115.11.0 - Extended support release\n' ;;
-      mpv) printf 'mpv-0.39.0 - Video player\n' ;;
-      audacious) printf 'audacious-4.4.0 - Music player\n' ;;
+      firefox) printf 'firefox-128.5.0-r0 - Fast, private browser\nfirefox-esr-115.11.0-r0 - Extended support release\n' ;;
+      mpv) printf 'mpv-0.39.0-r1 - Video player\n' ;;
+      audacious) printf 'audacious-4.4.0-r0 - Music player\n' ;;
       *) printf 'error: no such package\n' >&2; exit 1 ;;
     esac
     ;;
@@ -39,11 +39,13 @@ case "$1" in
     # mpv is on the machine already, so the category frame shows a row that is
     # installed beside one that is not: the state in words, and شيل instead of
     # تسطيب. A store where every row says تسطيب is lying about half of them.
-    if [ "$2" = "-v" ]; then printf 'musl-1.2.5\nbusybox-1.37.0\nmpv-0.39.0\n'; fi
-    if [ "$2" = "-s" ]; then echo "12345678 $3"; fi
+    if [ "$2" = "-v" ]; then printf 'musl-1.2.5-r0\nbusybox-1.37.0-r0\nmpv-0.39.0-r1\n'; fi
+    if [ "$2" = "-s" ]; then printf '%s installed size:\n11.8 MiB\n' "$3"; fi
     ;;
   add)
-    if [ "$2" = "--simulate" ]; then printf '%s-128.5.0\nlibxul-128.5.0\n' "$3"; fi
+    if [ "$2" = "--simulate" ]; then
+      printf '(1/2) Installing %s (128.5.0-r0)\n(2/2) Installing libxul (128.5.0-r0)\nOK: 1 MiB in 2 packages\n' "$3"
+    fi
     ;;
 esac
 exit 0

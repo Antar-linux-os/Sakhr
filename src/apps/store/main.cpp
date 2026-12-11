@@ -92,7 +92,8 @@ int main(int argc, char *argv[])
         std::printf("search %s: %d result(s)\n", qUtf8Printable(term), int(found.size()));
         for (const packages::Package &package : found)
             std::printf("  %s %s - %s\n", qUtf8Printable(package.name),
-                        qUtf8Printable(package.version), qUtf8Printable(package.description));
+                        qUtf8Printable(package.fullVersion()),
+                        qUtf8Printable(package.description));
         if (!error.isEmpty()) {
             std::printf("apk said: %s\n", qUtf8Printable(error.simplified()));
             std::printf("the window says: %s\n",
@@ -133,7 +134,8 @@ int main(int argc, char *argv[])
         std::printf("search %s: %d result(s)\n", qUtf8Printable(name), int(found.size()));
         for (const packages::Package &package : found)
             std::printf("  %s %s - %s\n", qUtf8Printable(package.name),
-                        qUtf8Printable(package.version), qUtf8Printable(package.description));
+                        qUtf8Printable(package.fullVersion()),
+                        qUtf8Printable(package.description));
         if (!error.isEmpty()) {
             std::printf("apk said: %s\n", qUtf8Printable(error.simplified()));
             std::printf("the window says: %s\n",

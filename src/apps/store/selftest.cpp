@@ -54,7 +54,8 @@ int runSelfTest(const QString &root)
     // really changes what the next `apk info -v` says and the check can prove
     // the result is read back rather than assumed.
     const QString state = root + QStringLiteral("/installed.txt");
-    write(state, "musl-1.2.5\nbusybox-1.37.0\n");
+    // apk's own shape: name-version-release, and info -v lists them that way.
+    write(state, "musl-1.2.5-r0\nbusybox-1.37.0-r0\n");
     const QString apk = bin + QStringLiteral("/apk");
     write(apk, R"SH(#!/bin/sh
 state="$(dirname "$0")/../installed.txt"
@@ -65,19 +66,28 @@ case "$1" in
     ;;
   search)
     case "$3" in
-      firefox) printf 'firefox-128.5.0 - Fast, private browser\nfirefox-esr-115.0 - Extended support\n' ;;
+      firefox) printf 'firefox-128.5.0-r0 - Fast, private browser\nfirefox-esr-115.0-r0 - Extended support\n' ;;
       nothing) printf '' ;;
+      quietpkg) printf 'quietpkg-1.0-r0 - Says nothing about itself\n' ;;
       *) printf 'error: no such package\n' >&2; exit 1 ;;
     esac
     ;;
   info)
     if [ "$2" = "-v" ]; then cat "$state"; exit 0; fi
-    if [ "$2" = "-s" ]; then echo "12345678 $3"; exit 0; fi
+    if [ "$2" = "-s" ]; then
+      # A package apk knows but does not size: the header with no number under it.
+      case "$3" in quietpkg) printf '%s installed size:\n' "$3"; exit 0 ;; esac
+      printf '%s installed size:\n11.8 MiB\n' "$3"; exit 0
+    fi
     ;;
   add)
     if [ "$2" = "--simulate" ]; then
-      printf '%s-128.5.0\n' "$3"
-      printf 'libxul-128.5.0\n'
+      # apk saying nothing at all: no steps, no summary.
+      case "$3" in quietpkg) exit 0 ;; esac
+      # apk's real shape: one line per step, then its summary.
+      printf '(1/2) Installing %s (128.5.0-r0)\n' "$3"
+      printf '(2/2) Installing libxul (128.5.0-r0)\n'
+      printf 'OK: 1 MiB in 2 packages\n'
       exit 0
     fi
     if [ "$2" = "badpkg" ]; then
@@ -86,8 +96,8 @@ case "$1" in
       exit 1
     fi
     echo "fetching packages..."
-    echo "(1/2) Installing $2"
-    echo "$2-128.5.0" >> "$state"
+    echo "(1/1) Installing $2 (128.5.0-r0)"
+    echo "$2-128.5.0-r0" >> "$state"
     echo "OK: $2 installed"
     ;;
   del)
@@ -135,10 +145,13 @@ exec "$@"
     const QVector<packages::Package> found = packages::search(QStringLiteral("firefox"));
     check(found.size() == 2, QStringLiteral("apk search gives %1 package(s)").arg(found.size()));
     if (found.size() == 2) {
+        // apk writes name-version-release; the release is part of the version a
+        // person reads, and the name must not swallow it.
         check(found.at(0).name == QStringLiteral("firefox")
-                  && found.at(0).version == QStringLiteral("128.5.0"),
+                  && found.at(0).version == QStringLiteral("128.5.0")
+                  && found.at(0).fullVersion() == QStringLiteral("128.5.0-r0"),
               QStringLiteral("a result reads as %1 %2")
-                  .arg(found.at(0).name, found.at(0).version));
+                  .arg(found.at(0).name, found.at(0).fullVersion()));
         check(found.at(0).description.contains(QStringLiteral("browser")),
               QStringLiteral("its description comes with it (%1)").arg(found.at(0).description));
     }
@@ -156,12 +169,14 @@ exec "$@"
     check(plan.packages.size() == 2, QStringLiteral("the plan lists %1 package(s)").arg(plan.packages.size()));
     check(plan.touchesMore(),
           QStringLiteral("the plan says it touches more than was asked for"));
-    check(plan.packages.contains(QStringLiteral("libxul-128.5.0")),
-          QStringLiteral("the plan names what else would come in"));
+    check(plan.reported, QStringLiteral("apk said what the transaction would do"));
+    check(plan.packages.contains(QStringLiteral("libxul")),
+          QStringLiteral("the plan names what else would come in (%1)")
+              .arg(plan.packages.join(QStringLiteral(", "))));
 
     // ---- the size, or an honest nothing ------------------------------------
     const qint64 size = packages::installedSize(QStringLiteral("firefox"));
-    check(size == 12345678, QStringLiteral("apk's size reads as %1 bytes").arg(size));
+    check(size == 12373197, QStringLiteral("apk's size reads as %1 bytes").arg(size));
     check(packages::humanSize(size) == QStringLiteral("11.8 م.ب"),
           QStringLiteral("and prints as %1").arg(packages::humanSize(size)));
     check(packages::humanSize(-1).isEmpty(),
@@ -250,7 +265,18 @@ exec "$@"
         check(summary.contains(QStringLiteral("libxul")),
               QStringLiteral("and what else the resolve would drag in"));
 
+        // When apk does not report the size or the transaction, the confirmation
+        // says that in words. A blank line is the confirmation not telling the
+        // person what they are agreeing to.
+        window.search(QStringLiteral("quietpkg"));
+        const QString quiet = window.confirmSummary(0);
+        check(quiet.contains(QStringLiteral("الحجم: apk ما قالش")),
+              QStringLiteral("an unreported size is said in words: %1").arg(quiet.simplified()));
+        check(quiet.contains(QStringLiteral("apk ما قالش هنجيب إيه كمان")),
+              QStringLiteral("and so is an unreported transaction: %1").arg(quiet.simplified()));
+
         // The install ends only when the installed list says so.
+        window.search(QStringLiteral("firefox"));
         check(!window.rowText(0).contains(QStringLiteral("متسطّبة")),
               QStringLiteral("a row that is not installed does not claim to be"));
         const bool installed = window.installRow(0, false);
