@@ -118,7 +118,7 @@ jobs:
           # without a click: an entry, a field-code strip, a Terminal=true wrap,
           # a missing binary, and a real detached start.
           printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Sakhr launcher test' \
-            'Exec=xterm %f %U -title "من القائمة" -geometry 40x9+520+70' 'Terminal=false' \
+            'Exec=xterm %f %U -title "من القائمة" -geometry 40x9+520+70 -e sleep 300' 'Terminal=false' \
             > /tmp/launcher-test.desktop
           DISPLAY=:99 ./build/src/sakhr-shell --launch-dry-run /tmp/launcher-test.desktop | tee /tmp/dry-codes.txt
           if grep -q '%[fU]' /tmp/dry-codes.txt; then
