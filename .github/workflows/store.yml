@@ -7,7 +7,7 @@ name: store
 
 on:
   push:
-    branches: ['work/**']
+    branches: [main, 'work/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
