@@ -146,6 +146,7 @@ private:
     QVector<Fm::Volume> deviceVolumes_;
     std::unique_ptr<NameFilter> filter_;
     bool filterAdded_ = false;
+    bool reloadPending_ = false;
 
     QVector<TabState> tabs_;
     int currentTab_ = 0;
