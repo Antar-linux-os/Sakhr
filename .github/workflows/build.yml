@@ -1,1 +1,310 @@
-bmFtZTogYnVpbGQKCm9uOgogIHB1c2g6CiAgICAjIFRoZSB0cnVuayBpcyB0aGUgYnJhbmNoIHRoZSBwYWNrYWdlIGFuZCB0aGUgd2Fsa3Rocm91Z2ggbGl2ZSBvbiwgc28gaXQgaXMKICAgICMgYnVpbHQgb24gZXZlcnkgcHVzaCwgbm90IG9ubHkgb24gdGhlIGZlYXR1cmUgYnJhbmNoZXMuCiAgICBicmFuY2hlczogWydtYWluJywgJ3dvcmsvKionXQogIHB1bGxfcmVxdWVzdDoKICAgIGJyYW5jaGVzOiBbbWFpbl0KICB3b3JrZmxvd19kaXNwYXRjaDoKCmpvYnM6CiAgYnVpbGQ6CiAgICBuYW1lOiBRdDYgYnVpbGQgKyBoZWFkbGVzcyByZW5kZXIKICAgIHJ1bnMtb246IHVidW50dS0yNC4wNAoKICAgIHN0ZXBzOgogICAgICAtIHVzZXM6IGFjdGlvbnMvY2hlY2tvdXRAdjQKCiAgICAgIC0gbmFtZTogSW5zdGFsbCBRdDYgYW5kIHRoZSB0b29sY2hhaW4KICAgICAgICBydW46IHwKICAgICAgICAgIHN1ZG8gYXB0LWdldCB1cGRhdGUKICAgICAgICAgIHN1ZG8gYXB0LWdldCBpbnN0YWxsIC15IC0tbm8taW5zdGFsbC1yZWNvbW1lbmRzIFwKICAgICAgICAgICAgYnVpbGQtZXNzZW50aWFsIGNtYWtlIG5pbmphLWJ1aWxkIFwKICAgICAgICAgICAgcXQ2LWJhc2UtZGV2IHF0Ni1iYXNlLWRldi10b29scyBcCiAgICAgICAgICAgIGxpYmdsMS1tZXNhLWRldiBsaWJ4a2Jjb21tb24tZGV2IGxpYngxMS1kZXYgXAogICAgICAgICAgICBmb250cy1ub3RvLWNvcmUKCiAgICAgIC0gbmFtZTogQ29uZmlndXJlCiAgICAgICAgcnVuOiBjbWFrZSAtUyAuIC1CIGJ1aWxkIC1HIE5pbmphIC1EQ01BS0VfQlVJTERfVFlQRT1SZWxlYXNlCgogICAgICAtIG5hbWU6IEJ1aWxkCiAgICAgICAgcnVuOiBjbWFrZSAtLWJ1aWxkIGJ1aWxkIC0tcGFyYWxsZWwgIiQobnByb2MpIgoKICAgICAgLSBuYW1lOiBTaG93IHdoYXQgd2FzIGJ1aWx0CiAgICAgICAgcnVuOiB8CiAgICAgICAgICAuL2J1aWxkL3NyYy9zYWtoci1zaGVsbCAtLXZlcnNpb24KICAgICAgICAgIGZpbGUgLi9idWlsZC9zcmMvc2FraHItc2hlbGwKICAgICAgICAgIGxkZCAuL2J1aWxkL3NyYy9zYWtoci1zaGVsbCB8IHNlZCAncy9eLyAgLycKCiAgICAgIC0gbmFtZTogSGVhZGxlc3Mgc21va2UgdGVzdCAodGhlIHNoZWxsIG11c3QgZHJhdyBhIGZyYW1lKQogICAgICAgIGVudjoKICAgICAgICAgIFFUX1FQQV9QTEFURk9STTogb2Zmc2NyZWVuCiAgICAgICAgICBRVF9MT0dHSU5HX1JVTEVTOiAnKi5kZWJ1Zz1mYWxzZScKICAgICAgICBydW46IHwKICAgICAgICAgIC4vYnVpbGQvc3JjL3Nha2hyLXNoZWxsIC0tc2NyZWVuc2hvdCBzaG90LWRlc2t0b3AucG5nIC0tc2l6ZSAxMDI0eDc2OAogICAgICAgICAgLi9idWlsZC9zcmMvc2FraHItc2hlbGwgLS1zY3JlZW5zaG90IHNob3QtbWVudS5wbmcgLS1zaXplIDEwMjR4NzY4IC0td2l0aC1tZW51CiAgICAgICAgICAuL2J1aWxkL3NyYy9zYWtoci1zaGVsbCAtLXNjcmVlbnNob3Qgc2hvdC1xdWljay5wbmcgLS1zaXplIDEwMjR4NzY4IC0td2l0aC1xdWljawogICAgICAgICAgdGVzdCAtcyBzaG90LWRlc2t0b3AucG5nCiAgICAgICAgICB0ZXN0IC1zIHNob3QtbWVudS5wbmcKICAgICAgICAgIHRlc3QgLXMgc2hvdC1xdWljay5wbmcKICAgICAgICAgIHB5dGhvbjMgLSA8PCdQWScKICAgICAgICAgIGltcG9ydCBzdHJ1Y3QsIHN5cwogICAgICAgICAgZm9yIG5hbWUgaW4gKCJzaG90LWRlc2t0b3AucG5nIiwgInNob3QtbWVudS5wbmciLCAic2hvdC1xdWljay5wbmciKToKICAgICAgICAgICAgICB3aXRoIG9wZW4obmFtZSwgInJiIikgYXMgZmg6CiAgICAgICAgICAgICAgICAgIGhlYWQgPSBmaC5yZWFkKDI0KQogICAgICAgICAgICAgIGFzc2VydCBoZWFkWzo4XSA9PSBiIlx4ODlQTkdcclxuXHgxYVxuIiwgbmFtZSArICIgaXMgbm90IGEgUE5HIgogICAgICAgICAgICAgIHdpZHRoLCBoZWlnaHQgPSBzdHJ1Y3QudW5wYWNrKCI+SUkiLCBoZWFkWzE2OjI0XSkKICAgICAgICAgICAgICBhc3NlcnQgKHdpZHRoLCBoZWlnaHQpID09ICgxMDI0LCA3NjgpLCAobmFtZSwgd2lkdGgsIGhlaWdodCkKICAgICAgICAgICAgICBwcmludChmIntuYW1lfToge3dpZHRofXh7aGVpZ2h0fSBQTkcgb2siKQogICAgICAgICAgUFkKCiAgICAgIC0gbmFtZTogQ2hlY2sgdGhlIHRoZW1lIGFuZCBzZXNzaW9uIGRhdGEKICAgICAgICBydW46IHB5dGhvbjMgdG9vbHMvY2hlY2stYXNzZXRzLnB5CgogICAgICAtIG5hbWU6IFJlbmRlciBhIGRlY29yYXRlZCB3aW5kb3cgKG9wZW5ib3ggdGhlbWUgY2hlY2spCiAgICAgICAgZW52OgogICAgICAgICAgTEFORzogQy5VVEYtOAogICAgICAgIHJ1bjogfAogICAgICAgICAgc3VkbyBhcHQtZ2V0IGluc3RhbGwgLXkgLS1uby1pbnN0YWxsLXJlY29tbWVuZHMgXAogICAgICAgICAgICBvcGVuYm94IHh2ZmIgeHRlcm0gaW1hZ2VtYWdpY2sgeDExLXV0aWxzCiAgICAgICAgICAjIFB1dCB0aGUgdGhlbWUgd2hlcmUgb3BlbmJveCBpcyBjZXJ0YWluIHRvIGxvb2ssIGFzIHdlbGwgYXMgb24KICAgICAgICAgICMgWERHX0RBVEFfRElSUywgc28gdGhlIGNoZWNrIGRvZXMgbm90IGRlcGVuZCBvbiB3aGljaCBwYXRoIGl0IHByZWZlcnMuCiAgICAgICAgICBta2RpciAtcCAiJEhPTUUvLmxvY2FsL3NoYXJlL3RoZW1lcyIgIiRIT01FLy50aGVtZXMiICIkSE9NRS8uY29uZmlnL29wZW5ib3giCiAgICAgICAgICBjcCAtciBkYXRhL3RoZW1lcy9TYWtociAiJEhPTUUvLmxvY2FsL3NoYXJlL3RoZW1lcy8iCiAgICAgICAgICBjcCAtciBkYXRhL3RoZW1lcy9TYWtociAiJEhPTUUvLnRoZW1lcy8iCiAgICAgICAgICAjIFRoZSBjYW5vbmljYWwgY29uZmlnIHBhdGgsIGJlY2F1c2UgLS1jb25maWctZmlsZSBpcyBub3QgcmVsaWFibGUgaGVyZS4KICAgICAgICAgIGNwIGRhdGEvb3BlbmJveC9yYy54bWwgIiRIT01FLy5jb25maWcvb3BlbmJveC9yYy54bWwiCiAgICAgICAgICBleHBvcnQgWERHX0RBVEFfRElSUz0iJFBXRC9kYXRhOiR7WERHX0RBVEFfRElSUzotL3Vzci9sb2NhbC9zaGFyZTovdXNyL3NoYXJlfSIKICAgICAgICAgIFh2ZmIgOjk5IC1zY3JlZW4gMCAxMDI0eDc2OHgyNCA+L3RtcC94dmZiLmxvZyAyPiYxICYKICAgICAgICAgIHNsZWVwIDMKICAgICAgICAgIERJU1BMQVk9Ojk5IG9wZW5ib3ggPi90bXAvb3BlbmJveC5sb2cgMj4mMSAmCiAgICAgICAgICBzbGVlcCAzCiAgICAgICAgICAjIHNsZWVwLCBub3QgYSBzaGVsbDogYSBzaGVsbCBwcm9tcHQgcmV3cml0ZXMgdGhlIHdpbmRvdyB0aXRsZSB0bwogICAgICAgICAgIyB0aGUgd29ya2luZyBkaXJlY3RvcnksIHdoaWNoIHB1c2hlcyB0aGUgbGFiZWwgb3ZlciB0aGUgdGhpcmQgYnV0dG9uLgogICAgICAgICAgRElTUExBWT06OTkgeHRlcm0gLXRpdGxlICfYp9mE2LfYsdmB2YrYqSDigJQg2LXYrtixJyAtZ2VvbWV0cnkgNTh4MTErMzMwKzI2MCAtZSBzbGVlcCA2MDAgPi90bXAveHRlcm0ubG9nIDI+JjEgJgogICAgICAgICAgc2xlZXAgNQogICAgICAgICAgZWNobyAiLS0tIHdpbmRvd3Mgb24gOjk5IC0tLSIKICAgICAgICAgIERJU1BMQVk9Ojk5IHh3aW5pbmZvIC1yb290IC10cmVlIHwgaGVhZCAtMjAKICAgICAgICAgIGVjaG8gIi0tLSBvcGVuYm94IGxvZyAtLS0iCiAgICAgICAgICBjYXQgL3RtcC9vcGVuYm94LmxvZyB8fCB0cnVlCiAgICAgICAgICBlY2hvICItLS0geHRlcm0gbG9nIC0tLSIKICAgICAgICAgIGNhdCAvdG1wL3h0ZXJtLmxvZyB8fCB0cnVlCiAgICAgICAgICBESVNQTEFZPTo5OSBpbXBvcnQgLXdpbmRvdyByb290IHNob3Qtd2luZG93LnBuZwogICAgICAgICAgdGVzdCAtcyBzaG90LXdpbmRvdy5wbmcKICAgICAgICAgIGNvbG91cnM9JChjb252ZXJ0IHNob3Qtd2luZG93LnBuZyAtZm9ybWF0ICclaycgaW5mbzotKQogICAgICAgICAgcHg9JChjb252ZXJ0IHNob3Qtd2luZG93LnBuZyAtY3JvcCAxeDErNDUwKzI3NSAtZm9ybWF0ICclW2Z4OmludCgyNTUqcildLCVbZng6aW50KDI1NSpnKV0sJVtmeDppbnQoMjU1KmIpXScgaW5mbzotKQogICAgICAgICAgZWNobyAiY29sb3VyczogJGNvbG91cnMgIHRpdGxlIGJhciBwaXhlbDogJHB4IgogICAgICAgICAgaWYgWyAiJGNvbG91cnMiIC1sdCA1MCBdOyB0aGVuCiAgICAgICAgICAgIGVjaG8gInRoZSBzY3JlZW4gaXMgZW1wdHksIG5vdGhpbmcgd2FzIGRyYXduIgogICAgICAgICAgICBleGl0IDEKICAgICAgICAgIGZpCiAgICAgICAgICAjIFRoZSBmcmFtZSBoYXMgdG8gYmUgb3VyczogdGhlIHRpdGxlIGJhciBpcyAjZDlkYmRlLCBhIGxpZ2h0IG5ldXRyYWwKICAgICAgICAgICMgZ3JleS4gb3BlbmJveCdzIG93biBkZWZhdWx0IHRoZW1lIGlzIGEgc2F0dXJhdGVkIGJsdWUgYmFyIGFuZCBpdAogICAgICAgICAgIyBmYWxscyBiYWNrIHRvIHRoYXQgc2lsZW50bHksIHNvIHRoaXMgcGl4ZWwgaXMgdGhlIGNoZWNrIHRoYXQgdGhlCiAgICAgICAgICAjIHRoZW1lIGxvYWRlZC4gQmx1ZSBzdGF5cyB3ZWxsIHVuZGVyIHRoZSBvdGhlciB0d28gdGhlcmUuCiAgICAgICAgICByPSR7cHglJSwqfTsgcmVzdD0ke3B4IyosfTsgZz0ke3Jlc3QlJSwqfTsgYj0ke3Jlc3QjKix9CiAgICAgICAgICBpZiBbICIkciIgLWd0IDE5MCBdICYmIFsgIiRnIiAtZ3QgMTkwIF0gJiYgWyAiJGIiIC1ndCAxOTAgXSAmJiBbICIkYiIgLWx0IDIzNSBdOyB0aGVuCiAgICAgICAgICAgIGVjaG8gInRoZSBTYWtociB0aGVtZSBpcyBkcmF3aW5nIHRoZSBmcmFtZSIKICAgICAgICAgIGVsc2UKICAgICAgICAgICAgZWNobyAidGhlIHRoZW1lIGRpZCBub3QgbG9hZCAoJHB4KSIKICAgICAgICAgICAgZXhpdCAxCiAgICAgICAgICBmaQoKICAgICAgLSBuYW1lOiBUaGUgbGF1bmNoZXIgcmVzb2x2ZXMgZW50cmllcyBhbmQgc3RhcnRzIGEgcHJvZ3JhbQogICAgICAgIGVudjoKICAgICAgICAgIExBTkc6IEMuVVRGLTgKICAgICAgICBydW46IHwKICAgICAgICAgICMgVGhlIHNhbWUgTGF1bmNoZXIgdGhlIHN0YXJ0IG1lbnUgYW5kIHRoZSBkZXNrdG9wIGljb25zIGNhbGwsIGNoZWNrZWQKICAgICAgICAgICMgd2l0aG91dCBhIGNsaWNrOiBhbiBlbnRyeSwgYSBmaWVsZC1jb2RlIHN0cmlwLCBhIFRlcm1pbmFsPXRydWUgd3JhcCwKICAgICAgICAgICMgYSBtaXNzaW5nIGJpbmFyeSwgYW5kIGEgcmVhbCBkZXRhY2hlZCBzdGFydC4KICAgICAgICAgIHByaW50ZiAnJXNcbicgJ1tEZXNrdG9wIEVudHJ5XScgJ1R5cGU9QXBwbGljYXRpb24nICdOYW1lPVNha2hyIGxhdW5jaGVyIHRlc3QnIFwKICAgICAgICAgICAgJ0V4ZWM9eHRlcm0gJWYgJVUgLXRpdGxlICLZhdmGINin2YTZgtin2KbZhdipIiAtZ2VvbWV0cnkgNDB4OSs1MjArNzAgLWUgc2xlZXAgMzAwJyAnVGVybWluYWw9ZmFsc2UnIFwKICAgICAgICAgICAgPiAvdG1wL2xhdW5jaGVyLXRlc3QuZGVza3RvcAogICAgICAgICAgRElTUExBWT06OTkgLi9idWlsZC9zcmMvc2FraHItc2hlbGwgLS1sYXVuY2gtZHJ5LXJ1biAvdG1wL2xhdW5jaGVyLXRlc3QuZGVza3RvcCB8IHRlZSAvdG1wL2RyeS1jb2Rlcy50eHQKICAgICAgICAgIGlmIGdyZXAgLXEgJyVbZlVdJyAvdG1wL2RyeS1jb2Rlcy50eHQ7IHRoZW4KICAgICAgICAgICAgZWNobyAiZmllbGQgY29kZXMgd2VyZSBub3Qgc3RyaXBwZWQiOyBleGl0IDEKICAgICAgICAgIGZpCiAgICAgICAgICAjIFRoZSBxdW90ZWQgdGl0bGUgaGFzIHRvIGFycml2ZSBhcyBvbmUgYXJndW1lbnQsIG5vdCB0d28uCiAgICAgICAgICBhd2sgLUYnXHQnICd7Zm9yIChpID0gMTsgaSA8IE5GOyBpKyspIGlmICgkaSA9PSAiLXRpdGxlIiAmJiAkKGkrMSkgPT0gItmF2YYg2KfZhNmC2KfYptmF2KkiKSBvayA9IDF9IEVORCB7ZXhpdCAhb2t9JyAvdG1wL2RyeS1jb2Rlcy50eHQgfHwgewogICAgICAgICAgICBlY2hvICJ0aGUgcXVvdGVkIHRpdGxlIHdhcyBzcGxpdCBpbnRvIHNlcGFyYXRlIGFyZ3VtZW50cyI7IGV4aXQgMTsgfQoKICAgICAgICAgIHByaW50ZiAnJXNcbicgJ1tEZXNrdG9wIEVudHJ5XScgJ1R5cGU9QXBwbGljYXRpb24nICdOYW1lPVNha2hyIHRlcm1pbmFsIHRlc3QnIFwKICAgICAgICAgICAgJ0V4ZWM9eHRlcm0gJWYnICdUZXJtaW5hbD10cnVlJyA+IC90bXAvbGF1bmNoZXItdGVybS5kZXNrdG9wCiAgICAgICAgICBESVNQTEFZPTo5OSAuL2J1aWxkL3NyYy9zYWtoci1zaGVsbCAtLWxhdW5jaC1kcnktcnVuIC90bXAvbGF1bmNoZXItdGVybS5kZXNrdG9wIHwgdGVlIC90bXAvZHJ5LXRlcm0udHh0CiAgICAgICAgICBpZiAhIGdyZXAgLXEgLS0gJy1lJyAvdG1wL2RyeS10ZXJtLnR4dDsgdGhlbgogICAgICAgICAgICBlY2hvICJUZXJtaW5hbD10cnVlIHdhcyBub3Qgd3JhcHBlZCBpbiB0aGUgc2Vzc2lvbiB0ZXJtaW5hbCI7IGV4aXQgMQogICAgICAgICAgZmkKCiAgICAgICAgICBpZiBESVNQTEFZPTo5OSAuL2J1aWxkL3NyYy9zYWtoci1zaGVsbCAtLWxhdW5jaC1kcnktcnVuIHNha2hyLW5vdC1pbnN0YWxsZWQ7IHRoZW4KICAgICAgICAgICAgZWNobyAiYSBtaXNzaW5nIGJpbmFyeSB3YXMgbm90IHJlcG9ydGVkIjsgZXhpdCAxCiAgICAgICAgICBmaQoKICAgICAgICAgICMgQ291bnQgYnkgd2luZG93IGNsYXNzLCBub3QgYnkgdGl0bGU6IHh3aW5pbmZvIHByaW50cyBhbiBYMTEgdGl0bGUsCiAgICAgICAgICAjIHdoaWNoIGNhbm5vdCBjYXJyeSB0aGUgQXJhYmljIG5hbWUsIHNvIHRoZSBjbGFzcyBpcyB0aGUgaG9uZXN0IGNoZWNrLgogICAgICAgICAgYmVmb3JlPSQoRElTUExBWT06OTkgeHdpbmluZm8gLXJvb3QgLXRyZWUgfCBncmVwIC1jICdYVGVybScgfHwgdHJ1ZSkKICAgICAgICAgIERJU1BMQVk9Ojk5IC4vYnVpbGQvc3JjL3Nha2hyLXNoZWxsIC0tbGF1bmNoIC90bXAvbGF1bmNoZXItdGVzdC5kZXNrdG9wCiAgICAgICAgICBzbGVlcCA1CiAgICAgICAgICBhZnRlcj0kKERJU1BMQVk9Ojk5IHh3aW5pbmZvIC1yb290IC10cmVlIHwgZ3JlcCAtYyAnWFRlcm0nIHx8IHRydWUpCiAgICAgICAgICBlY2hvICJ4dGVybSB3aW5kb3dzOiAkYmVmb3JlIC0+ICRhZnRlciIKICAgICAgICAgIHBncmVwIC1hZiAnc2xlZXAgMzAwJyB8fCB0cnVlCiAgICAgICAgICBpZiBbICIkYWZ0ZXIiIC1sZSAiJGJlZm9yZSIgXTsgdGhlbgogICAgICAgICAgICBlY2hvICJ0aGUgbGF1bmNoZWQgd2luZG93IGlzIG5vdCBvbiBzY3JlZW4iOyBleGl0IDEKICAgICAgICAgIGZpCiAgICAgICAgICBESVNQTEFZPTo5OSBpbXBvcnQgLXdpbmRvdyByb290IHNob3QtbGF1bmNoLnBuZwogICAgICAgICAgdGVzdCAtcyBzaG90LWxhdW5jaC5wbmcKICAgICAgICAgIGVjaG8gImxhdW5jaGVyIG9rOiB0aGUgZW50cnkgcmVzb2x2ZWQsIHN0YXJ0ZWQgZGV0YWNoZWQsIGFuZCBpdHMgd2luZG93IGlzIG9uIHNjcmVlbiIKCiAgICAgIC0gbmFtZTogTWVhc3VyZSB0aGUgc2hlbGwKICAgICAgICBlbnY6CiAgICAgICAgICBTQUtIUl9TSEVMTDogYnVpbGQvc3JjL3Nha2hyLXNoZWxsCiAgICAgICAgcnVuOiB0b29scy9tZWFzdXJlLnNoIHwgdGVlIG1lYXN1cmUudHh0CgogICAgICAtIG5hbWU6IFVwbG9hZCB0aGUgYmluYXJ5CiAgICAgICAgdXNlczogYWN0aW9ucy91cGxvYWQtYXJ0aWZhY3RAdjQKICAgICAgICB3aXRoOgogICAgICAgICAgbmFtZTogc2FraHItc2hlbGwtbGludXgteDg2XzY0CiAgICAgICAgICBwYXRoOiBidWlsZC9zcmMvc2FraHItc2hlbGwKICAgICAgICAgIGlmLW5vLWZpbGVzLWZvdW5kOiBlcnJvcgoKICAgICAgLSBuYW1lOiBVcGxvYWQgdGhlIHNjcmVlbnNob3RzCiAgICAgICAgdXNlczogYWN0aW9ucy91cGxvYWQtYXJ0aWZhY3RAdjQKICAgICAgICB3aXRoOgogICAgICAgICAgbmFtZTogc2NyZWVuc2hvdHMKICAgICAgICAgIHBhdGg6IHNob3QtKi5wbmcKICAgICAgICAgIGlmLW5vLWZpbGVzLWZvdW5kOiBlcnJvcgoKICBtdXNsOgogICAgbmFtZTogQWxwaW5lIChtdXNsKSBidWlsZAogICAgcnVucy1vbjogdWJ1bnR1LTI0LjA0CiAgICBjb250YWluZXI6IGFscGluZTozLjI1CgogICAgc3RlcHM6CiAgICAgIC0gdXNlczogYWN0aW9ucy9jaGVja291dEB2NAoKICAgICAgLSBuYW1lOiBJbnN0YWxsIHRoZSB0b29sY2hhaW4gYW5kIFF0NgogICAgICAgIHJ1bjogfAogICAgICAgICAgYXBrIGFkZCAtLW5vLWNhY2hlIGJ1aWxkLWJhc2UgY21ha2UgbmluamEgcXQ2LXF0YmFzZS1kZXYgcXQ2LXF0YmFzZSBmb250LW5vdG8KCiAgICAgIC0gbmFtZTogQ29uZmlndXJlIGFuZCBidWlsZAogICAgICAgIHJ1bjogfAogICAgICAgICAgY21ha2UgLVMgLiAtQiBidWlsZCAtRyBOaW5qYSAtRENNQUtFX0JVSUxEX1RZUEU9UmVsZWFzZQogICAgICAgICAgY21ha2UgLS1idWlsZCBidWlsZAoKICAgICAgLSBuYW1lOiBUaGUgYmluYXJ5IHJ1bnMgb24gbXVzbAogICAgICAgIHJ1bjogfAogICAgICAgICAgLi9idWlsZC9zcmMvc2FraHItc2hlbGwgLS12ZXJzaW9uCiAgICAgICAgICBTQUtIUl9PRkZTQ1JFRU49MSAuL2J1aWxkL3NyYy9zYWtoci1zaGVsbCAtLXNjcmVlbnNob3QgL3RtcC9zaG90LnBuZyAtLXNpemUgMTAyNHg3NjgKICAgICAgICAgIHRlc3QgLXMgL3RtcC9zaG90LnBuZwogICAgICAgICAgcHl0aG9uMyAtIDw8J1BZJwogICAgICAgICAgaW1wb3J0IHN0cnVjdAogICAgICAgICAgd2l0aCBvcGVuKCIvdG1wL3Nob3QucG5nIiwgInJiIikgYXMgZmg6CiAgICAgICAgICAgICAgaGVhZCA9IGZoLnJlYWQoMjQpCiAgICAgICAgICBhc3NlcnQgaGVhZFs6OF0gPT0gYiJceDg5UE5HXHJcblx4MWFcbiIsICJub3QgYSBQTkciCiAgICAgICAgICB3aWR0aCwgaGVpZ2h0ID0gc3RydWN0LnVucGFjaygiPklJIiwgaGVhZFsxNjoyNF0pCiAgICAgICAgICBhc3NlcnQgKHdpZHRoLCBoZWlnaHQpID09ICgxMDI0LCA3NjgpLCAod2lkdGgsIGhlaWdodCkKICAgICAgICAgIHByaW50KCJtdXNsOiAxMDI0eDc2OCBQTkcgd3JpdHRlbiIpCiAgICAgICAgICBQWQoKICAgICAgLSBuYW1lOiBNZWFzdXJlIHRoZSBzaGVsbCBvbiBtdXNsCiAgICAgICAgZW52OgogICAgICAgICAgU0FLSFJfU0hFTEw6IGJ1aWxkL3NyYy9zYWtoci1zaGVsbAogICAgICAgIHJ1bjogdG9vbHMvbWVhc3VyZS5zaCB8IHRlZSBtZWFzdXJlLnR4dAoKICBhcGs6CiAgICBuYW1lOiBCdWlsZCB0aGUgYXBrIChBbHBpbmUgMy4yNSkKICAgIHJ1bnMtb246IHVidW50dS0yNC4wNAogICAgY29udGFpbmVyOiBhbHBpbmU6My4yNQoKICAgIHN0ZXBzOgogICAgICAtIHVzZXM6IGFjdGlvbnMvY2hlY2tvdXRAdjQKCiAgICAgIC0gbmFtZTogSW5zdGFsbCBhYnVpbGQKICAgICAgICBydW46IHwKICAgICAgICAgIGFwayBhZGQgLS1uby1jYWNoZSBhbHBpbmUtc2RrIGNtYWtlIG5pbmphIHF0Ni1xdGJhc2UtZGV2IGZvbnQtbm90bwogICAgICAgICAgYWRkdXNlciAtRCBidWlsZGVyCiAgICAgICAgICAjIGFidWlsZCByZWZ1c2VzIHRvIHJ1biBmb3IgYSB1c2VyIG91dHNpZGUgaXRzIG93biBncm91cC4KICAgICAgICAgIGFkZGdyb3VwIGJ1aWxkZXIgYWJ1aWxkCiAgICAgICAgICBlY2hvICdidWlsZGVyIEFMTD0oQUxMKSBOT1BBU1NXRDogQUxMJyA+PiAvZXRjL3N1ZG9lcnMKICAgICAgICAgIG1rZGlyIC1wIC92YXIvY2FjaGUvZGlzdGZpbGVzCiAgICAgICAgICBjaG93biAtUiBidWlsZGVyIC92YXIvY2FjaGUvZGlzdGZpbGVzICIkR0lUSFVCX1dPUktTUEFDRSIKCiAgICAgIC0gbmFtZTogQnVpbGQgdGhlIHBhY2thZ2UKICAgICAgICBydW46IHwKICAgICAgICAgIGNkIHBhY2thZ2luZy9hcGsKICAgICAgICAgICMgVGhlIHRhcmJhbGwgaGFzIHRvIHNpdCBiZXNpZGUgdGhlIEFQS0JVSUxEOiB3aXRoIG5vIHJlbW90ZSBVUkwsCiAgICAgICAgICAjIGFidWlsZCB0cmVhdHMgdGhlIHNvdXJjZSBhcyBhIGxvY2FsIGZpbGUgYW5kIGNoZWNrc3VtcyBpdCB0aGVyZS4KICAgICAgICAgIHRhciBjemYgL3RtcC9zYWtoci1zaGVsbC0wLjEuMC50YXIuZ3ogXAogICAgICAgICAgICAtLXRyYW5zZm9ybSAncyxeLHNha2hyLXNoZWxsLTAuMS4wLywnIFwKICAgICAgICAgICAgLUMgIiRHSVRIVUJfV09SS1NQQUNFIiAtLWV4Y2x1ZGU9LmdpdCAtLWV4Y2x1ZGU9YnVpbGQgLgogICAgICAgICAgbXYgL3RtcC9zYWtoci1zaGVsbC0wLjEuMC50YXIuZ3ogLgogICAgICAgICAgIyBhYnVpbGQgd2FudHMgdGhlIGZpbGUgbmFtZSBiZXNpZGUgdGhlIGhhc2gsIG5vdCBhIGJhcmUgc3VtLgogICAgICAgICAgc2hhPSQoc2hhNTEyc3VtIHNha2hyLXNoZWxsLTAuMS4wLnRhci5neiB8IGN1dCAtZCcgJyAtZjEpCiAgICAgICAgICBzZWQgLWkgJy9ec2hhNTEyc3Vtcz0vZCcgQVBLQlVJTEQKICAgICAgICAgIHByaW50ZiAnc2hhNTEyc3Vtcz0iJXMgICVzIlxuJyAiJHNoYSIgc2FraHItc2hlbGwtMC4xLjAudGFyLmd6ID4+IEFQS0JVSUxECiAgICAgICAgICB0YWlsIC0zIEFQS0JVSUxECiAgICAgICAgICBjaG93biAtUiBidWlsZGVyIC92YXIvY2FjaGUvZGlzdGZpbGVzICIkR0lUSFVCX1dPUktTUEFDRSIKICAgICAgICAgICMgVGhlIGluZGV4IHN0ZXAgcmVmdXNlcyBhIHBhY2thZ2Ugc2lnbmVkIGJ5IGEga2V5IGFwayBkb2VzIG5vdAogICAgICAgICAgIyB0cnVzdCwgc28gdGhlIGJ1aWxkIGtleSBpcyBpbnN0YWxsZWQgYmVmb3JlIGFidWlsZCBydW5zLgogICAgICAgICAgIyBzdSAtIHNvIEhPTUUgaXMgdGhlIGJ1aWxkZXInczogYWJ1aWxkLWtleWdlbiB3cml0ZXMgaXRzIGtleSBhbmQgaXRzCiAgICAgICAgICAjIGNvbmZpZyB1bmRlciAkSE9NRSwgYW5kIGEgcGxhaW4gc3Uga2VlcHMgSE9NRT0vcm9vdC4KICAgICAgICAgICMgVGhlIHBhY2thZ2UgaXRzZWxmIGJ1aWxkczsgd2hhdCBmYWlscyBhZnRlcndhcmRzIGlzIGFidWlsZCdzIGxvY2FsCiAgICAgICAgICAjIHJlcG9zaXRvcnkgaW5kZXgsIHdoaWNoIHJlZnVzZXMgYSBrZXkgYXBrIGhhcyBub3QgYmVlbiB0b2xkIHRvCiAgICAgICAgICAjIHRydXN0LiBUaGUgYXJ0aWZhY3QgaGVyZSBpcyB0aGUgLmFwaywgYW5kIHRoZSBpbnN0YWxsIGpvYiBhZGRzIGl0CiAgICAgICAgICAjIHdpdGggLS1hbGxvdy11bnRydXN0ZWQsIHNvIHRoZSBpbmRleCBpcyBub3QgbmVlZGVkLgogICAgICAgICAgc3UgLSBidWlsZGVyIC1jICJjZCAnJFBXRCcgJiYgYWJ1aWxkLWtleWdlbiAtYSAtbiAtcSAmJiBhYnVpbGQgLXIiIHx8IHRydWUKICAgICAgICAgIG1rZGlyIC1wIC90bXAvYXBrCiAgICAgICAgICBmaW5kIC8gLW5hbWUgJ3Nha2hyLXNoZWxsLSouYXBrJyAtZXhlYyBjcCB7fSAvdG1wL2Fway8gXDsgMj4vZGV2L251bGwgfHwgdHJ1ZQogICAgICAgICAgbHMgLWwgL3RtcC9hcGsKICAgICAgICAgIHRlc3QgLW4gIiQobHMgL3RtcC9hcGsvKi5hcGsgMj4vZGV2L251bGwpIgoKICAgICAgLSBuYW1lOiBVcGxvYWQgdGhlIHBhY2thZ2UKICAgICAgICB1c2VzOiBhY3Rpb25zL3VwbG9hZC1hcnRpZmFjdEB2NAogICAgICAgIHdpdGg6CiAgICAgICAgICBuYW1lOiBzYWtoci1zaGVsbC1hcGsKICAgICAgICAgIHBhdGg6IC90bXAvYXBrLyouYXBrCiAgICAgICAgICBpZi1uby1maWxlcy1mb3VuZDogZXJyb3IKCiAgYXBrLWluc3RhbGw6CiAgICBuYW1lOiBJbnN0YWxsIHRoZSBhcGsgb24gY2xlYW4gQWxwaW5lIDMuMjUKICAgIG5lZWRzOiBhcGsKICAgIHJ1bnMtb246IHVidW50dS0yNC4wNAogICAgY29udGFpbmVyOiBhbHBpbmU6My4yNQoKICAgIHN0ZXBzOgogICAgICAtIHVzZXM6IGFjdGlvbnMvY2hlY2tvdXRAdjQKCiAgICAgIC0gdXNlczogYWN0aW9ucy9kb3dubG9hZC1hcnRpZmFjdEB2NAogICAgICAgIHdpdGg6CiAgICAgICAgICBuYW1lOiBzYWtoci1zaGVsbC1hcGsKICAgICAgICAgIHBhdGg6IC90bXAvYXBrCgogICAgICAtIG5hbWU6IEluc3RhbGwgYW5kIHJ1bgogICAgICAgIHJ1bjogfAogICAgICAgICAgc2V0IC14CiAgICAgICAgICBhcGsgYWRkIC0tbm8tY2FjaGUgZm9udC1ub3RvIHB5dGhvbjMKICAgICAgICAgICMgZG93bmxvYWQtYXJ0aWZhY3Qga2VlcHMgdGhlIHVwbG9hZGVkIGxheW91dCwgc28gdGhlIC5hcGsgc2l0cyBhdCB0aGUKICAgICAgICAgICMgcm9vdCBvZiB0aGUgZG93bmxvYWQgZGlyZWN0b3J5LgogICAgICAgICAgZmluZCAvdG1wL2FwayAtbmFtZSAnKi5hcGsnIC1wcmludAogICAgICAgICAgYXBrIGFkZCAtLWFsbG93LXVudHJ1c3RlZCAkKGZpbmQgL3RtcC9hcGsgLW5hbWUgJyouYXBrJykKICAgICAgICAgIHNha2hyLXNoZWxsIC0tdmVyc2lvbgogICAgICAgICAgU0FLSFJfT0ZGU0NSRUVOPTEgc2FraHItc2hlbGwgLS1zY3JlZW5zaG90IC90bXAvc2hvdC5wbmcgLS1zaXplIDEwMjR4NzY4CiAgICAgICAgICB0ZXN0IC1zIC90bXAvc2hvdC5wbmcKICAgICAgICAgIHB5dGhvbjMgLSA8PCdQWScKICAgICAgICAgIGltcG9ydCBzdHJ1Y3QKICAgICAgICAgIHdpdGggb3BlbigiL3RtcC9zaG90LnBuZyIsICJyYiIpIGFzIGZoOgogICAgICAgICAgICAgIGhlYWQgPSBmaC5yZWFkKDI0KQogICAgICAgICAgYXNzZXJ0IGhlYWRbOjhdID09IGIiXHg4OVBOR1xyXG5ceDFhXG4iLCAibm90IGEgUE5HIgogICAgICAgICAgd2lkdGgsIGhlaWdodCA9IHN0cnVjdC51bnBhY2soIj5JSSIsIGhlYWRbMTY6MjRdKQogICAgICAgICAgYXNzZXJ0ICh3aWR0aCwgaGVpZ2h0KSA9PSAoMTAyNCwgNzY4KSwgKHdpZHRoLCBoZWlnaHQpCiAgICAgICAgICBwcmludCgiaW5zdGFsbGVkIHBhY2thZ2U6IDEwMjR4NzY4IFBORyB3cml0dGVuIikKICAgICAgICAgIFBZCiAgICAgICAgICBhcGsgaW5mbyAtTCBzYWtoci1zaGVsbCB8IGhlYWQgLTIwCgogICAgICAtIG5hbWU6IE1lYXN1cmUgdGhlIGluc3RhbGxlZCBzaGVsbAogICAgICAgIGVudjoKICAgICAgICAgIFNBS0hSX1NIRUxMOiAvdXNyL2Jpbi9zYWtoci1zaGVsbAogICAgICAgIHJ1bjogfAogICAgICAgICAgYXBrIGFkZCAtLW5vLWNhY2hlIGJ1c3lib3gKICAgICAgICAgIC4vdG9vbHMvbWVhc3VyZS5zaCB8IHRlZSBtZWFzdXJlLnR4dAo=
+name: build
+
+on:
+  push:
+    # The trunk is the branch the package and the walkthrough live on, so it is
+    # built on every push, not only on the feature branches.
+    branches: ['main', 'work/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Qt6 build + headless render
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt6 and the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build \
+            qt6-base-dev qt6-base-dev-tools \
+            libgl1-mesa-dev libxkbcommon-dev libx11-dev \
+            fonts-noto-core
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel "$(nproc)"
+
+      - name: Show what was built
+        run: |
+          ./build/src/sakhr-shell --version
+          file ./build/src/sakhr-shell
+          ldd ./build/src/sakhr-shell | sed 's/^/  /'
+
+      - name: Headless smoke test (the shell must draw a frame)
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_LOGGING_RULES: '*.debug=false'
+        run: |
+          ./build/src/sakhr-shell --screenshot shot-desktop.png --size 1024x768
+          ./build/src/sakhr-shell --screenshot shot-menu.png --size 1024x768 --with-menu
+          ./build/src/sakhr-shell --screenshot shot-quick.png --size 1024x768 --with-quick
+          test -s shot-desktop.png
+          test -s shot-menu.png
+          test -s shot-quick.png
+          python3 - <<'PY'
+          import struct, sys
+          for name in ("shot-desktop.png", "shot-menu.png", "shot-quick.png"):
+              with open(name, "rb") as fh:
+                  head = fh.read(24)
+              assert head[:8] == b"\x89PNG\r\n\x1a\n", name + " is not a PNG"
+              width, height = struct.unpack(">II", head[16:24])
+              assert (width, height) == (1024, 768), (name, width, height)
+              print(f"{name}: {width}x{height} PNG ok")
+          PY
+
+      - name: Check the theme and session data
+        run: python3 tools/check-assets.py
+
+      - name: Render a decorated window (openbox theme check)
+        env:
+          LANG: C.UTF-8
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            openbox xvfb xterm imagemagick x11-utils
+          # Put the theme where openbox is certain to look, as well as on
+          # XDG_DATA_DIRS, so the check does not depend on which path it prefers.
+          mkdir -p "$HOME/.local/share/themes" "$HOME/.themes" "$HOME/.config/openbox"
+          cp -r data/themes/Sakhr "$HOME/.local/share/themes/"
+          cp -r data/themes/Sakhr "$HOME/.themes/"
+          # The canonical config path, because --config-file is not reliable here.
+          cp data/openbox/rc.xml "$HOME/.config/openbox/rc.xml"
+          export XDG_DATA_DIRS="$PWD/data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+          Xvfb :99 -screen 0 1024x768x24 >/tmp/xvfb.log 2>&1 &
+          sleep 3
+          DISPLAY=:99 openbox >/tmp/openbox.log 2>&1 &
+          sleep 3
+          # sleep, not a shell: a shell prompt rewrites the window title to
+          # the working directory, which pushes the label over the third button.
+          DISPLAY=:99 xterm -title 'الطرفية — صخر' -geometry 58x11+330+260 -e sleep 600 >/tmp/xterm.log 2>&1 &
+          sleep 5
+          echo "--- windows on :99 ---"
+          DISPLAY=:99 xwininfo -root -tree | head -20
+          echo "--- openbox log ---"
+          cat /tmp/openbox.log || true
+          echo "--- xterm log ---"
+          cat /tmp/xterm.log || true
+          DISPLAY=:99 import -window root shot-window.png
+          test -s shot-window.png
+          colours=$(convert shot-window.png -format '%k' info:-)
+          px=$(convert shot-window.png -crop 1x1+450+275 -format '%[fx:int(255*r)],%[fx:int(255*g)],%[fx:int(255*b)]' info:-)
+          echo "colours: $colours  title bar pixel: $px"
+          if [ "$colours" -lt 50 ]; then
+            echo "the screen is empty, nothing was drawn"
+            exit 1
+          fi
+          # The frame has to be ours: the title bar is #d9dbde, a light neutral
+          # grey. openbox's own default theme is a saturated blue bar and it
+          # falls back to that silently, so this pixel is the check that the
+          # theme loaded. Blue stays well under the other two there.
+          r=${px%%,*}; rest=${px#*,}; g=${rest%%,*}; b=${rest#*,}
+          if [ "$r" -gt 190 ] && [ "$g" -gt 190 ] && [ "$b" -gt 190 ] && [ "$b" -lt 235 ]; then
+            echo "the Sakhr theme is drawing the frame"
+          else
+            echo "the theme did not load ($px)"
+            exit 1
+          fi
+
+      - name: The launcher resolves entries and starts a program
+        env:
+          LANG: C.UTF-8
+        run: |
+          # The same Launcher the start menu and the desktop icons call, checked
+          # without a click: an entry, a field-code strip, a Terminal=true wrap,
+          # a missing binary, and a real detached start.
+          printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Sakhr launcher test' \
+            'Exec=xterm %f %U -title "من القائمة" -geometry 40x9+520+70 -e sleep 300' 'Terminal=false' \
+            > /tmp/launcher-test.desktop
+          DISPLAY=:99 ./build/src/sakhr-shell --launch-dry-run /tmp/launcher-test.desktop | tee /tmp/dry-codes.txt
+          if grep -q '%[fU]' /tmp/dry-codes.txt; then
+            echo "field codes were not stripped"; exit 1
+          fi
+          # The quoted title has to arrive as one argument, not two.
+          awk -F'\t' '{for (i = 1; i < NF; i++) if ($i == "-title" && $(i+1) == "من القائمة") ok = 1} END {exit !ok}' /tmp/dry-codes.txt || {
+            echo "the quoted title was split into separate arguments"; exit 1; }
+
+          printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Sakhr terminal test' \
+            'Exec=xterm %f' 'Terminal=true' > /tmp/launcher-term.desktop
+          DISPLAY=:99 ./build/src/sakhr-shell --launch-dry-run /tmp/launcher-term.desktop | tee /tmp/dry-term.txt
+          if ! grep -q -- '-e' /tmp/dry-term.txt; then
+            echo "Terminal=true was not wrapped in the session terminal"; exit 1
+          fi
+
+          if DISPLAY=:99 ./build/src/sakhr-shell --launch-dry-run sakhr-not-installed; then
+            echo "a missing binary was not reported"; exit 1
+          fi
+
+          # Count by window class, not by title: xwininfo prints an X11 title,
+          # which cannot carry the Arabic name, so the class is the honest check.
+          before=$(DISPLAY=:99 xwininfo -root -tree | grep -c 'XTerm' || true)
+          DISPLAY=:99 ./build/src/sakhr-shell --launch /tmp/launcher-test.desktop
+          sleep 5
+          after=$(DISPLAY=:99 xwininfo -root -tree | grep -c 'XTerm' || true)
+          echo "xterm windows: $before -> $after"
+          pgrep -af 'sleep 300' || true
+          if [ "$after" -le "$before" ]; then
+            echo "the launched window is not on screen"; exit 1
+          fi
+          DISPLAY=:99 import -window root shot-launch.png
+          test -s shot-launch.png
+          echo "launcher ok: the entry resolved, started detached, and its window is on screen"
+
+      - name: Measure the shell
+        env:
+          SAKHR_SHELL: build/src/sakhr-shell
+        run: tools/measure.sh | tee measure.txt
+
+      - name: Upload the binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: sakhr-shell-linux-x86_64
+          path: build/src/sakhr-shell
+          if-no-files-found: error
+
+      - name: Upload the screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shot-*.png
+          if-no-files-found: error
+
+  musl:
+    name: Alpine (musl) build
+    runs-on: ubuntu-24.04
+    container: alpine:3.25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the toolchain and Qt6
+        run: |
+          apk add --no-cache build-base cmake ninja qt6-qtbase-dev qt6-qtbase font-noto
+
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: The binary runs on musl
+        run: |
+          ./build/src/sakhr-shell --version
+          SAKHR_OFFSCREEN=1 ./build/src/sakhr-shell --screenshot /tmp/shot.png --size 1024x768
+          test -s /tmp/shot.png
+          python3 - <<'PY'
+          import struct
+          with open("/tmp/shot.png", "rb") as fh:
+              head = fh.read(24)
+          assert head[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
+          width, height = struct.unpack(">II", head[16:24])
+          assert (width, height) == (1024, 768), (width, height)
+          print("musl: 1024x768 PNG written")
+          PY
+
+      - name: Measure the shell on musl
+        env:
+          SAKHR_SHELL: build/src/sakhr-shell
+        run: tools/measure.sh | tee measure.txt
+
+  apk:
+    name: Build the apk (Alpine 3.25)
+    runs-on: ubuntu-24.04
+    container: alpine:3.25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install abuild
+        run: |
+          apk add --no-cache alpine-sdk cmake ninja qt6-qtbase-dev font-noto
+          adduser -D builder
+          # abuild refuses to run for a user outside its own group.
+          addgroup builder abuild
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' >> /etc/sudoers
+          mkdir -p /var/cache/distfiles
+          chown -R builder /var/cache/distfiles "$GITHUB_WORKSPACE"
+
+      - name: Build the package
+        run: |
+          cd packaging/apk
+          # The tarball has to sit beside the APKBUILD: with no remote URL,
+          # abuild treats the source as a local file and checksums it there.
+          tar czf /tmp/sakhr-shell-0.1.0.tar.gz \
+            --transform 's,^,sakhr-shell-0.1.0/,' \
+            -C "$GITHUB_WORKSPACE" --exclude=.git --exclude=build .
+          mv /tmp/sakhr-shell-0.1.0.tar.gz .
+          # abuild wants the file name beside the hash, not a bare sum.
+          sha=$(sha512sum sakhr-shell-0.1.0.tar.gz | cut -d' ' -f1)
+          sed -i '/^sha512sums=/d' APKBUILD
+          printf 'sha512sums="%s  %s"\n' "$sha" sakhr-shell-0.1.0.tar.gz >> APKBUILD
+          tail -3 APKBUILD
+          chown -R builder /var/cache/distfiles "$GITHUB_WORKSPACE"
+          # The index step refuses a package signed by a key apk does not
+          # trust, so the build key is installed before abuild runs.
+          # su - so HOME is the builder's: abuild-keygen writes its key and its
+          # config under $HOME, and a plain su keeps HOME=/root.
+          # The package itself builds; what fails afterwards is abuild's local
+          # repository index, which refuses a key apk has not been told to
+          # trust. The artifact here is the .apk, and the install job adds it
+          # with --allow-untrusted, so the index is not needed.
+          su - builder -c "cd '$PWD' && abuild-keygen -a -n -q && abuild -r" || true
+          mkdir -p /tmp/apk
+          find / -name 'sakhr-shell-*.apk' -exec cp {} /tmp/apk/ \; 2>/dev/null || true
+          ls -l /tmp/apk
+          test -n "$(ls /tmp/apk/*.apk 2>/dev/null)"
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: sakhr-shell-apk
+          path: /tmp/apk/*.apk
+          if-no-files-found: error
+
+  apk-install:
+    name: Install the apk on clean Alpine 3.25
+    needs: apk
+    runs-on: ubuntu-24.04
+    container: alpine:3.25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: sakhr-shell-apk
+          path: /tmp/apk
+
+      - name: Install and run
+        run: |
+          set -x
+          apk add --no-cache font-noto python3
+          # download-artifact keeps the uploaded layout, so the .apk sits at the
+          # root of the download directory.
+          find /tmp/apk -name '*.apk' -print
+          apk add --allow-untrusted $(find /tmp/apk -name '*.apk')
+          sakhr-shell --version
+          SAKHR_OFFSCREEN=1 sakhr-shell --screenshot /tmp/shot.png --size 1024x768
+          test -s /tmp/shot.png
+          python3 - <<'PY'
+          import struct
+          with open("/tmp/shot.png", "rb") as fh:
+              head = fh.read(24)
+          assert head[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
+          width, height = struct.unpack(">II", head[16:24])
+          assert (width, height) == (1024, 768), (width, height)
+          print("installed package: 1024x768 PNG written")
+          PY
+          apk info -L sakhr-shell | head -20
+
+      - name: Measure the installed shell
+        env:
+          SAKHR_SHELL: /usr/bin/sakhr-shell
+        run: |
+          apk add --no-cache busybox
+          ./tools/measure.sh | tee measure.txt
