@@ -8,13 +8,6 @@ target_link_libraries(sakhr-settings PRIVATE sakhr_core)
 
 install(TARGETS sakhr-settings RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
-<<<<<<< HEAD
-qt_add_executable(sakhr-settings main.cpp)
-
-target_link_libraries(sakhr-settings PRIVATE sakhr_core)
-
-install(TARGETS sakhr-settings RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-=======
 # The Settings app (PLAN.md section 2, milestone 2): the concept's window with
 # the five categories, three pages that work and three that say what they will
 # hold. It reads and writes the same SettingsStore as the panel's quick
