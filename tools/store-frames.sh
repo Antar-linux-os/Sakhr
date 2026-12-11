@@ -36,7 +36,10 @@ case "$1" in
     esac
     ;;
   info)
-    if [ "$2" = "-v" ]; then printf 'musl-1.2.5\nbusybox-1.37.0\n'; fi
+    # mpv is on the machine already, so the category frame shows a row that is
+    # installed beside one that is not: the state in words, and شيل instead of
+    # تسطيب. A store where every row says تسطيب is lying about half of them.
+    if [ "$2" = "-v" ]; then printf 'musl-1.2.5\nbusybox-1.37.0\nmpv-0.39.0\n'; fi
     if [ "$2" = "-s" ]; then echo "12345678 $3"; fi
     ;;
   add)

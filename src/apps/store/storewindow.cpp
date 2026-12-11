@@ -282,17 +282,28 @@ void StoreWindow::refreshIndex()
 
 void StoreWindow::showResults(const QVector<packages::Package> &list, const QString &emptyWords)
 {
-    clearRows();
     results_ = list;
     emptyWords_ = list.isEmpty() ? emptyWords : QString();
+    renderRows();
+    if (list.isEmpty())
+        setStatus(QStringLiteral("0 حزمة."));
+    else
+        setStatus(QStringLiteral("%1 حزمة.").arg(list.size()));
+}
 
+// Draws the rows from results_ and installedNames_. Called again after a change
+// so the row that changed says so, instead of the page going on saying تسطيب
+// about a package that is now on the machine.
+void StoreWindow::renderRows()
+{
+    clearRows();
+    const QVector<packages::Package> list = results_;
     if (list.isEmpty()) {
         // An empty page looks broken; a sentence does not.
-        auto *label = text(emptyWords, tokens::fontRowDesc, tokens::rowDesc);
+        auto *label = text(emptyWords_, tokens::fontRowDesc, tokens::rowDesc);
         label->setWordWrap(true);
         label->setContentsMargins(0, 14, 0, 14);
         rows_->insertWidget(0, label);
-        setStatus(emptyWords);
         return;
     }
 
@@ -307,13 +318,14 @@ void StoreWindow::showResults(const QVector<packages::Package> &list, const QStr
         words->setSpacing(2);
         words->addWidget(text(list.at(i).name, tokens::fontRowLabel, tokens::rowLabel,
                               QFont::DemiBold));
-        QString detail = list.at(i).version;
+        const bool installed = installedNames_.contains(list.at(i).name);
+        QString detail = installed ? QStringLiteral("متسطّبة · ") : QString();
+        detail += list.at(i).version;
         if (!list.at(i).description.isEmpty())
             detail += QStringLiteral(" · ") + list.at(i).description;
         words->addWidget(text(detail, tokens::fontRowDesc, tokens::rowDesc));
         line->addLayout(words, 1);
 
-        const bool installed = installedNames_.contains(list.at(i).name);
         auto *action = new QPushButton(installed ? QStringLiteral("شيل") : QStringLiteral("تسطيب"));
         action->setFont(theme::arabicFont(tokens::fontRowDesc));
         action->setCursor(Qt::PointingHandCursor);
@@ -334,7 +346,6 @@ void StoreWindow::showResults(const QVector<packages::Package> &list, const QStr
         if (i + 1 < list.size())
             rows_->insertWidget(rows_->count() - 1, divider());
     }
-    setStatus(QStringLiteral("%1 حزمة.").arg(list.size()));
 }
 
 void StoreWindow::setStatus(const QString &message)
@@ -363,7 +374,10 @@ QString StoreWindow::rowText(int index) const
     if (index < 0 || index >= results_.size())
         return QString();
     const packages::Package &package = results_.at(index);
-    return package.name + QStringLiteral(" ") + package.version
+    const bool installed = installedNames_.contains(package.name);
+    return package.name + QStringLiteral(" ")
+           + (installed ? QStringLiteral("متسطّبة ") : QString())
+           + package.version
            + (package.description.isEmpty() ? QString() : QStringLiteral(" · ") + package.description);
 }
 
@@ -440,6 +454,7 @@ bool StoreWindow::installRow(int index, bool ask)
     }
     if (!installedNames_.contains(package.name))
         installedNames_.append(package.name);
+    renderRows();
     setStatus(QStringLiteral("اتسطّبت ") + package.name + QStringLiteral("."));
     return true;
 }
@@ -493,6 +508,7 @@ bool StoreWindow::removeRow(int index, bool ask)
         return false;
     }
     installedNames_.removeAll(package.name);
+    renderRows();
     // What depended on it stays: apk del does not remove orphans, and a store
     // that quietly removed them could break a working machine.
     setStatus(QStringLiteral("اتشالت ") + package.name

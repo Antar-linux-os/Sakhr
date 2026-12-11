@@ -54,7 +54,7 @@ private:
     void showResults(const QVector<packages::Package> &list, const QString &emptyWords);
     void setStatus(const QString &text);
     void clearRows();
-    void updateRow(int index);
+    void renderRows();
 
     QLineEdit *search_ = nullptr;
     QVBoxLayout *rows_ = nullptr;

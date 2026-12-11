@@ -217,10 +217,16 @@ exec "$@"
               QStringLiteral("and the line under the list says how many: %1")
                   .arg(window.statusText()));
 
-        // A search that finds nothing says so in words, not with an empty page.
+        // A search that finds nothing says so in words, not with an empty page,
+        // and says it once: the sentence in the body, the count in the line.
         window.search(QStringLiteral("zzz-nothing"));
         check(window.resultCount() == 0 && !window.emptyText().isEmpty(),
               QStringLiteral("an empty search says so: %1").arg(window.emptyText()));
+        check(window.statusText() == QStringLiteral("0 حزمة."),
+              QStringLiteral("and the bottom line carries only the count: %1")
+                  .arg(window.statusText()));
+        check(window.statusText() != window.emptyText(),
+              QStringLiteral("so the sentence is not said twice"));
 
         // A category that finds nothing says so too.
         window.selectCategory(0);
@@ -242,12 +248,16 @@ exec "$@"
               QStringLiteral("and what else the resolve would drag in"));
 
         // The install ends only when the installed list says so.
+        check(!window.rowText(0).contains(QStringLiteral("متسطّبة")),
+              QStringLiteral("a row that is not installed does not claim to be"));
         const bool installed = window.installRow(0, false);
         check(installed, QStringLiteral("the install reports success"));
         check(packages::isInstalled(QStringLiteral("firefox")),
               QStringLiteral("and the installed list really has it"));
         check(window.statusText().contains(QStringLiteral("firefox")),
               QStringLiteral("and the window says what happened: %1").arg(window.statusText()));
+        check(window.rowText(0).contains(QStringLiteral("متسطّبة")),
+              QStringLiteral("and the row itself now says it is installed: %1").arg(window.rowText(0)));
 
         // The remove is confirmed the same way, and says what stayed behind.
         const bool removed = window.removeRow(0, false);
@@ -256,6 +266,8 @@ exec "$@"
               QStringLiteral("and the installed list really has it gone"));
         check(window.statusText().contains(QStringLiteral("فضلت")),
               QStringLiteral("and it says the dependants stayed: %1").arg(window.statusText()));
+        check(!window.rowText(0).contains(QStringLiteral("متسطّبة")),
+              QStringLiteral("and the row stops saying it is installed: %1").arg(window.rowText(0)));
 
         // The refresh is the only thing that touches the index.
         const int before = window.refreshCount();
