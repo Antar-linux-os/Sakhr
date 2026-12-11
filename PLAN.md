@@ -83,7 +83,7 @@
 
 ### اللي بيستنى
 
-- مشاركة الشبكة (SMB/NFS/SSH) — لوحدها بتجر `samba-libs` (21.2 ميجا).
+- مشاركة الشبكة (SMB/NFS/SSH)، لوحدها بتجر `samba-libs` (21.2 ميجا).
 - بحث في محتوى الملفات، والوسوم والتصنيفات.
 - معاينة فيديو وصوت جوه النافذة.
 - نافذتين متقابلين، وإعادة تسمية بالجملة.
@@ -146,14 +146,38 @@
 
 **التكلفة:** حوالي 1–2 أسبوع زيادة على ميزانية الواجهة: إعداد الكومبوزيتور، ومساعد صغير لزرار ويندوز، والقافل، ومدير المهام الصغير، وربط التصوير واللغة. أما اختصارات مدير الملفات فهي جوّه الـ10–14 أسبوع بتوعه.
 
-## ٦. الحركة والشفافية
+## ٦. الإعدادات: نفس أبواب ويندوز
+
+اللي جاي من ويندوز لازم يلاقي اللي كان بيعمله في إعدادات ويندوز في نفس المكان، بس بأسلوبنا: رمادي هادي، RTL، قائمة الأقسام على اليمين، وبحث واحد فوق.
+
+**طبقة الموصّلات:** الإعدادات واجهة واحدة، وتحتها موصّل صغير لكل توزيعة: NetworkManager أو connman/iwd للشبكة، PipeWire وWirePlumber للصوت، bluez وblueman للبلوتوث، udisks2 وpolkit للتخزين والصلاحيات، `setup-keymap`/`setup-timezone` في ألباين أو `localectl`/`timedatectl` على التوزيعات اللي فيها systemd، ومدير الحزم: apk أو apt أو dnf أو pacman. نفس الشاشة، وكل توزيعة بيتكلم معاها بلغتها.
+
+| القسم | في ويندوز ١٠ | في صخر | اللي بيشغّله، وملاحظة صريحة |
+| --- | --- | --- | --- |
+| النظام | الشاشة، الصوت، الإشعارات، الطاقة، التخزين، عن النظام | نفس الأبواب: سطوع ودقة، مخرج ومدخل الصوت، إشعارات لكل تطبيق، سكون وإطفاء، مساحات الأقراص، "عن النظام" | PipeWire وWirePlumber للصوت، upower للبطارية، udisks2 للتخزين، سطوع من sysfs، الدقة من الكومبوزيتور |
+| الأجهزة | بلوتوث، طابعات، ماوس، كيبورد، كاميرا، USB | بلوتوث (إقران)، ماوس ولوحة مفاتيح، كاميرا لو موجودة، USB | bluez وblueman، وlibinput. **الطابعات بتستنى**: محتاجة CUPS وواجهة إدارة، فمش في النسخة الأولى |
+| الشبكة والإنترنت | Wi-Fi، إيثرنت، VPN، وضع الطيران، البروكسي | نفس القائمة | NetworkManager 1.58 في ألباين، أو connman/iwd على النسخ الخفيفة. **VPN** بيظهر لو التوزيعة شحنته |
+| التخصيص | خلفية، ألوان، شاشة القفل، ثيمات، شريط المهام، الخطوط، تأثيرات الشفافية | خلفية، لون التمييز، فاتح/داكن، شاشة القفل، البانل (مكانه وحجمه)، قائمة ابدأ، الخطوط، **والمؤثرات والشفافية ووضع الأجهزة الضعيفة** هنا | إعدادات صخر نفسها في `~/.config/sakhr/settings.conf`. ده المكان اللي ويندوز بيحط فيه اللي في الألوان وسهولة الوصول |
+| التطبيقات | المثبتة، الافتراضية، بدء التشغيل، إزالة | نفس الحاجات | قاعدة حزم التوزيعة (apk/apt/dnf/pacman)، و`xdg-mime` للافتراضي، وXDG autostart للبدء |
+| الحسابات | حساب مايكروسوفت، العائلة، المزامنة | **حساب محلي بس**: الاسم، الصورة، تغيير كلمة السر، دخول تلقائي | `adduser` و`passwd` في ألباين. **مفيش حساب سحابي ولا مزامنة**، وده مش نقص: مفيش بيانات بتطلع من الجهاز |
+| الوقت واللغة | التاريخ والوقت، المنطقة الزمنية، اللغة، الكيبورد | نفسها، وكمان أرقام عربية-هندية أو لاتينية، وتقويم هجري في البانل | `setup-timezone` و`setup-keymap` من `alpine-conf` في ألباين، و`timedatectl`/`localectl` على التوزيعات اللي فيها systemd. **ألباين مفيهاش systemd ولا localectl**، فالموصّل بيتعامل مع الاتنين |
+| الألعاب | Game Bar، الالتقاط، وضع اللعب | **مفيش Game Bar ومش هنقلده**. بنعرض تفعيل GameMode وMangoHud لو مثبتين، وحالة Steam لو موجود | gamemode وmangohud موجودين في ألباين. **Steam مش في مستودعات ألباين**، فبيجي Flatpak أو من بره |
+| سهولة الوصول | قارئ شاشة، تكبير، مؤشر، تباين، تقليل الحركة | تكبير النص، مؤشر كبير، تباين عالي، **تقليل الحركة** (نفس مفتاح وضع الأجهزة الضعيفة) | إعدادات صخر وFontconfig. **قارئ الشاشة مش في النسخة الأولى** |
+| الخصوصية | التشخيص، سجل النشاط، الموقع، الكاميرا والمايك | الصفحة بتقول الحقيقة: **مفيش تيليمتري بيتبعت** ومفيش سجل نشاط. واللي بنعرضه إن منع الكاميرا والمايك لكل تطبيق مش مفروض على مستوى النظام في النسخة الأولى | مفيش خدمة تتبّع في التوزيعة، فمفيش مفتاح نعمله |
+| التحديث والأمان | Windows Update، Defender، BitLocker، التنشيط | **التحديثات** من مدير حزم التوزيعة: آخر فحص، تحديث دلوقتي، السجل. وحالة تشفير القرص للقراءة بس لو المثبّت عمل LUKS | apk/apt/dnf/pacman. **مفيش تنشيط** (كله مفتوح المصدر) و**مفيش Defender**؛ ولو التوزيعة فيها جدار ناري بنعرض حالته |
+
+**النسخة الأولى بتغطي:** النظام، الشبكة، التخصيص (بالمؤثرات والشفافية ووضع الأجهزة الضعيفة)، التطبيقات، الوقت واللغة، الحساب المحلي، والتحديثات. **اللي بيستنى:** الطابعات، والألعاب، وقارئ الشاشة، وتفاصيل الخصوصية اللي محتاجة نظام صلاحيات.
+
+**التكلفة:** 4–6 أسابيع جوّه ميزانية الواجهة، وزايد أسبوع لطبقة الموصّلات. أغلب الشغل مش في الشكل، في التعامل مع كل توزيعة بلغتها.
+
+## ٧. الحركة والشفافية
 
 - **مفتاح "المؤثرات":** شغال أو مقفول. لما يشتغل: قائمة ابدأ تفتح بـ fade + حركة قصيرة (150–200 مللي)، البانل يختفي ويظهر بنعومة، الإشعارات تدخل من اليمين، وصفحات الإعدادات تتبدّل بحركة.
 - **"الشفافية":** سلايدر من 0 لـ 100% على البانل والقوائم، لأن صخر هو اللي بيرسمها. شفافية نوافذ البرامج نفسها مش في النسخة الأولى، لأنها محتاجة كومبوزيتور تقيل (blur وتأثيرات) وده يضرب الجهاز القديم.
 - **"وضع الأجهزة الضعيفة":** بيقفل الحركة والشفافية، يحوّل الألوان لصلبة، ويصغّر كاش الأيقونات والخطوط. بيتفعّل لوحده أول تشغيل لو الرام أقل من 2 جيجا أو المعالج نواة واحدة، والمستخدم يقدر يغيّره من الإعدادات.
 - **كل الإعدادات في `~/.config/sakhr/settings.conf` كمان**، عشان تتظبط من غير واجهة، وتتوزّع جاهزة مع الـ ISO.
 
-## ٧. بره النطاق في النسخة الأولى
+## ٨. بره النطاق في النسخة الأولى
 
 - مفيش كومبوزيتور ولا مدير نوافذ من عندنا (بنستخدم اللي في التوزيعة).
 - مفيش متصفح ولا محرك ويب جوه الواجهة.
@@ -163,10 +187,10 @@
 - أكتر من شاشة: النسخة الأولى بتفتح بانل واحد على الشاشة الأساسية.
 - مفيش تحديث تلقائي للواجهة؛ التحديث بييجي مع حزم التوزيعة.
 
-## ٨. الخطوات
+## ٩. الخطوات
 
 1. القياس اللي فوق، وتقرير مكتوب هنا في المستودع.
-2. البانل + قائمة ابدأ + الإعدادات، بالعربي الأول، وبناء واحد على ألباين.
+2. البانل + قائمة ابدأ + اختصارات ويندوز + الإعدادات، بالعربي الأول، وبناء واحد على ألباين.
 3. مدير الملفات: التصفح والعمليات والتبويبات، وبعدها البحث والمعاينات والأرشيف والأقراص.
 4. تجربة على جهاز P4 الحقيقي، وبعدها deb وrpm وPKGBUILD.
 
@@ -310,14 +334,38 @@ The requirement: the same shortcuts and the same behaviour as Windows 10, from t
 
 **Cost:** about 1-2 extra weeks on the shell budget: the compositor config, a small helper for the Windows key, the locker, the small task manager, and wiring the screenshot and language switching. The file manager's own shortcuts are inside its 10-14 weeks.
 
-## 6. Animation and transparency
+## 6. Settings, in Windows 10's order
+
+Someone arriving from Windows should find what they used to do in Windows Settings in the same place, in our own style: calm grey, RTL, the category list on the right, one search box at the top.
+
+**An adapter layer:** one Settings UI, with a small adapter under it per distro: NetworkManager or connman/iwd for network, PipeWire and WirePlumber for sound, bluez and blueman for Bluetooth, udisks2 and polkit for storage and permissions, `setup-keymap`/`setup-timezone` on Alpine or `localectl`/`timedatectl` where systemd is present, and the package manager: apk, apt, dnf or pacman. One screen, each distro addressed in its own language.
+
+| Category | Windows 10 | Sakhr | What backs it, and the honest note |
+| --- | --- | --- | --- |
+| System | Display, sound, notifications, power, storage, about | Same doors: brightness and resolution, sound out and in, per-app notifications, sleep and shutdown, disk space, an About page | PipeWire and WirePlumber for sound, upower for battery, udisks2 for storage, brightness from sysfs, resolution from the compositor |
+| Devices | Bluetooth, printers, mouse, keyboard, camera, USB | Bluetooth pairing, mouse and keyboard, camera if present, USB | bluez and blueman, libinput. **Printers wait**: CUPS plus a management UI is not in v1 |
+| Network & Internet | Wi-Fi, Ethernet, VPN, airplane mode, proxy | The same list | NetworkManager 1.58 on Alpine, or connman/iwd on the light builds. **VPN** appears only if the distro ships one |
+| Personalisation | Background, colours, lock screen, themes, taskbar, fonts, transparency effects | Background, accent colour, light/dark, lock screen, panel position and size, start menu, fonts, **and the effects, transparency and weak-device controls live here** | Sakhr's own settings in `~/.config/sakhr/settings.conf`. This is where Windows' colours and accessibility switches land |
+| Apps | Installed apps, defaults, startup, uninstall | The same | The distro's package database (apk/apt/dnf/pacman), `xdg-mime` for defaults, XDG autostart for startup |
+| Accounts | Microsoft account, family, sync | **Local account only**: name, picture, change password, auto-login | `adduser` and `passwd` on Alpine. **No cloud account and no sync**, and that is not a gap: nothing leaves the machine |
+| Time & Language | Date and time, time zone, language, keyboard | The same, plus Arabic-Indic or Latin digits and a Hijri date option in the panel | `setup-timezone` and `setup-keymap` from `alpine-conf` on Alpine, `timedatectl`/`localectl` where systemd exists. **Alpine has neither systemd nor localectl**, so the adapter handles both |
+| Gaming | Game Bar, captures, game mode | **No Game Bar, and we will not clone it.** It shows GameMode and MangoHud toggles when installed, and Steam's state when present | gamemode and mangohud are packaged on Alpine. **Steam is not in Alpine's repositories**, so it arrives through Flatpak or from outside |
+| Ease of Access | Screen reader, magnifier, cursor, contrast, reduce motion | Text scaling, large cursor, high contrast, **reduce motion** (the same switch as weak-device mode) | Sakhr settings and Fontconfig. **A screen reader is not in v1** |
+| Privacy | Diagnostics, activity history, location, camera and mic | The page states the truth: **no telemetry is sent**, and there is no activity history. It also says that per-app camera and mic blocking is not enforced by the system in v1 | Nothing in the distro phones home, so there is no switch to fake |
+| Update & Security | Windows Update, Defender, BitLocker, activation | **Updates** come from the distro's package manager: last check, update now, history. Disk encryption is shown read-only when the installer set up LUKS | apk/apt/dnf/pacman. **No activation** (it is all open source) and **no Defender**; if the distro has a firewall, its state is shown |
+
+**What the first version of Settings covers:** System, Network, Personalisation (with the effects, transparency and weak-device controls), Apps, Time and Language, the local account, and Updates. **What waits:** printers, Gaming, the screen reader, and the privacy details that need a permission system.
+
+**Cost:** 4-6 weeks inside the shell budget, plus about a week for the adapter layer. Most of the work is not the UI, it is speaking to each distro in its own language.
+
+## 7. Animation and transparency
 
 - **Effects switch:** on or off. When on: the start menu fades and slides in over 150–200 ms, the panel hides and returns smoothly, notifications slide in from the right, settings pages animate.
 - **Transparency:** a slider from 0 to 100% on the panel and menus, because Sakhr draws those itself. Transparency of other apps' windows is not in v1; it needs a heavy compositor with blur, which is the wrong trade on old hardware.
 - **Weak-device mode:** turns off animation and transparency, switches to solid colours, and shrinks the icon and font caches. It switches itself on at first run when RAM is under 2 GB or the CPU has one core, and the user can change it.
 - **Everything is also in `~/.config/sakhr/settings.conf`**, so it can be set without the GUI and shipped pre-set in the ISO.
 
-## 7. Out of scope for v1
+## 8. Out of scope for v1
 
 - No compositor or window manager of our own; we use the distro's.
 - No browser or web engine inside the shell.
@@ -327,10 +375,10 @@ The requirement: the same shortcuts and the same behaviour as Windows 10, from t
 - Multi-monitor: v1 puts one panel on the primary screen.
 - No self-updater; updates arrive with the distro's packages.
 
-## 8. Next steps
+## 9. Next steps
 
 1. The measurement above, with the report committed here.
-2. Panel + start menu + settings, Arabic first, one build on Alpine.
+2. Panel + start menu + the Windows shortcuts + Settings, Arabic first, one build on Alpine.
 3. The file manager: browsing, operations and tabs first, then search, previews, archives and drives.
 4. Run it on the real P4, then the deb, rpm and PKGBUILD.
 
@@ -342,7 +390,7 @@ Package facts, checked 11 December 2026. The Dolphin and pcmanfm-qt entries back
 - Alpine v3.25 qt6-qtwayland: https://pkgs.alpinelinux.org/packages?name=qt6-qtwayland&branch=v3.25&repo=community&arch=x86
 - Alpine v3.25 qt6-qtdeclarative: https://pkgs.alpinelinux.org/packages?name=qt6-qtdeclarative&branch=v3.25&arch=x86
 - Alpine v3.25 labwc: https://pkgs.alpinelinux.org/packages?name=labwc&branch=v3.25&arch=x86
-- Alpine v3.25 raw index used for versions and installed sizes (`layer-shell-qt`, fonts, `lxqt-panel`, Qt sizes): https://dl-cdn.alpinelinux.org/alpine/v3.25/community/x86/APKINDEX.tar.gz
+- Alpine v3.25 raw index used for versions and installed sizes (`layer-shell-qt`, fonts, `lxqt-panel`, Qt sizes), and for the Settings backends in section 6 (`networkmanager` 1.58.1, `pipewire` 1.6.12, `wireplumber`, `bluez` 5.88, `blueman`, `udisks2` 2.11.0, `polkit` 128, `upower`, `cups`, `alpine-conf` 3.23.0, `gamemode`, `mangohud`). The same index has no `systemd` and no `localectl`, which is why the time and language adapter handles both paths: https://dl-cdn.alpinelinux.org/alpine/v3.25/community/x86/APKINDEX.tar.gz
 - Debian 13 qt6-base: https://tracker.debian.org/pkg/qt6-base
 - Debian 13 qt6-wayland: https://tracker.debian.org/pkg/qt6-wayland
 - Debian 13 layer-shell-qt: https://tracker.debian.org/pkg/layer-shell-qt
