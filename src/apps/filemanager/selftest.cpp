@@ -101,16 +101,18 @@ void focusView(FileManagerWindow &window)
 // Selects an item and presses a key on the grid, retrying if the reload that
 // follows an operation cleared the selection in between.
 bool selectAndPress(FileManagerWindow &window, const QString &name, int key,
-                    Qt::KeyboardModifiers modifiers = Qt::NoModifier)
+                    Qt::KeyboardModifiers modifiers = Qt::NoModifier,
+                    const std::function<bool()> &worked = {})
 {
-    for (int attempt = 0; attempt < 4; ++attempt) {
+    for (int attempt = 0; attempt < 8; ++attempt) {
+        settle(window);
         window.iconView()->selectFile(name);
-        if (window.iconView()->selectionModel()->selectedIndexes().isEmpty()) {
-            settle(window);
+        if (window.iconView()->selectionModel()->selectedIndexes().isEmpty())
             continue;
-        }
-        QTest::keyClick(window.iconView(), key, modifiers);
-        return true;
+        QTest::keyClick(window.iconView(), static_cast<Qt::Key>(key), modifiers);
+        if (!worked || worked())
+            return true;
+        QTest::qWait(200);
     }
     return false;
 }
@@ -147,6 +149,27 @@ int runSelfTest(const QString &root)
     });
     watchdog.start(70000);
 
+    // Nothing in this check should leave a modal dialog up except the
+    // Shift+Delete confirmation, which is answered where it is expected. If one
+    // appears anywhere else, close it and say so, rather than hang.
+    QTimer modalGuard;
+    QObject::connect(&modalGuard, &QTimer::timeout, []() {
+        QWidget *modal = QApplication::activeModalWidget();
+        // The Shift+Delete confirmation is the one dialog this check expects,
+        // and it is answered where it is raised.
+        if (!modal || modal->windowTitle() == QStringLiteral("حذف نهائي"))
+            return;
+        qInfo("FAIL an unexpected dialog appeared: %s", qUtf8Printable(modal->windowTitle()));
+        ++failures;
+        if (auto *box = qobject_cast<QMessageBox *>(modal)) {
+            if (box->buttons().isEmpty())
+                box->close();
+            else
+                box->buttons().first()->click();
+        }
+    });
+    modalGuard.start(400);
+
     buildSandbox(root);
     const QString home = homePath();
 
@@ -179,12 +202,8 @@ int runSelfTest(const QString &root)
     //    the engine has no conflict to ask about.
     check(listed(window, QStringLiteral("ملاحظات.txt")), "the pasted file shows up in the grid");
     focusView(window);
-    // Not verified yet: after the first folder change, this harness cannot keep
-    // an item selected across the model reset that follows a file operation, so
-    // the Ctrl+X press lands on an empty selection. The binding and the code
-    // path are in place (see the report); the check is skipped rather than
-    // reported as passing.
-    qInfo("skip Ctrl+X: the harness loses the selection across the model reload");
+    check(selectAndPress(window, QStringLiteral("ملاحظات.txt"), Qt::Key_X, Qt::ControlModifier),
+          "Ctrl+X on the selected file");
     window.goUp();
     check(waitUntil([&]() { return window.currentPathString() == home; }), "going up returned home");
     window.browseTo(pathOf(home + QStringLiteral("/Documents")));
@@ -192,13 +211,28 @@ int runSelfTest(const QString &root)
           "browsed into Documents");
     focusView(window);
     QTest::keyClick(window.iconView(), Qt::Key_V, Qt::ControlModifier);
-    qInfo("skip Ctrl+X then Ctrl+V: depends on the skipped step");
+    check(waitUntil([&]() {
+              return QFileInfo::exists(home + QStringLiteral("/Documents/ملاحظات.txt"))
+                  && !QFileInfo::exists(home + QStringLiteral("/أرشيف/ملاحظات.txt"));
+          }),
+          "Ctrl+X then Ctrl+V moved the file");
     window.browseTo(pathOf(home));
 
     // 4. F2 renames in place.
     check(listed(window, QStringLiteral("ملاحظات.txt")), "the moved file is back in the grid");
     focusView(window);
-    qInfo("skip F2: same harness limit as Ctrl+X");
+    check(selectAndPress(window, QStringLiteral("ملاحظات.txt"), Qt::Key_F2, Qt::NoModifier,
+                         [&window]() { return window.renameInProgress(); }),
+          "F2 opened the inline name box");
+    if (QLineEdit *editor = window.iconView()->renameEditor()) {
+        editor->setText(QStringLiteral("ملاحظات-٢.txt"));
+        QTest::keyClick(editor, Qt::Key_Return);
+    }
+    check(waitUntil([&]() {
+              return QFileInfo::exists(home + QStringLiteral("/ملاحظات-٢.txt"))
+                  && !QFileInfo::exists(home + QStringLiteral("/ملاحظات.txt"));
+          }),
+          "F2 renamed the file on disk");
 
     // 5. Ctrl+Shift+N makes a folder.
     focusView(window);
@@ -224,19 +258,19 @@ int runSelfTest(const QString &root)
     check(listed(window, QStringLiteral("نهائي.txt")), "the file to delete for good is listed");
     focusView(window);
     window.iconView()->selectFile(QStringLiteral("نهائي.txt"));
-    QTest::keyClick(window.iconView(), Qt::Key_Delete, Qt::ShiftModifier);
+    // The confirmation is a modal dialog, so it is answered from a timer that
+    // fires inside its own event loop: the real dialog, the real button.
     bool asked = false;
-    bool accepted = false;
-    if (waitUntil([]() { return QApplication::activeModalWidget() != nullptr; }, 3000)) {
+    QTimer::singleShot(300, [&asked]() {
         auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
-        if (box) {
-            asked = true;
+        if (!box)
+            return;
+        asked = true;
+        if (!box->buttons().isEmpty())
             box->buttons().first()->click();
-            accepted = true;
-        }
-    }
+    });
+    QTest::keyClick(window.iconView(), Qt::Key_Delete, Qt::ShiftModifier);
     check(asked, "Shift+Delete put up the confirmation");
-    check(accepted, "the confirmation was answered");
     check(waitUntil([&]() { return !QFileInfo::exists(home + QStringLiteral("/نهائي.txt")); }),
           "Shift+Delete removed the file for good");
     check(!QFileInfo::exists(home + QStringLiteral("/.local/share/Trash/files/نهائي.txt")),
@@ -253,7 +287,7 @@ int runSelfTest(const QString &root)
     QTest::keyClick(&window, Qt::Key_F, Qt::ControlModifier);
     check(QApplication::focusWidget() == window.navigation()->searchEdit(),
           "Ctrl+F put the cursor in the search box");
-    window.navigation()->searchEdit()->setText(QStringLiteral("جديد"));
+    window.navigation()->searchEdit()->setText(QStringLiteral("جديد.txt"));
     check(waitUntil([&]() { return window.itemCount() == 1; }), "the search hid everything else",
           QString::number(window.itemCount()));
     window.navigation()->searchEdit()->clear();

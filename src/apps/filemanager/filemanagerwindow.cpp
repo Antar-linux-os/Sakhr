@@ -198,8 +198,16 @@ void FileManagerWindow::buildActions()
               &FileManagerWindow::deleteSelectionToTrash);
     addToView(QStringLiteral("delete"), QKeySequence(Qt::SHIFT | Qt::Key_Delete),
               &FileManagerWindow::deleteSelectionPermanently);
-    addToView(QStringLiteral("rename"), QKeySequence(Qt::Key_F2),
-              &FileManagerWindow::renameSelection);
+    // F2 is the grid's own key: QListView claims it before a shortcut does, so
+    // FileIconView::keyPressEvent starts the rename. The action exists for the
+    // menu and carries the key for display only.
+    {
+        auto *rename = new QAction(this);
+        rename->setObjectName(QStringLiteral("rename"));
+        rename->setShortcut(QKeySequence(Qt::Key_F2));
+        connect(rename, &QAction::triggered, this, &FileManagerWindow::renameSelection);
+        actions_.insert(QStringLiteral("rename"), rename);
+    }
     addToView(QStringLiteral("selectAll"), QKeySequence(QStringLiteral("Ctrl+A")),
               &FileManagerWindow::selectAllItems);
     addToView(QStringLiteral("upKey"), QKeySequence(Qt::Key_Backspace),
@@ -534,12 +542,35 @@ void FileManagerWindow::applyRename(const QModelIndex &index, const QString &new
     if (trimmed.isEmpty() || trimmed.contains(QLatin1Char('/')) || trimmed == info->displayName())
         return;
     const QByteArray name = trimmed.toUtf8();
-    // A rename is a move to the same folder under another name, so it goes
-    // through the same engine call and gets the same conflict handling.
-    Fm::FileOperation *operation =
-        Fm::FileOperation::moveFile(info->path(), current_.child(name.constData()), this);
-    if (operation)
-        watch(operation);
+    const Fm::FilePath destination = current_.child(name.constData());
+    if (QFileInfo::exists(QString::fromUtf8(destination.toString().get()))) {
+        // Never replace by renaming: say so and leave both files alone.
+        QMessageBox box(QMessageBox::Warning, QStringLiteral("إعادة تسمية"),
+                        QStringLiteral("فيه حاجة بنفس الاسم ده في المجلد."), QMessageBox::Ok,
+                        this);
+        styleLight(&box);
+        box.exec();
+        return;
+    }
+    // A rename inside one folder is a single GIO move. The engine's file
+    // operation is used where it earns its keep, on copy, move, trash and
+    // delete, where it brings progress and conflict handling; here it would
+    // only add a progress dialog for a call that returns at once.
+    GError *error = nullptr;
+    if (!g_file_move(info->path().gfile().get(), destination.gfile().get(),
+                     GFileCopyFlags(G_FILE_COPY_NOFOLLOW_SYMLINKS), nullptr, nullptr, nullptr,
+                     &error)) {
+        QMessageBox box(QMessageBox::Warning, QStringLiteral("إعادة تسمية"),
+                        QStringLiteral("مش هينفع نغيّر الاسم."), QMessageBox::Ok, this);
+        if (error) {
+            box.setInformativeText(QString::fromUtf8(error->message));
+            g_error_free(error);
+        }
+        styleLight(&box);
+        box.exec();
+        return;
+    }
+    refresh();
 }
 
 QString FileManagerWindow::uniqueFolderName() const
@@ -564,7 +595,13 @@ void FileManagerWindow::newFolder()
     const QString name = uniqueFolderName();
     const QByteArray utf8 = name.toUtf8();
     GError *error = nullptr;
-    if (!folder->makeDirectory(utf8.constData(), &error)) {
+    // libfm-qt 2.1.0's Folder::makeDirectory answers false without setting an
+    // error, so the window makes the folder on the folder's own GFile: the same
+    // GIO call, one layer down, and it reports why when it fails.
+    Q_UNUSED(folder);
+    if (!g_file_make_directory(current_.child(utf8.constData()).gfile().get(), nullptr, &error)) {
+        qWarning("sakhr-filemanager: could not make %s in %s: %s", utf8.constData(),
+                 qUtf8Printable(currentPathString()), error ? error->message : "no error reported");
         QMessageBox box(QMessageBox::Warning, QStringLiteral("مجلد جديد"),
                         QStringLiteral("مش هينفع نعمل المجلد هنا."), QMessageBox::Ok, this);
         if (error) {
@@ -581,8 +618,7 @@ void FileManagerWindow::newFolder()
     QTimer::singleShot(150, this, [this, name]() {
         const QModelIndex index = view_->indexOfFile(name);
         if (index.isValid()) {
-            view_->setCurrentIndex(index);
-            view_->selectionModel()->select(index, QItemSelectionModel::ClearAndSelect);
+            view_->selectFile(name);
             view_->beginRename(index);
         }
     });

@@ -3,6 +3,7 @@
 #include <QContextMenuEvent>
 #include <QFontMetrics>
 #include <QImage>
+#include <QKeyEvent>
 #include <QLineEdit>
 #include <QPainter>
 #include <QPainterPath>
@@ -18,6 +19,33 @@
 
 namespace sakhr::fm {
 namespace {
+
+// The name box: Enter commits, Escape cancels, and losing the focus does
+// neither. Focus moves for reasons of its own while a key press is still being
+// delivered, and cancelling on that would throw away the rename.
+class RenameEdit : public QLineEdit
+{
+public:
+    explicit RenameEdit(FileIconView *view)
+        : QLineEdit(view)
+        , view_(view)
+    {
+    }
+
+protected:
+    void keyPressEvent(QKeyEvent *event) override
+    {
+        if (event->key() == Qt::Key_Escape) {
+            view_->cancelRename();
+            event->accept();
+            return;
+        }
+        QLineEdit::keyPressEvent(event);
+    }
+
+private:
+    FileIconView *view_;
+};
 
 } // namespace
 
@@ -173,15 +201,22 @@ void FileIconView::selectFile(const QString &name)
     const QModelIndex index = indexOfFile(name);
     if (!index.isValid())
         return;
+    // The current index first, then the selection: setting the current index
+    // after a selection clears it.
+    setCurrentIndex(index);
     selectionModel()->select(index, QItemSelectionModel::ClearAndSelect);
     scrollTo(index);
-    setCurrentIndex(index);
 }
 
 void FileIconView::updateGrid()
 {
-    const int usable = width() - 2 * tokens::gridPaddingH;
-    int columns = usable / (tokens::cellMinWidth + tokens::gridGapH);
+    // The scrollbar, when it appears, is 8px of the same width, and it is what
+    // makes the third column fall off the edge on a 780px window. Counting it
+    // in first is what keeps the concept's three columns three columns.
+    const int usable = width() - 2 * tokens::gridPaddingH - 8;
+    // n cells have n-1 gaps between them, so the trailing gap is added before
+    // dividing: 569px of usable width is three 190px cells, not two.
+    int columns = (usable + tokens::gridGapH) / (tokens::cellMinWidth + tokens::gridGapH);
     columns = qBound(1, columns, 8);
     const int cellWidth = qMax(tokens::cellMinWidth, usable / columns);
     setGridSize(QSize(cellWidth, tokens::cellRowHeight));
@@ -191,6 +226,20 @@ void FileIconView::resizeEvent(QResizeEvent *event)
 {
     QListView::resizeEvent(event);
     updateGrid();
+}
+
+// QListView claims F2 for its own (disabled) editor before the window's
+// shortcut sees it, so the grid handles the key itself. Only one of the two
+// runs: if the shortcut fires, this never sees the key.
+void FileIconView::keyPressEvent(QKeyEvent *event)
+{
+    if (event->key() == Qt::Key_F2 && event->modifiers() == Qt::NoModifier
+        && currentIndex().isValid()) {
+        beginRename(currentIndex());
+        event->accept();
+        return;
+    }
+    QListView::keyPressEvent(event);
 }
 
 void FileIconView::contextMenuEvent(QContextMenuEvent *event)
@@ -209,7 +258,7 @@ void FileIconView::beginRename(const QModelIndex &index)
     cancelRename();
 
     renaming_ = index;
-    editor_ = new QLineEdit(this);
+    editor_ = new RenameEdit(this);
     editor_->setObjectName(QStringLiteral("renameEditor"));
     editor_->setFont(theme::arabicFont(tokens::fontCellLabel));
     editor_->setAlignment(Qt::AlignHCenter);
@@ -222,12 +271,6 @@ void FileIconView::beginRename(const QModelIndex &index)
     editor_->selectAll();
 
     connect(editor_, &QLineEdit::returnPressed, this, &FileIconView::commitRename);
-    connect(editor_, &QLineEdit::editingFinished, this, [this]() {
-        // Enter commits; anything else that takes the focus away is a cancel,
-        // which is what Windows does when the name box loses focus.
-        if (editor_)
-            cancelRename();
-    });
 
     placeEditor(index);
     editor_->show();
