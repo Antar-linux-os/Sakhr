@@ -42,6 +42,7 @@ Panel::Panel(SettingsStore *settings, QWidget *parent)
     setAttribute(Qt::WA_TranslucentBackground);
     setLayoutDirection(Qt::RightToLeft);
     setCursor(Qt::ArrowCursor);
+    setMouseTracking(true);
 
     // The logo Yahya sent, not a drawing of it. The token says 26 inside the
     // 44x34 start button, but his mark carries fine fronds that close up at that
@@ -145,8 +146,9 @@ QString Panel::describe() const
         : !m_tray.online                        ? QStringLiteral("down")
         : m_tray.wifiBars > 0                   ? QStringLiteral("wifi")
                                                 : QStringLiteral("wired");
-    return QStringLiteral("tasks=%1 active=%2 rects=%3 net=%4 bars=%5 vol=%6 mute=%7")
+    return QStringLiteral("tasks=%1 shown=%2 active=%3 rects=%4 net=%5 bars=%6 vol=%7 mute=%8")
         .arg(m_windows.size())
+        .arg(rects.size())
         .arg(active)
         .arg(rects.join(QLatin1Char(';')))
         .arg(network)
@@ -226,19 +228,38 @@ void Panel::paintEvent(QPaintEvent *)
     for (int i = 0; i < tasks.size() && i < m_windows.size(); ++i) {
         const QRectF &taskRect = tasks.at(i);
         const WindowInfo &window = m_windows.at(i);
-        painter.setPen(QPen(window.active ? theme::startButtonBorder() : theme::taskBorder(), 1));
+        // Three states, told apart without inventing a colour: the window you
+        // are in wears the start button's fill, the one under the pointer wears
+        // its border, and a minimised window keeps the plain fill with its mark
+        // and title drawn dimmer.
+        const bool hovered = (i == m_hoveredTask);
+        painter.setPen(QPen((window.active || hovered) ? theme::startButtonBorder() : theme::taskBorder(), 1));
         painter.setBrush(window.active ? theme::startButtonBg() : theme::taskBg());
         painter.drawRoundedRect(taskRect, kTaskRadius, kTaskRadius);
+        const QColor mark = window.hidden ? theme::taskBorder() : theme::taskIcon();
         paintGlyph(painter, Glyph::Terminal,
-                   QRectF(taskRect.right() - 11 - 16, taskRect.center().y() - 8, 16, 16),
-                   theme::taskIcon());
-        painter.setPen(QPen(theme::taskLabel()));
+                   QRectF(taskRect.right() - 11 - 16, taskRect.center().y() - 8, 16, 16), mark);
+        painter.setPen(QPen(window.hidden ? theme::taskBorder() : theme::taskLabel()));
         painter.setFont(theme::arabicFont(11.5));
         const QString label = painter.fontMetrics().elidedText(
             window.title, Qt::ElideRight, int(taskRect.width() - 11 - 11 - 16 - 6));
         painter.drawText(QRectF(taskRect.left() + 11, taskRect.top(),
                                 taskRect.width() - 11 - 11 - 16 - 6, taskRect.height()),
                          Qt::AlignRight | Qt::AlignVCenter, label);
+        painter.setPen(Qt::NoPen);
+    }
+
+    // Windows that did not fit are counted, not dropped in silence: a bar that
+    // hides work is a bar that lies about it.
+    if (m_windows.size() > tasks.size() && !tasks.isEmpty()) {
+        const int extra = int(m_windows.size() - tasks.size());
+        const QRectF more(tasks.last().left() - 6 - 34, (h - kTaskHeight) / 2.0, 34, kTaskHeight);
+        painter.setPen(QPen(theme::taskBorder(), 1));
+        painter.setBrush(theme::taskBg());
+        painter.drawRoundedRect(more, kTaskRadius, kTaskRadius);
+        painter.setPen(QPen(theme::taskLabel()));
+        painter.setFont(theme::arabicFont(10.5));
+        painter.drawText(more, Qt::AlignCenter, QStringLiteral("+%1").arg(extra));
         painter.setPen(Qt::NoPen);
     }
 
@@ -280,6 +301,33 @@ void Panel::paintEvent(QPaintEvent *)
     painter.setFont(theme::arabicFont(10.5));
     painter.drawText(QRectF(kPanelPadding, 23, 120, 15), Qt::AlignLeft | Qt::AlignVCenter, dateText());
     painter.setLayoutDirection(Qt::RightToLeft);
+}
+
+void Panel::mouseMoveEvent(QMouseEvent *event)
+{
+    const QPointF pos = event->position();
+    const QVector<QRectF> tasks = taskRects();
+    int hovered = -1;
+    for (int i = 0; i < tasks.size() && i < m_windows.size(); ++i) {
+        if (tasks.at(i).contains(pos)) {
+            hovered = i;
+            break;
+        }
+    }
+    if (hovered != m_hoveredTask) {
+        m_hoveredTask = hovered;
+        update();
+    }
+    QWidget::mouseMoveEvent(event);
+}
+
+void Panel::leaveEvent(QEvent *event)
+{
+    if (m_hoveredTask != -1) {
+        m_hoveredTask = -1;
+        update();
+    }
+    QWidget::leaveEvent(event);
 }
 
 void Panel::mouseReleaseEvent(QMouseEvent *event)

@@ -38,6 +38,46 @@ constexpr int kRowHeight = 40;
 constexpr int kPowerHeight = 46;
 constexpr int kEffectsDurationMs = 160;
 
+// Arabic is written with letters people type differently: an alef with or
+// without a hamza, a taa marbuta or a haa, a yaa or an alef maqsura, and
+// diacritics that most keyboards do not produce at all. Searching a distro's
+// application names means folding those together, or half the searches miss.
+QString normalise(const QString &text)
+{
+    QString out;
+    out.reserve(text.size());
+    for (QChar character : text) {
+        const ushort code = character.unicode();
+        if (code >= 0x064B && code <= 0x0652)
+            continue; // the diacritics
+        if (code == 0x0640)
+            continue; // the tatweel
+        switch (code) {
+        case 0x0623: // alef with hamza above
+        case 0x0625: // alef with hamza below
+        case 0x0622: // alef with madda
+        case 0x0671: // alef wasla
+            out.append(QChar(0x0627));
+            break;
+        case 0x0629: // taa marbuta
+            out.append(QChar(0x0647));
+            break;
+        case 0x0649: // alef maqsura
+            out.append(QChar(0x064A));
+            break;
+        case 0x0624: // waw with hamza
+            out.append(QChar(0x0648));
+            break;
+        case 0x0626: // yaa with hamza
+            out.append(QChar(0x064A));
+            break;
+        default:
+            out.append(character.toLower());
+        }
+    }
+    return out;
+}
+
 // A menu row: label, glyph, and a hover wash. A plain widget, so the shell keeps
 // its own look instead of a platform button.
 class ClickableRow : public QWidget
@@ -155,11 +195,8 @@ void StartMenu::buildUi()
     // Enter starts what the search found first, the way Windows does: the list
     // is already ordered the way it is shown, so the first row is the answer.
     connect(m_search, &QLineEdit::returnPressed, this, [this]() {
-        if (m_results->count() == 0)
-            return;
-        const QString id = m_results->item(0)->data(Qt::UserRole).toString();
-        hide();
-        emit appActivated(id);
+        const int row = m_results->currentRow();
+        activateRow(row >= 0 ? row : 0);
     });
     column->addWidget(m_search);
 
@@ -173,14 +210,27 @@ void StartMenu::buildUi()
     });
     column->addWidget(m_results);
 
+    m_empty = new QLabel(QStringLiteral("مفيش نتائج"), m_body);
+    m_empty->setFont(theme::arabicFont(12));
+    m_empty->setAlignment(Qt::AlignCenter);
+    m_empty->setFixedHeight(kRowHeight);
+    m_empty->hide();
+    column->addWidget(m_empty);
+
     m_rowsLayout = new QVBoxLayout();
     m_rowsLayout->setSpacing(2);
     m_rowsLayout->addWidget(new ClickableRow(QStringLiteral("كل التطبيقات"), Glyph::Grid,
                                              [this]() { showAllApps(); }, m_body));
     m_rowsLayout->addWidget(new ClickableRow(QStringLiteral("الملفات الحديثة"), Glyph::Clock,
-                                             []() {}, m_body));
+                                             [this]() {
+        emit noticeRequested(QStringLiteral("الملفات الحديثة"),
+                             QStringLiteral("القائمة دي لسه مش متبنية. هتجيب آخر الملفات اللي فتحتها."));
+    }, m_body));
     m_rowsLayout->addWidget(new ClickableRow(QStringLiteral("الأدوات"), Glyph::Hash,
-                                             []() {}, m_body));
+                                             [this]() {
+        emit noticeRequested(QStringLiteral("الأدوات"),
+                             QStringLiteral("قائمة الأدوات لسه مش متبنية."));
+    }, m_body));
     column->addLayout(m_rowsLayout);
 
     auto *separator = new QFrame(m_body);
@@ -211,14 +261,45 @@ void StartMenu::buildUi()
     column->addLayout(buttons);
 }
 
+void StartMenu::activateRow(int row)
+{
+    if (row < 0 || row >= m_results->count())
+        return;
+    const QString id = m_results->item(row)->data(Qt::UserRole).toString();
+    hide();
+    emit appActivated(id);
+}
+
 void StartMenu::keyPressEvent(QKeyEvent *event)
 {
     const bool superKey = event->key() == Qt::Key_Super_L || event->key() == Qt::Key_Super_R
         || event->key() == Qt::Key_Meta;
-    if (superKey) {
+    if (superKey || event->key() == Qt::Key_Escape) {
         hide();
         event->accept();
         return;
+    }
+    // The arrows walk the results and Enter takes the one that is lit, which is
+    // what every search box on this platform does.
+    if (m_results->isVisible() && m_results->count() > 0) {
+        if (event->key() == Qt::Key_Down || event->key() == Qt::Key_Up) {
+            const int count = int(m_results->count());
+            int row = m_results->currentRow();
+            row = event->key() == Qt::Key_Down ? row + 1 : row - 1;
+            if (row < 0)
+                row = count - 1;
+            if (row >= count)
+                row = 0;
+            m_results->setCurrentRow(row);
+            event->accept();
+            return;
+        }
+        if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+            const int row = m_results->currentRow();
+            activateRow(row >= 0 ? row : 0);
+            event->accept();
+            return;
+        }
     }
     QWidget::keyPressEvent(event);
 }
@@ -245,6 +326,8 @@ void StartMenu::popUp(const QRect &panelGeometry, int rightEdge, bool animated)
     m_search->clear();
     setRowsVisible(true);
     m_results->hide();
+    if (m_empty)
+        m_empty->hide();
 
     // Tokens: menu-right 12, menu-bottom 46 (the menu sits on the panel).
     const int x = rightEdge - width();
@@ -295,6 +378,8 @@ void StartMenu::showAllApps()
     setRowsVisible(false);
     m_results->clear();
     m_results->show();
+    if (m_empty)
+        m_empty->hide();
     for (const AppEntry &app : m_apps) {
         auto *item = new QListWidgetItem(app.name, m_results);
         item->setData(Qt::UserRole, app.id);
@@ -307,24 +392,29 @@ void StartMenu::applyFilter(const QString &text)
     const QString query = text.trimmed();
     if (query.isEmpty()) {
         m_results->hide();
+        if (m_empty)
+            m_empty->hide();
         setRowsVisible(true);
         return;
     }
 
     setRowsVisible(false);
     m_results->clear();
-    m_results->show();
+    const QString folded = normalise(query);
     for (const AppEntry &app : m_apps) {
         // Name first, then the command it runs: someone who knows the program
         // by its executable name finds it too.
-        if (!app.name.contains(query, Qt::CaseInsensitive)
+        if (!normalise(app.name).contains(folded)
             && !app.exec.contains(query, Qt::CaseInsensitive))
             continue;
         auto *item = new QListWidgetItem(app.name, m_results);
         item->setData(Qt::UserRole, app.id);
         item->setFont(theme::arabicFont(13));
     }
-    if (m_results->count() > 0)
+    const bool any = m_results->count() > 0;
+    m_results->setVisible(any);
+    m_empty->setVisible(!any);
+    if (any)
         m_results->setCurrentRow(0);
 }
 

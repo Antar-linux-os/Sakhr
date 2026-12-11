@@ -39,6 +39,8 @@ signals:
 protected:
     void paintEvent(QPaintEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void leaveEvent(QEvent *event) override;
 
 private:
     QString clockText() const;
@@ -59,6 +61,7 @@ private:
     QTimer *m_trayTimer = nullptr;
     QVector<WindowInfo> m_windows;
     bool m_windowsAvailable = false;
+    int m_hoveredTask = -1;
     TrayState m_tray;
     QPixmap m_emblem;
 };

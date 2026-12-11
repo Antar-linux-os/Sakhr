@@ -198,6 +198,31 @@ else
     "$SAKHR_SHELL" --toggle-menu >/dev/null 2>&1
 fi
 
+# 9. A failure says so on the screen, not only in the log.
+"$SAKHR_SHELL" --notice "اختبار|جملة تجريبية" >/dev/null 2>&1
+sleep 1
+if [ "$(field "$(state)" notice)" = "1" ]; then
+    pass "notice-shows" "the shell put the message on the screen"
+else
+    fail "notice-shows" "the shell did not show the message"
+fi
+sleep 8
+if [ "$(field "$(state)" notice)" = "0" ]; then
+    pass "notice-dismisses" "the message went away by itself"
+else
+    fail "notice-dismisses" "the message stayed on the screen"
+fi
+
+# 10. The bar counts what it could not show instead of dropping it.
+S=$(state)
+TASKS=$(field "$S" tasks)
+SHOWN=$(field "$S" shown)
+if [ "${SHOWN:-0}" -ge 1 ] && [ "${SHOWN:-0}" -le "${TASKS:-0}" ]; then
+    pass "overflow-counted" "$TASKS windows, $SHOWN buttons on the bar"
+else
+    fail "overflow-counted" "the bar reports tasks=$TASKS shown=$SHOWN"
+fi
+
 echo
 echo "failures: $FAILS"
 [ "$FAILS" -eq 0 ] || exit 1

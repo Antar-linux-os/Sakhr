@@ -19,6 +19,7 @@
 #include "core/theme.h"
 #include "desktop/desktopwindow.h"
 #include "panel/calendar.h"
+#include "panel/notice.h"
 #include "panel/panel.h"
 #include "quicksettings/quicksettings.h"
 #include "startmenu/appcatalog.h"
@@ -163,6 +164,11 @@ int main(int argc, char *argv[])
     const QCommandLineOption shortcutsDump(
         QStringLiteral("shortcuts-dump"),
         QStringLiteral("Print the shortcut table as TSV, with the resolved action, and exit."));
+    const QCommandLineOption noticeOption(
+        QStringLiteral("notice"),
+        QStringLiteral("Ask the running shell to put a notice on the screen, then exit. "
+                       "The text is \"title|body\"."),
+        QStringLiteral("text"));
     const QCommandLineOption appsDump(
         QStringLiteral("apps-dump"),
         QStringLiteral("Print the applications the start menu lists as TSV, and exit."));
@@ -183,6 +189,7 @@ int main(int argc, char *argv[])
     parser.addOption(toggleMenu);
     parser.addOption(launchDryRun);
     parser.addOption(appsDump);
+    parser.addOption(noticeOption);
     parser.addOption(commandOption);
     parser.addOption(stateOption);
     parser.addOption(shortcutsDump);
@@ -258,6 +265,15 @@ int main(int argc, char *argv[])
         return 0;
     }
 
+    if (parser.isSet(noticeOption)) {
+        const QString command = QStringLiteral("notice:") + parser.value(noticeOption);
+        if (!ShellIpc::sendCommand(command)) {
+            qWarning("sakhr-shell: no running shell answered; is the session up?");
+            return 1;
+        }
+        return 0;
+    }
+
     if (parser.isSet(commandOption)) {
         const QString command = QStringLiteral("shortcut:") + parser.value(commandOption);
         if (!ShellIpc::sendCommand(command)) {
@@ -300,6 +316,7 @@ int main(int argc, char *argv[])
     StartMenu menu(&settings);
     QuickSettings quick(&settings);
     CalendarPopup calendar;
+    Notice notice;
     menu.setCaptureMode(capture);
     quick.setCaptureMode(capture);
     calendar.setCaptureMode(capture);
@@ -308,6 +325,12 @@ int main(int argc, char *argv[])
     panel.setGeometry(0, size.height() - settings.panelHeight(), size.width(), settings.panelHeight());
 
     const int menuRightEdge = desktop.iconColumnRect().left() + desktop.x();
+
+    // One way of saying something out loud, used by everything that fails or is
+    // not built yet: the words go on the screen, not into the log.
+    auto showNotice = [&notice](const QString &title, const QString &body) {
+        notice.present(title, body);
+    };
 
     auto toggleMenuPopup = [&menu, &panel, menuRightEdge]() {
         if (menu.isVisible())
@@ -357,9 +380,11 @@ int main(int argc, char *argv[])
         } else if (command.startsWith(QLatin1String("launch:"))) {
             const QString target = command.mid(7);
             const LaunchResult result = Launcher::launchApplication(target);
-            if (!result.ok)
+            if (!result.ok) {
                 qWarning("sakhr-shell: %s did not start: %s", qUtf8Printable(target),
                          qUtf8Printable(result.error));
+                showNotice(QStringLiteral("مش قادر أشغّل %1").arg(target), result.error);
+            }
         } else if (command.startsWith(QLatin1String("task:"))) {
             qInfo("sakhr-shell: pinned task %s has no entry yet", qUtf8Printable(command.mid(5)));
         } else if (command == QLatin1String("lock")) {
@@ -373,13 +398,14 @@ int main(int argc, char *argv[])
         }
     };
 
-    ipc.setStateProvider([&menu, &quick, &panel, &calendar]() {
-        return QStringLiteral("menu=%1 quick=%2 calendar=%3 month=%4 results=%5 %6")
+    ipc.setStateProvider([&menu, &quick, &panel, &calendar, &notice]() {
+        return QStringLiteral("menu=%1 quick=%2 calendar=%3 month=%4 results=%5 notice=%6 %7")
             .arg(menu.isVisible() ? 1 : 0)
             .arg(quick.isVisible() ? 1 : 0)
             .arg(calendar.isVisible() ? 1 : 0)
             .arg(calendar.describe())
             .arg(menu.resultCount())
+            .arg(notice.isVisible() ? 1 : 0)
             .arg(panel.describe());
     });
 
@@ -392,6 +418,9 @@ int main(int argc, char *argv[])
             toggleQuickPopup();
         else if (command == QLatin1String("toggle-calendar"))
             toggleCalendarPopup();
+        else if (command.startsWith(QLatin1String("notice:")))
+            showNotice(command.mid(7).section(QLatin1Char('|'), 0, 0),
+                       command.mid(7).section(QLatin1Char('|'), 1));
         else
             qWarning("sakhr-shell: unknown command %s", qUtf8Printable(command));
     });
@@ -400,18 +429,26 @@ int main(int argc, char *argv[])
         qInfo("sakhr-shell: session action %d requested, not wired to logind yet",
               static_cast<int>(action));
     });
-    QObject::connect(&menu, &StartMenu::appActivated, &app, [](const QString &id) {
+    QObject::connect(&menu, &StartMenu::appActivated, &app, [showNotice](const QString &id) {
         const LaunchResult result = Launcher::launchApplication(id);
-        if (!result.ok)
+        if (!result.ok) {
             qWarning("sakhr-shell: %s did not start: %s", qUtf8Printable(id),
                      qUtf8Printable(result.error));
+            showNotice(QStringLiteral("مش قادر أشغّل %1").arg(id), result.error);
+        }
     });
+    QObject::connect(&menu, &StartMenu::noticeRequested, &app,
+                     [showNotice](const QString &title, const QString &body) {
+                         showNotice(title, body);
+                     });
     QObject::connect(&desktop, &DesktopWindow::iconActivated, &app,
-                     [](const QString &label, const QString &command) {
+                     [showNotice](const QString &label, const QString &command) {
         const LaunchResult result = Launcher::launchApplication(command);
-        if (!result.ok)
+        if (!result.ok) {
             qWarning("sakhr-shell: %s did not start: %s", qUtf8Printable(label),
                      qUtf8Printable(result.error));
+            showNotice(QStringLiteral("مش قادر أفتح %1").arg(label), result.error);
+        }
     });
 
     SuperKeyGrab superKey;

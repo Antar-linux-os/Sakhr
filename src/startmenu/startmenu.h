@@ -5,6 +5,7 @@
 
 #include "startmenu/appcatalog.h"
 
+class QLabel;
 class QLineEdit;
 class QListWidget;
 class QVBoxLayout;
@@ -47,6 +48,9 @@ public:
 signals:
     void powerActionRequested(PowerAction action);
     void appActivated(const QString &id);
+    // Anything the menu cannot do yet says so on the screen instead of looking
+    // alive: the shell puts these words in its notice.
+    void noticeRequested(const QString &title, const QString &body);
 
 protected:
     // The menu is a popup, so it takes the keyboard while it is open: the
@@ -58,6 +62,7 @@ private:
     void buildUi();
     void refreshStyle();
     void applyFilter(const QString &text);
+    void activateRow(int row);
     void showAllApps();
     void setRowsVisible(bool visible);
 
@@ -65,6 +70,7 @@ private:
     QWidget *m_body = nullptr;
     QLineEdit *m_search = nullptr;
     QListWidget *m_results = nullptr;
+    QLabel *m_empty = nullptr;
     QVBoxLayout *m_rowsLayout = nullptr;
     QVector<AppEntry> m_apps;
 };
