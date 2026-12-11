@@ -18,7 +18,7 @@
 
 الهدف مش نخلّص تكافؤ ويندوز في أربع أسابيع، ده مستحيل. الهدف إن المشروع يبقى في وضع منظم: جذر واحد (main) بيتبني على musl وglibc، حزمة تتركب، قياس مكتوب، واختصارات مسجّلة في اختبار بيتشغل لوحده. من أول أسبوع الشغل بيبان، ومن أول أسبوع أي حد يقدر يشغّل الاختبارات.
 
-**حالة البداية:** الأساس بتاع الواجهة موجود بالفعل على فرع `work/shell-skeleton` (C++ وQt6 Widgets، `src/core` و`src/panel` و`src/startmenu` و`src/quicksettings` و`src/desktop`، وثيم النوافذ في `data/themes/Sakhr`، وسكربت الجلسة `data/sakhr-session`، وCI في `.github/workflows/build.yml`). المسارات اللي تحت هي مكانها بعد ما الفرع ده ينزل على `main` في الأسبوع الأول.
+**حالة البداية:** الأساس بتاع الواجهة موجود بالفعل على فرع `work/shell-skeleton` (C++ وQt6 Widgets، `src/core` و`src/panel` و`src/startmenu` و`src/quicksettings` و`src/desktop`، وثيم النوافذ في `data/themes/Sakhr`، وسكربت الجلسة `data/sakhr-session`، وCI في `.github/workflows/build.yml`). ومشغّل التطبيقات جاهز كمان في `src/core/launcher.cpp` ومختبَر في الـ CI: بيقرا `Exec`، ويشيل أكواد الحقول، وبيحافظ على الوسائط اللي بين علامات تنصيص، وبيلفّ `Terminal=true` في طرفية الجلسة، وبيشغّل detached، ومربوط بقائمة ابدأ وأيقونات سطح المكتب. المسارات اللي تحت هي مكانها بعد ما الفرع ده ينزل على `main` في الأسبوع الأول.
 
 ## ٢. الأسابيع
 
@@ -28,7 +28,7 @@
 
 **فين:** `.github/workflows/build.yml` · `packaging/apk/` · `tools/measure.sh` · `docs/walkthrough.md`
 
-**اختبار أي حد يشغّله:** على Alpine 3.25 نظيفة، `apk add --allow-untrusted sakhr-shell-*.apk && sakhr-shell --version` بيطبع رقم الإصدار، و`SAKHR_OFFSCREEN=1 sakhr-shell --screenshot /tmp/shot.png` بيكتب PNG مقاسه 1024×768. و`tools/measure.sh` بيطبع سطرين: `shell_rss_mb=` و`first_paint_ms=`، وبيخرج بصفر.
+**اختبار أي حد يشغّله:** على Alpine 3.25 نظيفة، `apk add --allow-untrusted sakhr-shell-*.apk && sakhr-shell --version` بيطبع رقم الإصدار، و`QT_QPA_PLATFORM=offscreen sakhr-shell --screenshot /tmp/shot.png --size 1024x768` بيكتب PNG مقاسه 1024×768 (والبرنامج بيقبل `SAKHR_OFFSCREEN=1` كاختصار لنفس الحاجة). و`tools/measure.sh` بيطبع سطرين: `shell_rss_mb=` و`first_paint_ms=`، وبيخرج بصفر.
 
 ### الأسبوع ٢ — 21–27 ديسمبر: الاختصارات اللي في إيدنا، والكومبوزيتور
 
@@ -91,7 +91,7 @@
 
 The goal is not to finish Windows parity in four weeks, which is impossible. The goal is to put the project in order: one trunk that builds on musl and glibc, a package that installs, a written measurement, and shortcuts covered by a test anyone can run. From week one the work is visible, and from week one anyone can run the checks.
 
-**Starting point:** the shell skeleton already exists on `work/shell-skeleton` (C++ and Qt6 Widgets: `src/core`, `src/panel`, `src/startmenu`, `src/quicksettings`, `src/desktop`, the window theme in `data/themes/Sakhr`, the session script `data/sakhr-session`, and CI in `.github/workflows/build.yml`). The paths below are where things sit once that branch lands on `main` in week 1.
+**Starting point:** the shell skeleton already exists on `work/shell-skeleton` (C++ and Qt6 Widgets: `src/core`, `src/panel`, `src/startmenu`, `src/quicksettings`, `src/desktop`, the window theme in `data/themes/Sakhr`, the session script `data/sakhr-session`, and CI in `.github/workflows/build.yml`). The app launcher is already there and green in CI, in `src/core/launcher.cpp`: it parses `Exec`, strips field codes, keeps quoted arguments intact, wraps `Terminal=true` in the session terminal, starts detached, and is wired to the start menu and the desktop icons. The paths below are where things sit once that branch lands on `main` in week 1.
 
 ## 2. The weeks
 
@@ -101,7 +101,7 @@ The goal is not to finish Windows parity in four weeks, which is impossible. The
 
 **Where:** `.github/workflows/build.yml` · `packaging/apk/` · `tools/measure.sh` · `docs/walkthrough.md`
 
-**Stranger test:** on a clean Alpine 3.25, `apk add --allow-untrusted sakhr-shell-*.apk && sakhr-shell --version` prints the version, and `SAKHR_OFFSCREEN=1 sakhr-shell --screenshot /tmp/shot.png` writes a 1024×768 PNG. `tools/measure.sh` prints `shell_rss_mb=` and `first_paint_ms=` and exits 0.
+**Stranger test:** on a clean Alpine 3.25, `apk add --allow-untrusted sakhr-shell-*.apk && sakhr-shell --version` prints the version, and `QT_QPA_PLATFORM=offscreen sakhr-shell --screenshot /tmp/shot.png --size 1024x768` writes a 1024×768 PNG (the binary also honours `SAKHR_OFFSCREEN=1` as a shortcut for the same thing). `tools/measure.sh` prints `shell_rss_mb=` and `first_paint_ms=` and exits 0.
 
 ### Week 2 — 21-27 December: the shortcuts we own, and the compositor
 
