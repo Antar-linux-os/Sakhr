@@ -70,3 +70,5 @@ Yes on this proxy: 58–62 MB of shell against a 150 MB limit, a 5 ms menu again
 - `final_measure2.sh`, `run_session.sh`, `ctl.py` — the measurement harness
 - `page.html` — the local Arabic page used for the browser session
 - `shot-01-desktop.png` … `shot-06-quick-crop.png` — the screenshots of the running panel
+
+**ملاحظة:** الصور في `measure/screenshots/` جنب التقرير ده، وسكربتات القياس (`run_session.sh`، `ctl.py`، `page.html`) مش محفوظة. / Note: the screenshots are archived beside this report in `measure/screenshots/`; the harness scripts (`run_session.sh`, `ctl.py`, `page.html`) were not preserved.
