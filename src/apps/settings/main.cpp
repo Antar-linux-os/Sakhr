@@ -92,6 +92,7 @@ int captureFrame(const FrameOptions &options)
     window.resize(options.window);
     window.showCategory(options.page);
     window.show();
+    window.setFocus();
     QCoreApplication::processEvents();
     QThread::msleep(120);
     QCoreApplication::processEvents();
@@ -175,7 +176,9 @@ int main(int argc, char *argv[])
     const QCommandLineOption windowOption(QStringLiteral("window-size"),
                                           QStringLiteral("Window size, WxH."),
                                           QStringLiteral("size"),
-                                          QStringLiteral("470x330"));
+                                          QStringLiteral("%1x%2")
+                                              .arg(sakhr::settings::tokens::windowWidth)
+                                              .arg(sakhr::settings::tokens::windowHeight));
     const QCommandLineOption homeOption(
         QStringLiteral("home"),
         QStringLiteral("Use this directory as HOME (for a frame or a test)."),

@@ -17,6 +17,11 @@ public:
     bool isOn() const { return on_; }
     void setOn(bool on);
 
+    // A ring is drawn for a keyboard user, not for a mouse click: the concept
+    // has no ring, and a clicked switch must not grow one. Public so the
+    // self-test can check both ways.
+    bool drawsFocusRing() const { return focusRing_; }
+
 Q_SIGNALS:
     void toggled(bool on);
 
@@ -24,10 +29,13 @@ protected:
     void paintEvent(QPaintEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+    void focusInEvent(QFocusEvent *event) override;
+    void focusOutEvent(QFocusEvent *event) override;
     QSize sizeHint() const override;
 
 private:
     bool on_ = false;
+    bool focusRing_ = false;
 };
 
 // The rail runs right to left: 0 (بدون) at the right end, 100 (عالية) at the
@@ -41,6 +49,8 @@ public:
     int value() const { return value_; }
     void setValue(int value);
 
+    bool drawsFocusRing() const { return focusRing_; }
+
 Q_SIGNALS:
     void valueChanged(int value);
 
@@ -49,12 +59,15 @@ protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+    void focusInEvent(QFocusEvent *event) override;
+    void focusOutEvent(QFocusEvent *event) override;
     QSize sizeHint() const override;
 
 private:
     void setFromPosition(int x);
 
     int value_ = 0;
+    bool focusRing_ = false;
 };
 
 } // namespace sakhr::settings

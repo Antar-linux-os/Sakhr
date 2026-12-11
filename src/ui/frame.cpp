@@ -136,7 +136,9 @@ void TitleBar::paintEvent(QPaintEvent *)
     painter.setFont(theme::arabicFont(tokens::fontWindowTitle));
     painter.setPen(tokens::titlebarTitle);
     const QRect textRect(tokens::titlebarPadding, 0, width() - 2 * tokens::titlebarPadding, height());
-    painter.drawText(textRect, Qt::AlignRight | Qt::AlignVCenter, title_);
+    // AlignAbsolute: the title sits at the visual right in a right-to-left
+    // window too, which is where the concept has it.
+    painter.drawText(textRect, Qt::AlignRight | Qt::AlignAbsolute | Qt::AlignVCenter, title_);
 }
 
 void TitleBar::mousePressEvent(QMouseEvent *event)

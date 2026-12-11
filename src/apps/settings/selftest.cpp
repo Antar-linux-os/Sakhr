@@ -2,7 +2,9 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFocusEvent>
 #include <QLabel>
+#include <QLayout>
 #include <QSettings>
 #include <QStackedWidget>
 #include <QThread>
@@ -11,6 +13,7 @@
 #include "pages.h"
 #include "settingswindow.h"
 #include "tokens.h"
+#include "ui/tokens.h"
 #include "widgets.h"
 
 namespace sakhr::settings {
@@ -65,13 +68,62 @@ int runSelfTest(const QString &root)
     qInfo("settings file: %s", qUtf8Printable(SettingsStore::configFilePath()));
 
     SettingsWindow window;
+    // Shown (on the offscreen platform), because focus, and therefore the focus
+    // ring, only exists for a window that is up.
+    window.show();
+    settle();
 
     // ---- the frame the concept draws ---------------------------------------
+    qInfo("shown size %dx%d", window.width(), window.height());
     check(window.size() == QSize(tokens::windowWidth, tokens::windowHeight),
           QStringLiteral("window is the concept's %1x%2")
               .arg(tokens::windowWidth)
               .arg(tokens::windowHeight));
     check(window.layoutDirection() == Qt::RightToLeft, QStringLiteral("the window is RTL"));
+
+    if (QWidget *p = window.pageAt(1)) {
+        QLayout *l = p->layout();
+        for (int i = 0; i < l->count(); ++i) {
+            QLayoutItem *it = l->itemAt(i);
+            QString name = QStringLiteral("item");
+            if (it->widget())
+                name = QString::fromLatin1(it->widget()->metaObject()->className());
+            else if (it->layout())
+                name = QStringLiteral("layout");
+            else if (it->spacerItem())
+                name = QStringLiteral("spacer");
+            qInfo("  item %d %s hint h=%d min h=%d", i, qUtf8Printable(name),
+                  it->sizeHint().height(), it->minimumSize().height());
+        }
+    }
+
+    // ---- every page fits the concept's window -----------------------------
+    // A page taller than the window is squeezed, and the labels come out as
+    // slivers; this is the check that keeps that from coming back.
+    {
+        bool fits = true;
+        QStringList tooTall;
+        for (int i = 0; i < window.categoryCount(); ++i) {
+            QWidget *page = window.pageAt(i);
+            if (!page)
+                continue;
+            const int needed = page->layout() ? page->layout()->minimumSize().height() : 0;
+            // Every page gets the same room when it is shown, whether or not it
+            // is the one on screen right now.
+            const int room = window.height() - sakhr::ui::tokens::titlebarHeight
+                             - 2 * sakhr::ui::tokens::windowBorder;
+            if (needed > room) {
+                fits = false;
+                tooTall.append(QStringLiteral("%1 needs %2 of %3")
+                                   .arg(window.categoryLabel(i))
+                                   .arg(needed)
+                                   .arg(room));
+            }
+        }
+        check(fits, QStringLiteral("every page fits the window's pane (%1)")
+                        .arg(tooTall.isEmpty() ? QStringLiteral("all fit")
+                                               : tooTall.join(QStringLiteral(", "))));
+    }
 
     // ---- the categories, in the concept's order ----------------------------
     const QStringList expected{QStringLiteral("عام"), QStringLiteral("المظهر"),
@@ -164,6 +216,25 @@ int runSelfTest(const QString &root)
     settle();
     check(store.hijriCalendar() == !hijriBefore,
           QStringLiteral("the calendar switch writes hijri_calendar"));
+
+    // ---- the switch rings for the keyboard, never for a click -------------
+    // The focus reason is delivered directly: a headless run has no window
+    // manager to hand out activation, and the rule being checked is the
+    // widget's, not the window manager's.
+    {
+        QFocusEvent keyboard(QEvent::FocusIn, Qt::TabFocusReason);
+        QCoreApplication::sendEvent(general->digitsSwitch(), &keyboard);
+        check(general->digitsSwitch()->drawsFocusRing(),
+              QStringLiteral("a tabbed-to switch shows a focus ring"));
+        QFocusEvent mouse(QEvent::FocusIn, Qt::MouseFocusReason);
+        QCoreApplication::sendEvent(general->digitsSwitch(), &mouse);
+        check(!general->digitsSwitch()->drawsFocusRing(),
+              QStringLiteral("a clicked switch draws no ring"));
+        QFocusEvent away(QEvent::FocusOut, Qt::ActiveWindowFocusReason);
+        QCoreApplication::sendEvent(general->digitsSwitch(), &away);
+        check(!general->digitsSwitch()->drawsFocusRing(),
+              QStringLiteral("the ring goes when the focus leaves"));
+    }
 
     // ---- the stub pages say what they will hold ---------------------------
     const QString screen = allText(window.pageAt(2));

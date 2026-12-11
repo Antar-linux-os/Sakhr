@@ -1,6 +1,7 @@
 #include "widgets.h"
 
 #include <QFontMetrics>
+#include <QFocusEvent>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
@@ -28,6 +29,21 @@ void ToggleSwitch::setOn(bool on)
     on_ = on;
     update();
     Q_EMIT toggled(on_);
+}
+
+void ToggleSwitch::focusInEvent(QFocusEvent *event)
+{
+    focusRing_ = (event->reason() == Qt::TabFocusReason
+                  || event->reason() == Qt::BacktabFocusReason);
+    update();
+    QWidget::focusInEvent(event);
+}
+
+void ToggleSwitch::focusOutEvent(QFocusEvent *event)
+{
+    focusRing_ = false;
+    update();
+    QWidget::focusOutEvent(event);
 }
 
 void ToggleSwitch::paintEvent(QPaintEvent *)
@@ -112,6 +128,21 @@ void TokenSlider::setFromPosition(int x)
     setValue(qRound((1.0 - position) * 100));
 }
 
+void TokenSlider::focusInEvent(QFocusEvent *event)
+{
+    focusRing_ = (event->reason() == Qt::TabFocusReason
+                  || event->reason() == Qt::BacktabFocusReason);
+    update();
+    QWidget::focusInEvent(event);
+}
+
+void TokenSlider::focusOutEvent(QFocusEvent *event)
+{
+    focusRing_ = false;
+    update();
+    QWidget::focusOutEvent(event);
+}
+
 void TokenSlider::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
@@ -141,11 +172,15 @@ void TokenSlider::paintEvent(QPaintEvent *)
     painter.setPen(tokens::sliderMarks);
     const qreal marksTop = railY + knob / 2.0 + 4;
     const QRectF marks(0, marksTop, width(), tokens::sliderMarkHeight);
-    painter.drawText(marks, Qt::AlignRight | Qt::AlignTop, QStringLiteral("بدون"));
+    // Absolute alignment: بدون at the visual right (zero), عالية at the left,
+    // as the concept draws them. A right-to-left painter would mirror these.
+    painter.drawText(marks, Qt::AlignRight | Qt::AlignAbsolute | Qt::AlignTop,
+                     QStringLiteral("بدون"));
     painter.drawText(marks, Qt::AlignHCenter | Qt::AlignTop, QStringLiteral("متوسطة"));
-    painter.drawText(marks, Qt::AlignLeft | Qt::AlignTop, QStringLiteral("عالية"));
+    painter.drawText(marks, Qt::AlignLeft | Qt::AlignAbsolute | Qt::AlignTop,
+                     QStringLiteral("عالية"));
 
-    if (hasFocus()) {
+    if (drawsFocusRing()) {
         painter.setBrush(Qt::NoBrush);
         painter.setPen(QPen(tokens::sidebarItemSelectedFg, 1));
         painter.drawEllipse(QRectF(x - knob / 2.0, railY - knob / 2.0, knob, knob));
@@ -188,7 +223,9 @@ void TokenSlider::keyPressEvent(QKeyEvent *event)
 
 QSize TokenSlider::sizeHint() const
 {
-    return QSize(240, tokens::sliderRailHeight + 8 + tokens::sliderMarkHeight);
+    // The rail, the gap under it, then the marks in full: a shorter widget
+    // clips them to their tops, which reads as a row of dots.
+    return QSize(240, tokens::sliderKnobSize + 4 + tokens::sliderMarkHeight);
 }
 
 } // namespace sakhr::settings

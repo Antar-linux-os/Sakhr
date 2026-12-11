@@ -187,6 +187,9 @@ SettingsWindow::SettingsWindow(QWidget *parent)
     setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
     setAttribute(Qt::WA_TranslucentBackground);
     setLayoutDirection(Qt::RightToLeft);
+    // The window takes the focus when it opens, so no control wears a focus
+    // ring until someone reaches it with the keyboard.
+    setFocusPolicy(Qt::StrongFocus);
     resize(tokens::windowWidth, tokens::windowHeight);
 
     store_ = new sakhr::SettingsStore(this);
@@ -208,6 +211,10 @@ SettingsWindow::SettingsWindow(QWidget *parent)
 
     categories_ = new CategoryList(this);
     pages_ = new QStackedWidget(this);
+    // The pages ask for the height they need, and the window is sized to the
+    // tallest of them, so no page is ever squeezed into slivers. See tokens.h:
+    // the concept's 330 is not enough for Arabic line boxes at these sizes.
+    pages_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
     // The stack is in the category list's order: عام، المظهر، الشاشة، الشبكة،
     // الحساب، then عن صخر.

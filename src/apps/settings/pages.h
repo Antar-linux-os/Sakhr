@@ -35,6 +35,9 @@ protected:
     // A row: the label and the description on the right, the control on the
     // left. The control may be null.
     QHBoxLayout *addRow(const QString &label, const QString &description, QWidget *control);
+    // A tighter row for the About page's facts: name on the right, value on the
+    // left, no description.
+    QHBoxLayout *addCompactRow(const QString &label, QWidget *value);
     // The same, for a control that needs the whole width under the text.
     void addWideRow(const QString &label, const QString &description, QWidget *control);
 };

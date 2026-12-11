@@ -52,7 +52,13 @@ inline const QColor toggleTrackOn{0x8d, 0x93, 0x9a};
 
 // ---- window ----------------------------------------------------------------
 constexpr int windowWidth = 470;          // size 470 x 330
-constexpr int windowHeight = 330;
+// The concept's window is 330 tall. At the token font sizes the pane needs
+// more: an Arabic line box is about 1.7x the size, against the mockup's 1.35x,
+// so the rows come out taller and the note would sit on the window's edge. 398
+// is the height the tallest page asks for, so nothing is squeezed or clipped.
+// The concept's page keeps its own rhythm; it just has a little more air below
+// the note than the mockup does.
+constexpr int windowHeight = 398;          // the concept's 330 + the room Arabic line boxes need
 constexpr int bodyHeight = 296;            // body-height
 constexpr int sidebarWidth = 126;          // sidebar-width
 
@@ -76,7 +82,7 @@ constexpr int toggleKnobInset = 3;
 constexpr int sliderMarginTop = 10;        // slider-margin-top 10
 constexpr int sliderRailHeight = 5;        // slider-rail-height 5
 constexpr int sliderKnobSize = 17;         // slider-knob 17
-constexpr int sliderMarkHeight = 16;       // the marks sit under the rail
+constexpr int sliderMarkHeight = 18;       // the marks sit under the rail, full line box
 constexpr int notePaddingV = 8;            // note-padding 8 9
 constexpr int notePaddingH = 9;
 constexpr int noteMarginTop = 14;

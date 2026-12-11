@@ -15,7 +15,7 @@ namespace sakhr::settings {
 namespace {
 
 QLabel *text(const QString &content, int pixelSize, const QColor &colour,
-             QFont::Weight weight = QFont::Normal)
+             QFont::Weight weight = QFont::Normal, bool capHeight = true)
 {
     auto *label = new QLabel(content);
     label->setFont(theme::arabicFont(pixelSize, weight));
@@ -23,7 +23,20 @@ QLabel *text(const QString &content, int pixelSize, const QColor &colour,
     palette.setColor(QPalette::WindowText, colour);
     label->setPalette(palette);
     label->setAlignment(Qt::AlignRight | Qt::AlignTop);
-    label->setWordWrap(true);
+    // Off by default: a wrapping label reports the height of its narrowest
+    // layout, which pushes the page past the concept's 330px window and makes
+    // the layout squeeze every row. The note and the stub paragraphs turn it
+    // back on, because they are sentences.
+    label->setWordWrap(false);
+    // Arabic fonts carry a tall line box (about 1.7x the size); a label capped
+    // at its ascent plus descent keeps the mockup's rhythm, which is why the
+    // pane fits the concept's 330px window without shrinking any type.
+    if (capHeight) {
+        // Arabic fonts carry a line box about 1.7x the size; the mockup's rows
+        // are set at about 1.35x, so the label is capped there instead of
+        // taking the font's own leading.
+        label->setFixedHeight(qRound(pixelSize * 1.35) + 2);
+    }
     return label;
 }
 
@@ -102,9 +115,28 @@ void SettingsPage::addWideRow(const QString &label, const QString &description, 
     column_->addLayout(holder);
 }
 
+QHBoxLayout *SettingsPage::addCompactRow(const QString &label, QWidget *value)
+{
+    auto *row = new QHBoxLayout();
+    row->setContentsMargins(0, 4, 0, 4);
+    row->setSpacing(tokens::toggleGap);
+    auto *name = text(label, tokens::fontRowLabel, tokens::rowLabel);
+    name->setWordWrap(false);
+    row->addWidget(name, 0, Qt::AlignVCenter);
+    row->addStretch(1);
+    if (value)
+        row->addWidget(value, 0, Qt::AlignVCenter);
+    column_->addLayout(row);
+    return row;
+}
+
 void SettingsPage::addNote(const QString &message)
 {
-    auto *note = text(message, tokens::fontNote, tokens::noteText);
+    // One sentence, one line: the note is short in every page and the box is
+    // the pane's width.
+    // Not capped: this label carries the box's padding in its stylesheet, and a
+    // fixed height would clip the words inside it.
+    auto *note = text(message, tokens::fontNote, tokens::noteText, QFont::Normal, false);
     note->setStyleSheet(QStringLiteral(
         "background: #e6e8ea; border: 1px solid #cfd3d8; border-radius: 5px;"
         "padding: 8px 9px;"));
@@ -124,9 +156,18 @@ AppearancePage::AppearancePage(SettingsStore *store, QWidget *parent)
     animation_ = new ToggleSwitch(this);
     animationState_ = text(QString(), tokens::fontToggleState, tokens::toggleState);
     animationState_->setWordWrap(false);
-    auto *animationRow = addRow(QStringLiteral("الأنيميشن"),
-                                QStringLiteral("حركة النوافذ والقوائم"), animation_);
-    animationRow->insertWidget(animationRow->count() - 1, animationState_, 0, Qt::AlignVCenter);
+    // The concept puts the switch on its own line under the words, at the
+    // right of the pane, with the state word to its left.
+    addRow(QStringLiteral("الأنيميشن"), QStringLiteral("حركة النوافذ والقوائم"), nullptr);
+    auto *switchLine = new QHBoxLayout();
+    switchLine->setContentsMargins(0, 0, 0, tokens::rowPaddingV);
+    switchLine->setSpacing(tokens::toggleGap);
+    // Right to left: the switch first, so it lands at the pane's right edge,
+    // the state word beside it, and the stretch takes the rest.
+    switchLine->addWidget(animation_, 0, Qt::AlignVCenter);
+    switchLine->addWidget(animationState_, 0, Qt::AlignVCenter);
+    switchLine->addStretch(1);
+    column_->addLayout(switchLine);
 
     addDivider();
 
@@ -184,10 +225,10 @@ GeneralPage::GeneralPage(SettingsStore *store, QWidget *parent)
     addDivider();
 
     digits_ = new ToggleSwitch(this);
-    addRow(QStringLiteral("أرقام عربية"), QStringLiteral("١٢٣ بدل 123"), digits_);
+    addRow(QStringLiteral("أرقام عربية"), QString(), digits_);
 
     calendar_ = new ToggleSwitch(this);
-    addRow(QStringLiteral("التقويم الهجري"), QStringLiteral("التاريخ في البانل"), calendar_);
+    addRow(QStringLiteral("التقويم الهجري"), QString(), calendar_);
 
     addDivider();
 
@@ -224,7 +265,7 @@ AboutPage::AboutPage(QWidget *parent)
 #endif
     addFact(QStringLiteral("الترخيص"),
             QStringLiteral("MIT للواجهة، LGPL-2.1 لمحرك libfm-qt"));
-    addFact(QStringLiteral("التوزيعة"), QStringLiteral("AntarLinuxOS"));
+
 
     column_->addStretch(1);
     addNote(QStringLiteral("مفيش قياسات ولا بيانات بتتبعت من الجهاز."));
@@ -234,7 +275,7 @@ void AboutPage::addFact(const QString &label, const QString &value)
 {
     auto *valueLabel = text(value, tokens::fontRowLabel, tokens::rowLabel);
     valueLabel->setWordWrap(false);
-    addRow(label, QString(), valueLabel);
+    addCompactRow(label, valueLabel);
     keys_.append(label);
     values_.insert(label, value);
 }
@@ -252,7 +293,9 @@ StubPage::StubPage(const QString &title, const QString &subtitle, const QString 
 {
     addDivider();
     column_->addSpacing(tokens::rowPaddingV);
-    column_->addWidget(text(what, tokens::fontRowDesc, tokens::rowDesc));
+    auto *paragraph = text(what, tokens::fontRowDesc, tokens::rowDesc);
+    paragraph->setWordWrap(true);
+    column_->addWidget(paragraph);
     column_->addStretch(1);
     addNote(QStringLiteral("الصفحة دي لسه فاضية، واللي مكتوب فوق هو اللي هتاخده."));
 }

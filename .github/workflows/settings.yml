@@ -1,0 +1,99 @@
+name: settings
+
+# The Settings app needs Qt 6 and nothing else, so it builds anywhere the shell
+# builds. It runs in Debian trixie anyway, for one reason: its About page names
+# the libfm-qt version it was built against, and that version is read from
+# pkg-config at configure time. Without the engine the page says so instead, and
+# the job checks which of the two happened.
+
+on:
+  push:
+    branches: ['work/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  settings:
+    name: settings build + behaviour check + frames
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+
+    steps:
+      - name: Install the toolchain and the engine's pkg-config file
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build git ca-certificates python3 \
+            qt6-base-dev qt6-base-dev-tools libgl1-mesa-dev libxkbcommon-dev libx11-dev \
+            libfm-qt-dev libglib2.0-dev fonts-noto-core
+
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release | tee "$RUNNER_TEMP/configure.log"
+
+      - name: The engine's version reaches the About page
+        run: |
+          grep -E "libfm-qt version for the Settings About page: '[0-9]" "$RUNNER_TEMP/configure.log"
+
+      - name: Build
+        run: cmake --build build --parallel "$(nproc)"
+
+      - name: The Settings app must exist, and it must be a Qt 6 binary
+        run: |
+          test -x build/src/apps/settings/sakhr-settings-app
+          ./build/src/apps/settings/sakhr-settings-app --version
+          ldd build/src/apps/settings/sakhr-settings-app | grep -E 'Qt6Widgets'
+
+      - name: Behaviour check, headless in a throwaway home
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          ./build/src/apps/settings/sakhr-settings-app --selftest "$RUNNER_TEMP/settings-check" \
+            | tee "$RUNNER_TEMP/selftest.log"
+          grep -q "0 failures" "$RUNNER_TEMP/selftest.log"
+          # The About page has to name the engine it was built against, not the
+          # fallback, in an image where the engine is installed.
+          grep -E "About names libfm-qt: [0-9]" "$RUNNER_TEMP/selftest.log"
+
+      - name: Frames
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          sh tools/settings-frames.sh \
+            ./build/src/apps/settings/sakhr-settings-app "$RUNNER_TEMP/frames"
+          mkdir -p docs/screenshots
+          cp "$RUNNER_TEMP"/frames/settings-0*.png docs/screenshots/
+
+      - name: Every frame is a 1024x768 PNG, and not an empty one
+        run: |
+          python3 - <<'PY'
+          import struct
+          names = ["settings-01-appearance", "settings-02-general",
+                   "settings-03-network", "settings-04-about"]
+          for name in names:
+              path = "docs/screenshots/" + name + ".png"
+              with open(path, "rb") as fh:
+                  data = fh.read()
+              assert data[:8] == b"\x89PNG\r\n\x1a\n", path + " is not a PNG"
+              width, height = struct.unpack(">II", data[16:24])
+              assert (width, height) == (1024, 768), (path, width, height)
+              assert len(data) > 12000, path + " looks empty (" + str(len(data)) + " bytes)"
+              print(name + ": 1024x768, " + str(len(data)) + " bytes")
+          PY
+
+      - name: Upload the binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: sakhr-settings-app-linux-x86_64
+          path: build/src/apps/settings/sakhr-settings-app
+          if-no-files-found: error
+
+      - name: Upload the frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: settings-frames
+          path: docs/screenshots/settings-0*.png
+          if-no-files-found: error
