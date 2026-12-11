@@ -377,7 +377,9 @@ int main(int argc, char *argv[])
         const QString platform = QGuiApplication::platformName();
         if (platform.startsWith(QLatin1String("xcb"))) {
             QString error;
-            if (superKey.install(&error)) {
+            // The session's window manager owns the Windows key; the shell only
+            // takes the combos it does not bind (src/core/superkeygrab.h).
+            if (superKey.install(&error, false)) {
                 QObject::connect(&superKey, &SuperKeyGrab::superPressed, &app,
                                  [&runShortcut]() { runShortcut(QStringLiteral("win")); });
                 QObject::connect(&superKey, &SuperKeyGrab::shortcutTriggered, &app,

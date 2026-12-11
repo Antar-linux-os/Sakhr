@@ -46,7 +46,7 @@ SuperKeyGrab::~SuperKeyGrab()
 #endif
 }
 
-bool SuperKeyGrab::install(QString *error)
+bool SuperKeyGrab::install(QString *error, bool grabBareSuper)
 {
 #ifdef SAKHR_HAVE_X11
     Display *display = XOpenDisplay(nullptr);
@@ -76,13 +76,15 @@ bool SuperKeyGrab::install(QString *error)
         return conflicted;
     };
 
-    for (unsigned int mask : modifiers) {
-        XGrabKey(display, keycode, mask, root, False, GrabModeAsync, GrabModeAsync);
+    if (grabBareSuper) {
+        for (unsigned int mask : modifiers) {
+            XGrabKey(display, keycode, mask, root, False, GrabModeAsync, GrabModeAsync);
+        }
     }
     // If the window manager owns Super, leave it alone: on X11 the compositor
     // owns the global keys (PLAN.md section 5), and taking the key here would
     // break every Super+arrow and Super+letter binding it has.
-    const bool superOwnedElsewhere = conflicts();
+    const bool superOwnedElsewhere = !grabBareSuper || conflicts();
 
     // The combos the shell owns. Super+arrows is deliberately absent: those are
     // the window manager's, and grabbing them here would kill snap and maximise.
@@ -115,6 +117,7 @@ bool SuperKeyGrab::install(QString *error)
     m_keycode = superOwnedElsewhere ? 0 : keycode;
     if (superOwnedElsewhere)
         qInfo("sakhr-shell: the window manager owns Super; the shell keeps only its combos");
+
 
     m_notifier = new QSocketNotifier(ConnectionNumber(display), QSocketNotifier::Read, this);
     connect(m_notifier, &QSocketNotifier::activated, this, &SuperKeyGrab::drain);
