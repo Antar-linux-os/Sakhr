@@ -159,6 +159,14 @@ jobs:
           test -s shot-launch.png
           echo "launcher ok: the entry resolved, started detached, and its window is on screen"
 
+          # Close what this step started. A background X client that outlives
+          # the script keeps the step's output pipe open, and the runner then
+          # waits for it instead of ending the step.
+          pkill -f "xterm -title" 2>/dev/null || true
+          pkill -f "openbox" 2>/dev/null || true
+          pkill -f "Xvfb :99" 2>/dev/null || true
+          sleep 1
+
       - name: Measure the shell
         env:
           SAKHR_SHELL: build/src/sakhr-shell
