@@ -243,7 +243,11 @@ jobs:
           printf 'sha512sums="%s  %s"\n' "$sha" sakhr-shell-0.1.0.tar.gz >> APKBUILD
           tail -3 APKBUILD
           chown -R builder /var/cache/distfiles "$GITHUB_WORKSPACE"
-          su builder -c 'cd "'"$PWD"'" && abuild-keygen -a -n -q && abuild -r'
+          # The index step refuses a package signed by a key apk does not
+          # trust, so the build key is installed before abuild runs.
+          su builder -c 'abuild-keygen -a -n -q'
+          cp /home/builder/.abuild/*.rsa.pub /etc/apk/keys/
+          su builder -c 'cd "'"$PWD"'" && abuild -r'
           find /home/builder/packages -name '*.apk' -exec ls -l {} \;
 
       - name: Upload the package
