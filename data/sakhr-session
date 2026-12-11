@@ -1,0 +1,13 @@
+#!/bin/sh
+# The Sakhr session: the shell first, then the distro's window manager on top of
+# it. Sakhr draws the desktop and the panel; it never draws or moves a window.
+#
+# Wayland (labwc): the compositor owns global keys, so data/labwc/rc.xml binds
+# Super to `sakhr-shell --toggle-menu`.
+# X11 (openbox): the shell grabs Super itself, and nothing else is needed.
+set -e
+
+SAKHR_COMPOSITOR="${SAKHR_COMPOSITOR:-labwc}"
+
+sakhr-shell &
+exec "$SAKHR_COMPOSITOR"

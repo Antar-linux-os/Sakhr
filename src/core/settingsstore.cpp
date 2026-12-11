@@ -1,0 +1,137 @@
+#include "core/settingsstore.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QStandardPaths>
+#include <QThread>
+
+namespace sakhr {
+namespace {
+
+constexpr auto kEffects = "appearance/effects";
+constexpr auto kTransparency = "appearance/transparency";
+constexpr auto kWeakMode = "appearance/weak_mode";
+constexpr auto kPanelHeight = "panel/height";
+constexpr auto kFirstRun = "general/first_run_done";
+
+constexpr int kDefaultTransparency = 35;
+constexpr int kDefaultPanelHeight = 44;
+
+qint64 totalMemoryKb()
+{
+    QFile meminfo(QStringLiteral("/proc/meminfo"));
+    if (!meminfo.open(QIODevice::ReadOnly | QIODevice::Text))
+        return -1;
+    while (!meminfo.atEnd()) {
+        const QByteArray line = meminfo.readLine();
+        if (line.startsWith("MemTotal:")) {
+            const QList<QByteArray> parts = line.simplified().split(' ');
+            if (parts.size() >= 2)
+                return parts.at(1).toLongLong();
+        }
+    }
+    return -1;
+}
+
+} // namespace
+
+QString SettingsStore::configFilePath()
+{
+    const QString base = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+    return base + QStringLiteral("/sakhr/settings.conf");
+}
+
+SettingsStore::SettingsStore(QObject *parent)
+    : QObject(parent)
+    , m_settings(configFilePath(), QSettings::IniFormat)
+{
+    const QFileInfo info(configFilePath());
+    QDir().mkpath(info.absolutePath());
+}
+
+bool SettingsStore::detectWeakDevice()
+{
+    const int cores = QThread::idealThreadCount();
+    const qint64 memory = totalMemoryKb();
+    const bool fewCores = cores > 0 && cores < 2;
+    const bool littleMemory = memory > 0 && memory < 2 * 1024 * 1024;
+    return fewCores || littleMemory;
+}
+
+void SettingsStore::applyFirstRunDefaults()
+{
+    if (m_settings.value(kFirstRun, false).toBool())
+        return;
+
+    const bool weak = detectWeakDevice();
+    m_settings.setValue(kWeakMode, weak);
+    if (!m_settings.contains(kTransparency))
+        m_settings.setValue(kTransparency, weak ? 0 : kDefaultTransparency);
+    if (!m_settings.contains(kEffects))
+        m_settings.setValue(kEffects, false);
+    m_settings.setValue(kFirstRun, true);
+    m_settings.sync();
+}
+
+bool SettingsStore::effectsEnabled() const
+{
+    if (weakMode())
+        return false;
+    return m_settings.value(kEffects, false).toBool();
+}
+
+void SettingsStore::setEffectsEnabled(bool enabled)
+{
+    if (effectsEnabled() == enabled && m_settings.value(kEffects, false).toBool() == enabled)
+        return;
+    m_settings.setValue(kEffects, enabled);
+    m_settings.sync();
+    emit effectsEnabledChanged(enabled);
+}
+
+int SettingsStore::transparencyPercent() const
+{
+    if (weakMode())
+        return 0;
+    const int value = m_settings.value(kTransparency, kDefaultTransparency).toInt();
+    return qBound(0, value, 100);
+}
+
+void SettingsStore::setTransparencyPercent(int percent)
+{
+    const int clamped = qBound(0, percent, 100);
+    if (transparencyPercent() == clamped)
+        return;
+    m_settings.setValue(kTransparency, clamped);
+    m_settings.sync();
+    emit transparencyPercentChanged(clamped);
+}
+
+bool SettingsStore::weakMode() const
+{
+    return m_settings.value(kWeakMode, false).toBool();
+}
+
+void SettingsStore::setWeakMode(bool enabled)
+{
+    if (weakMode() == enabled)
+        return;
+    m_settings.setValue(kWeakMode, enabled);
+    m_settings.sync();
+    emit weakModeChanged(enabled);
+}
+
+int SettingsStore::panelHeight() const
+{
+    const int value = m_settings.value(kPanelHeight, kDefaultPanelHeight).toInt();
+    return qBound(32, value, 96);
+}
+
+void SettingsStore::setPanelHeight(int height)
+{
+    m_settings.setValue(kPanelHeight, qBound(32, height, 96));
+    m_settings.sync();
+}
+
+} // namespace sakhr

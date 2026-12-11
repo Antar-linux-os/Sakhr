@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Sakhr
+Name[ar]=صخر
+Comment=The Sakhr desktop shell
+Comment[ar]=واجهة صخر لسطح المكتب
+Exec=sakhr-session
+DesktopNames=Sakhr;

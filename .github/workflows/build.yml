@@ -1,0 +1,73 @@
+name: build
+
+on:
+  push:
+    branches: ['work/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Qt6 build + headless render
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt6 and the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build \
+            qt6-base-dev qt6-base-dev-tools \
+            libgl1-mesa-dev libxkbcommon-dev libx11-dev \
+            fonts-noto-core
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel "$(nproc)"
+
+      - name: Show what was built
+        run: |
+          ./build/src/sakhr-shell --version
+          file ./build/src/sakhr-shell
+          ldd ./build/src/sakhr-shell | sed 's/^/  /'
+
+      - name: Headless smoke test (the shell must draw a frame)
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_LOGGING_RULES: '*.debug=false'
+        run: |
+          ./build/src/sakhr-shell --screenshot shot-desktop.png --size 1024x768
+          ./build/src/sakhr-shell --screenshot shot-menu.png --size 1024x768 --with-menu
+          ./build/src/sakhr-shell --screenshot shot-quick.png --size 1024x768 --with-quick
+          test -s shot-desktop.png
+          test -s shot-menu.png
+          test -s shot-quick.png
+          python3 - <<'PY'
+          import struct, sys
+          for name in ("shot-desktop.png", "shot-menu.png", "shot-quick.png"):
+              with open(name, "rb") as fh:
+                  head = fh.read(24)
+              assert head[:8] == b"\x89PNG\r\n\x1a\n", name + " is not a PNG"
+              width, height = struct.unpack(">II", head[16:24])
+              assert (width, height) == (1024, 768), (name, width, height)
+              print(f"{name}: {width}x{height} PNG ok")
+          PY
+
+      - name: Upload the binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: sakhr-shell-linux-x86_64
+          path: build/src/sakhr-shell
+          if-no-files-found: error
+
+      - name: Upload the screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shot-*.png
+          if-no-files-found: error

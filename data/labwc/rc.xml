@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!--
+  The one binding Sakhr needs from the compositor: the Super (Windows) key opens
+  the start menu. labwc reads a single rc.xml, so merge this <keyboard> block
+  into ~/.config/labwc/rc.xml rather than dropping the file in whole.
+
+  On Wayland a client cannot grab a global key, which is why the key press comes
+  back to the shell as `sakhr-shell --toggle-menu` over its local socket.
+-->
+<openbox_config>
+  <keyboard>
+    <keybind key="Super_L">
+      <action name="Execute" command="sakhr-shell --toggle-menu" />
+    </keybind>
+  </keyboard>
+</openbox_config>

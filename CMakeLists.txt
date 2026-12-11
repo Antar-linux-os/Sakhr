@@ -1,0 +1,37 @@
+cmake_minimum_required(VERSION 3.16)
+
+project(Sakhr
+    VERSION 0.1.0
+    DESCRIPTION "Sakhr - the desktop shell for AntarLinuxOS"
+    LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+# The plan's runtime floor is Qt 6.5. The build floor here is 6.4 because the
+# oldest Qt that CI and Ubuntu 24.04 carry is 6.4.2, and nothing in this tree
+# uses an API newer than that: building on 6.4 is the stricter check.
+# Network is here for one thing only: the local socket a second launch uses to
+# reach the running shell (QLocalServer/QLocalSocket live in Qt Network).
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Network)
+
+qt_standard_project_setup()
+
+option(SAKHR_BUILD_APPS "Reserve the build slot for the bundled applications" ON)
+
+# Optional: only the bare Super key grab on an X11 session uses it. On Wayland
+# the compositor owns global keys, so sakhr-session binds Super to
+# `sakhr-shell --toggle-menu` instead (see data/labwc/rc.xml).
+find_package(X11 QUIET)
+
+add_subdirectory(src)
+
+include(GNUInstallDirs)
+install(TARGETS sakhr-shell RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES data/sakhr.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/wayland-sessions)
+install(PROGRAMS data/sakhr-session DESTINATION ${CMAKE_INSTALL_BINDIR})
