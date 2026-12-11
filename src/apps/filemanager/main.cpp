@@ -300,8 +300,10 @@ int main(int argc, char *argv[])
                 iconPaths.append(path);
         }
         QIcon::setThemeSearchPaths(iconPaths);
-        if (QIcon::themeName().isEmpty())
-            QIcon::setThemeName(QStringLiteral("hicolor"));
+        // hicolor explicitly: the ambient theme on a runner can be a name that
+        // is not installed, and then the lookup answers "missing" for an icon
+        // that is there.
+        QIcon::setThemeName(QStringLiteral("hicolor"));
         const QIcon icon = QIcon::fromTheme(name);
         const QPixmap picture = icon.pixmap(32, 32);
         const bool found = !icon.isNull() && !picture.isNull();
