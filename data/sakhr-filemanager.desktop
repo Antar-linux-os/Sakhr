@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Sakhr Files
+Name[ar]=ملفات صخر
+Comment=Browse your files
+Comment[ar]=اتفرج على ملفاتك
+Exec=sakhr-filemanager
+Icon=sakhr-filemanager
+Terminal=false
+StartupNotify=true
+Categories=System;FileManager;
+Keywords=files;folders;مدير الملفات;

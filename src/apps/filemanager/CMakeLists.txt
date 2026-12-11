@@ -43,3 +43,19 @@ target_link_libraries(sakhr-filemanager PRIVATE
     Qt6::Test)
 
 install(TARGETS sakhr-filemanager RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+# The entry the launchers read, and the mark its Icon= names. Without the icon
+# file Icon= resolves to nothing and the panel and the start menu draw the
+# neutral mark, which is how a finished app looks unfinished.
+install(FILES ${CMAKE_SOURCE_DIR}/data/sakhr-filemanager.desktop
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+# The SVG for themes that can render it, and a PNG at every size the panel and
+# the launcher ask for. The PNGs are not belt and braces: Qt reads an SVG icon
+# only where its SVG image plugin is installed, and this tree must not draw the
+# neutral mark because a plugin is missing.
+install(FILES ${CMAKE_SOURCE_DIR}/data/icons/hicolor/scalable/apps/sakhr-filemanager.svg
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+foreach(size 24 32 48 64 128 256)
+    install(FILES ${CMAKE_SOURCE_DIR}/data/icons/hicolor/${size}x${size}/apps/sakhr-filemanager.png
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/${size}x${size}/apps)
+endforeach()

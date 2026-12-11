@@ -1,11 +1,15 @@
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QIcon>
+
+#include <cstdio>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QImage>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPixmap>
+#include <QStandardPaths>
 #include <QLineEdit>
 #include <QThread>
 #include <QTimer>
@@ -257,6 +261,13 @@ int main(int argc, char *argv[])
     const QCommandLineOption selftestOption(
         QStringLiteral("selftest"), QStringLiteral("Run the headless behaviour check in this dir."),
         QStringLiteral("dir"));
+    // The icon the entry names has to resolve, or the panel and the start menu
+    // draw the neutral mark. Asked of the installed tree, where XDG_DATA_DIRS
+    // points at the prefix the files went into.
+    const QCommandLineOption iconCheckOption(
+        QStringLiteral("icon-check"),
+        QStringLiteral("Exit 0 when this theme icon resolves, 1 when it does not."),
+        QStringLiteral("name"));
 
     parser.addOption(pathOption);
     parser.addOption(screenshotOption);
@@ -268,7 +279,35 @@ int main(int argc, char *argv[])
     parser.addOption(deleteOption);
     parser.addOption(homeOption);
     parser.addOption(selftestOption);
+    parser.addOption(iconCheckOption);
     parser.process(app);
+
+    if (parser.isSet(iconCheckOption)) {
+        const QString name = parser.value(iconCheckOption);
+        // A themed icon reports no sizes of its own, so the honest question is
+        // whether it can produce a picture at the size the panel asks for.
+        // The theme lookup needs its search path, and a bare environment (a CI
+        // container, `env -i`) gives Qt none: build it from XDG_DATA_DIRS and
+        // the standard data dirs, each with /icons under it.
+        QStringList roots = qEnvironmentVariable("XDG_DATA_DIRS")
+                                .split(QLatin1Char(':'), Qt::SkipEmptyParts);
+        roots += QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation);
+        roots << QStringLiteral("/usr/local/share") << QStringLiteral("/usr/share");
+        QStringList iconPaths;
+        for (const QString &root : roots) {
+            const QString path = root + QStringLiteral("/icons");
+            if (!iconPaths.contains(path))
+                iconPaths.append(path);
+        }
+        QIcon::setThemeSearchPaths(iconPaths);
+        if (QIcon::themeName().isEmpty())
+            QIcon::setThemeName(QStringLiteral("hicolor"));
+        const QIcon icon = QIcon::fromTheme(name);
+        const QPixmap picture = icon.pixmap(32, 32);
+        const bool found = !icon.isNull() && !picture.isNull();
+        std::printf("%s: %s\n", qUtf8Printable(name), found ? "found" : "missing");
+        return found ? 0 : 1;
+    }
 
     if (parser.isSet(selftestOption))
         return sakhr::fm::runSelfTest(parser.value(selftestOption));

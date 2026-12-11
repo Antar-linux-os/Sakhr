@@ -44,6 +44,19 @@ jobs:
           ./build/src/apps/filemanager/sakhr-filemanager --version
           ldd build/src/apps/filemanager/sakhr-filemanager | grep -E 'libfm-qt|Qt6Widgets'
 
+      - name: The entry and its icon are installed, and the icon resolves
+        run: |
+          cmake --install build --prefix "$RUNNER_TEMP/prefix"
+          entry="$RUNNER_TEMP/prefix/share/applications/sakhr-filemanager.desktop"
+          test -f "$entry"
+          grep -q '^Icon=sakhr-filemanager$' "$entry"
+          grep -q '^Exec=sakhr-filemanager$' "$entry"
+          grep -q '^Name\[ar\]=' "$entry"
+          # The icon has to resolve from the installed tree, or the panel and the
+          # start menu draw the neutral mark and the app looks unfinished.
+          XDG_DATA_DIRS="$RUNNER_TEMP/prefix/share:/usr/share" \
+            ./build/src/apps/filemanager/sakhr-filemanager --icon-check sakhr-filemanager
+
       - name: Behaviour check, with real key presses
         env:
           QT_QPA_PLATFORM: offscreen
