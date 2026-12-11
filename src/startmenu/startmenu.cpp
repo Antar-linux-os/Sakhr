@@ -370,21 +370,29 @@ void StartMenu::focusSearch()
 
 QString StartMenu::recentGeometry() const
 {
-    if (!isVisible() || !m_recentRow || !m_recentRow->isVisible())
+    if (!isVisible() || !m_recentRow)
         return QString();
-    const QRect row(m_recentRow->mapToGlobal(QPoint(0, 0)), m_recentRow->size());
-    QString geometry = QStringLiteral("recent-row=%1,%2,%3,%4")
-                           .arg(row.left())
-                           .arg(row.top())
-                           .arg(row.width())
-                           .arg(row.height());
+    // The row reports its place while it is on screen; once it has been clicked
+    // the rows give way to the file list, so the row's own visibility cannot be
+    // a condition for reporting where the files went.
+    QString geometry;
+    if (m_recentRow->isVisible()) {
+        const QRect row(m_recentRow->mapToGlobal(QPoint(0, 0)), m_recentRow->size());
+        geometry = QStringLiteral("recent-row=%1,%2,%3,%4")
+                       .arg(row.left())
+                       .arg(row.top())
+                       .arg(row.width())
+                       .arg(row.height());
+    }
     // The first file is only there once the row has been clicked: the menu says
     // where it put it, so the probe clicks the drawn row and not a guess.
     if (m_resultsAreFiles && m_results->isVisible() && m_results->count() > 0) {
         const QRect first = m_results->visualItemRect(m_results->item(0));
         const QPoint point =
             m_results->viewport()->mapToGlobal(QPoint(first.center().x(), first.center().y()));
-        geometry += QStringLiteral(" recent-first=%1,%2").arg(point.x()).arg(point.y());
+        if (!geometry.isEmpty())
+            geometry += QLatin1Char(' ');
+        geometry += QStringLiteral("recent-first=%1,%2").arg(point.x()).arg(point.y());
     }
     return geometry;
 }
