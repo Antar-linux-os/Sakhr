@@ -79,7 +79,9 @@ jobs:
           sleep 3
           DISPLAY=:99 openbox >/tmp/openbox.log 2>&1 &
           sleep 3
-          DISPLAY=:99 xterm -title 'الطرفية — صخر' -geometry 58x11+330+260 >/tmp/xterm.log 2>&1 &
+          # sleep, not a shell: a shell prompt rewrites the window title to
+          # the working directory, which pushes the label over the third button.
+          DISPLAY=:99 xterm -title 'الطرفية — صخر' -geometry 58x11+330+260 -e sleep 600 >/tmp/xterm.log 2>&1 &
           sleep 5
           echo "--- windows on :99 ---"
           DISPLAY=:99 xwininfo -root -tree | head -20
