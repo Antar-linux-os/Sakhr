@@ -1,0 +1,68 @@
+#pragma once
+
+#include <QString>
+#include <QStringList>
+#include <QVector>
+
+#include <functional>
+
+// apk, as the shell talks to it.
+//
+// المتجر is a thin window over the package manager the distro already has, not
+// a catalogue of its own: the list comes from apk, the install is apk's, and the
+// progress is apk's own output. When apk is missing, or the repository is
+// unreachable, the store says that in apk's words instead of showing an empty
+// list and calling it a day.
+//
+// Changing the system needs root. The elevator is named, never assumed: pkexec
+// first (the prompt then says which program is asking and why), then doas, then
+// sudo. When none of them is there, the window says who has to install it rather
+// than opening a prompt that cannot work.
+namespace sakhr::packages {
+
+struct Package
+{
+    QString name;
+    QString version;
+    QString description;
+    bool installed = false;
+};
+
+QString tool();          // apk, or empty when the machine has none
+bool available();
+
+// The parsers are separate so the check can feed them apk's own text.
+QVector<Package> parseSearch(const QString &text);      // `apk search -v`
+QVector<Package> parseInstalled(const QString &text);   // `apk info -v`
+QString parseDescription(const QString &text);          // `apk info -a`
+
+// Asks apk. Empty, with `error` in apk's own words, when it cannot answer.
+QVector<Package> search(const QString &term, QString *error = nullptr);
+QVector<Package> installed(QString *error = nullptr);
+
+// The program that will ask for the password, empty when there is none.
+QString elevator();
+// The whole command, for the confirmation the person reads before anything
+// changes: "pkexec apk add firefox".
+QString commandLine(const QString &action, const QString &name);
+
+// Runs the change and hands every line apk prints to `progress`, so the window
+// can show real progress instead of a spinner. False, with `error` filled, when
+// the elevator refuses, the network is gone or apk fails; a refusal is never
+// swallowed.
+bool run(const QString &action, const QString &name, QString *error = nullptr,
+         const std::function<void(const QString &line)> &progress = {});
+
+inline bool install(const QString &name, QString *error = nullptr,
+                    const std::function<void(const QString &line)> &progress = {})
+{
+    return run(QStringLiteral("add"), name, error, progress);
+}
+
+inline bool remove(const QString &name, QString *error = nullptr,
+                   const std::function<void(const QString &line)> &progress = {})
+{
+    return run(QStringLiteral("del"), name, error, progress);
+}
+
+} // namespace sakhr::packages

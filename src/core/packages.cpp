@@ -1,0 +1,215 @@
+#include "core/packages.h"
+
+#include <QProcess>
+#include <QStandardPaths>
+
+namespace sakhr::packages {
+namespace {
+
+// One tool call, no shell, so nothing typed into the search box is ever
+// interpreted by anything.
+bool runTool(const QString &program, const QStringList &arguments, QString *out, QString *error)
+{
+    QProcess process;
+    process.start(program, arguments);
+    if (!process.waitForStarted(5000)) {
+        if (error)
+            *error = QStringLiteral("مش قادر أشغّل %1.").arg(program);
+        return false;
+    }
+    process.waitForFinished(60000);
+    const QString stdoutText = QString::fromUtf8(process.readAllStandardOutput());
+    const QString stderrText = QString::fromUtf8(process.readAllStandardError()).trimmed();
+    if (out)
+        *out = stdoutText;
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+        if (error) {
+            *error = stderrText.isEmpty()
+                         ? QStringLiteral("%1 رفض (%2).").arg(program).arg(process.exitCode())
+                         : stderrText;
+        }
+        return false;
+    }
+    return true;
+}
+
+} // namespace
+
+QString tool()
+{
+    return QStandardPaths::findExecutable(QStringLiteral("apk"));
+}
+
+bool available()
+{
+    return !tool().isEmpty();
+}
+
+QVector<Package> parseSearch(const QString &text)
+{
+    // apk search -v prints one package per line: name-version - description.
+    QVector<Package> found;
+    const QStringList lines = text.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (const QString &raw : lines) {
+        const QString line = raw.trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#')))
+            continue;
+        Package package;
+        const int dash = line.indexOf(QStringLiteral(" - "));
+        QString head = dash >= 0 ? line.left(dash) : line;
+        package.description = dash >= 0 ? line.mid(dash + 3).trimmed() : QString();
+        // The version is what follows the last '-' in the head, and the name is
+        // what comes before it: apk's own -v format.
+        const int split = head.lastIndexOf(QLatin1Char('-'));
+        if (split > 0) {
+            package.name = head.left(split);
+            package.version = head.mid(split + 1);
+        } else {
+            package.name = head;
+        }
+        if (!package.name.isEmpty())
+            found.append(package);
+    }
+    return found;
+}
+
+QVector<Package> parseInstalled(const QString &text)
+{
+    // apk info -v prints "name-version" one per line.
+    QVector<Package> found;
+    const QStringList lines = text.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (const QString &raw : lines) {
+        const QString line = raw.trimmed();
+        if (line.isEmpty())
+            continue;
+        Package package;
+        const int split = line.lastIndexOf(QLatin1Char('-'));
+        if (split > 0) {
+            package.name = line.left(split);
+            package.version = line.mid(split + 1);
+        } else {
+            package.name = line;
+        }
+        package.installed = true;
+        found.append(package);
+    }
+    return found;
+}
+
+QString parseDescription(const QString &text)
+{
+    // apk info -a puts the description after a "description:" line.
+    const QStringList lines = text.split(QLatin1Char('\n'));
+    for (int i = 0; i < lines.size(); ++i) {
+        if (lines.at(i).trimmed() == QLatin1String("description:")) {
+            if (i + 1 < lines.size())
+                return lines.at(i + 1).trimmed();
+        }
+    }
+    return QString();
+}
+
+QVector<Package> search(const QString &term, QString *error)
+{
+    if (!available()) {
+        if (error)
+            *error = QStringLiteral("مفيش apk على الجهاز ده.");
+        return {};
+    }
+    QString out;
+    QString message;
+    if (!runTool(tool(), {QStringLiteral("search"), QStringLiteral("-v"), term}, &out, &message)) {
+        if (error)
+            *error = message;
+        return {};
+    }
+    return parseSearch(out);
+}
+
+QVector<Package> installed(QString *error)
+{
+    if (!available()) {
+        if (error)
+            *error = QStringLiteral("مفيش apk على الجهاز ده.");
+        return {};
+    }
+    QString out;
+    QString message;
+    if (!runTool(tool(), {QStringLiteral("info"), QStringLiteral("-v")}, &out, &message)) {
+        if (error)
+            *error = message;
+        return {};
+    }
+    return parseInstalled(out);
+}
+
+QString elevator()
+{
+    for (const char *program : {"pkexec", "doas", "sudo"}) {
+        const QString found = QStandardPaths::findExecutable(QString::fromLatin1(program));
+        if (!found.isEmpty())
+            return found;
+    }
+    return QString();
+}
+
+QString commandLine(const QString &action, const QString &name)
+{
+    const QString ask = elevator();
+    const QString toolPath = tool();
+    const QString program = ask.isEmpty() ? QStringLiteral("(مفيش)") : ask;
+    return QStringLiteral("%1 %2 %3 %4")
+        .arg(program, toolPath.isEmpty() ? QStringLiteral("apk") : toolPath, action, name);
+}
+
+bool run(const QString &action, const QString &name, QString *error,
+         const std::function<void(const QString &line)> &progress)
+{
+    if (!available()) {
+        if (error)
+            *error = QStringLiteral("مفيش apk على الجهاز ده، فمفيش حاجة تتثبت.");
+        return false;
+    }
+    const QString ask = elevator();
+    if (ask.isEmpty()) {
+        // Nothing can raise the privilege: say who has to do it instead of
+        // starting something that will fail halfway.
+        if (error) {
+            *error = QStringLiteral("محتاج صلاحية المدير، ومفيش pkexec ولا doas ولا sudo "
+                                    "على الجهاز. ركّب الحزمة من سطر الأوامر كـ root.");
+        }
+        return false;
+    }
+
+    QProcess process;
+    process.setProcessChannelMode(QProcess::MergedChannels);
+    process.start(ask, {tool(), action, name});
+    if (!process.waitForStarted(5000)) {
+        if (error)
+            *error = QStringLiteral("مش قادر أشغّل %1.").arg(ask);
+        return false;
+    }
+    QString collected;
+    QObject::connect(&process, &QProcess::readyRead, &process, [&process, &collected, &progress]() {
+        const QString chunk = QString::fromUtf8(process.readAll());
+        collected += chunk;
+        if (progress) {
+            const QStringList lines = chunk.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+            for (const QString &line : lines)
+                progress(line.trimmed());
+        }
+    });
+    process.waitForFinished(-1);
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+        if (error) {
+            const QString trimmed = collected.trimmed();
+            *error = trimmed.isEmpty()
+                         ? QStringLiteral("%1 رفض (%2).").arg(ask).arg(process.exitCode())
+                         : trimmed;
+        }
+        return false;
+    }
+    return true;
+}
+
+} // namespace sakhr::packages
