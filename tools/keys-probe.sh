@@ -143,6 +143,7 @@ for row in "ctrl-shift-esc:launch:sakhr-tasks" "print:screenshot"; do
 done
 
 # 5: the search box takes the focus.
+close_popups
 timeout 5 xdotool key --clearmodifiers super+s; sleep 1
 if log_has "shortcut win-s -> focus-search"; then
     pass "win-s" "search focused"
@@ -163,6 +164,7 @@ esac
 close_popups
 
 # 10: the digits.
+close_popups
 DIGIT_OK=1
 for n in 1 2 3 4 5 6 7 8 9; do
     timeout 5 xdotool key --clearmodifiers "super+$n"; sleep 0.3
@@ -248,6 +250,7 @@ AFTER_X=$(xterm_windows)
     || fail "alt-f4" "window stayed ($BEFORE_X -> $AFTER_X)"
 
 # 20: show the desktop and come back.
+close_popups
 # openbox shows the desktop through _NET_SHOWING_DESKTOP rather than unmapping,
 # so that is the effect to read. The key goes to the focused window first.
 timeout 5 xdotool key --clearmodifiers super+d; sleep 1
