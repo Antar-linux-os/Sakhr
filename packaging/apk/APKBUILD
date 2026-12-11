@@ -7,7 +7,9 @@ url="https://github.com/Antar-linux-os/Sakhr"
 arch="all"
 license="GPL-3.0-or-later"
 makedepends="cmake ninja qt6-qtbase-dev"
-depends="qt6-qtbase font-noto"
+# wlr-randr and xrandr are what the Settings Display page reads and sets modes
+# with; without them the page cannot do its job on an installed system.
+depends="qt6-qtbase font-noto wlr-randr xrandr"
 subpackages=""
 source="$pkgname-$pkgver.tar.gz"
 sha512sums="" # filled in by the CI job from the tarball it builds
