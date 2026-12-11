@@ -28,7 +28,8 @@ jobs:
           apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build git ca-certificates python3 \
             qt6-base-dev qt6-base-dev-tools libgl1-mesa-dev libxkbcommon-dev libx11-dev \
-            libfm-qt-dev libfm-qt-l10n libglib2.0-dev fonts-noto-core
+            libfm-qt-dev libfm-qt-l10n libglib2.0-dev fonts-noto-core \
+            hicolor-icon-theme
 
       - uses: actions/checkout@v4
 
