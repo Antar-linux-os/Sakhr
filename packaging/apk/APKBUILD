@@ -9,7 +9,8 @@ license="GPL-3.0-or-later"
 makedepends="cmake ninja qt6-qtbase-dev"
 depends="qt6-qtbase font-noto"
 subpackages=""
-source=""
+source="$pkgname-$pkgver.tar.gz"
+sha512sums="" # filled in by the CI job from the tarball it builds
 
 build() {
 	cmake -S "$builddir" -B build -G Ninja \

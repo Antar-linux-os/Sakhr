@@ -209,3 +209,78 @@ jobs:
         env:
           SAKHR_SHELL: build/src/sakhr-shell
         run: tools/measure.sh | tee measure.txt
+
+  apk:
+    name: Build the apk (Alpine 3.25)
+    runs-on: ubuntu-24.04
+    container: alpine:3.25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install abuild
+        run: |
+          apk add --no-cache alpine-sdk cmake ninja qt6-qtbase-dev font-noto
+          adduser -D builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' >> /etc/sudoers
+          mkdir -p /var/cache/distfiles
+          chown -R builder /var/cache/distfiles "$GITHUB_WORKSPACE"
+
+      - name: Build the package
+        run: |
+          cd packaging/apk
+          tar czf /var/cache/distfiles/sakhr-shell-0.1.0.tar.gz \
+            --transform 's,^,sakhr-shell-0.1.0/,' \
+            -C "$GITHUB_WORKSPACE" --exclude=.git --exclude=build .
+          sha=$(sha512sum /var/cache/distfiles/sakhr-shell-0.1.0.tar.gz | cut -d' ' -f1)
+          sed -i "s|^sha512sums=.*|sha512sums=\"$sha\"|" APKBUILD
+          chown -R builder /var/cache/distfiles "$GITHUB_WORKSPACE"
+          su builder -c 'cd "'"$PWD"'" && abuild-keygen -a -n -q && abuild -r'
+          find /home/builder/packages -name '*.apk' -exec ls -l {} \;
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: sakhr-shell-apk
+          path: /home/builder/packages/**/*.apk
+          if-no-files-found: error
+
+  apk-install:
+    name: Install the apk on clean Alpine 3.25
+    needs: apk
+    runs-on: ubuntu-24.04
+    container: alpine:3.25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: sakhr-shell-apk
+          path: /tmp/apk
+
+      - name: Install and run
+        run: |
+          set -x
+          apk add --no-cache font-noto
+          apk add --allow-untrusted /tmp/apk/*/*.apk
+          sakhr-shell --version
+          SAKHR_OFFSCREEN=1 sakhr-shell --screenshot /tmp/shot.png --size 1024x768
+          test -s /tmp/shot.png
+          python3 - <<'PY'
+          import struct
+          with open("/tmp/shot.png", "rb") as fh:
+              head = fh.read(24)
+          assert head[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
+          width, height = struct.unpack(">II", head[16:24])
+          assert (width, height) == (1024, 768), (width, height)
+          print("installed package: 1024x768 PNG written")
+          PY
+          apk info -L sakhr-shell | head -20
+
+      - name: Measure the installed shell
+        env:
+          SAKHR_SHELL: /usr/bin/sakhr-shell
+        run: |
+          apk add --no-cache busybox
+          ./tools/measure.sh | tee measure.txt
