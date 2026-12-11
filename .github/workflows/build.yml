@@ -180,7 +180,6 @@ jobs:
 
       - name: The weak-mode question the session wrapper asks
         run: |
-          # The answer is an exit code and 1 is a real answer, so no -e here.
           set +e
           export SAKHR_OFFSCREEN=1
           HOME_DIR="$RUNNER_TEMP/weak-home"
@@ -189,25 +188,39 @@ jobs:
           # sets it, and a test that writes to the wrong directory proves nothing.
           export HOME="$HOME_DIR"
           export XDG_CONFIG_HOME="$HOME_DIR/.config"
+          # One word, and 0 either way: an exit code cannot carry this answer,
+          # because an unknown option exits non-zero too and the wrapper would
+          # start a compositor on exactly the machine that must not have one.
           OUT=$(./build/src/sakhr-shell --weak-mode); CODE=$?
-          if [ -n "$OUT" ]; then echo "the flag printed something: $OUT"; exit 1; fi
-          case "$CODE" in 0|1) echo "first run answer -> $CODE";; *) echo "bad exit $CODE"; exit 1;; esac
+          if [ "$CODE" != "0" ]; then
+            echo "the flag exited $CODE; it answers with a word and exits 0"; exit 1
+          fi
+          case "$OUT" in
+            weak|normal) echo "first run answer -> $OUT";;
+            *) echo "the flag printed '$OUT', expected weak or normal"; exit 1;;
+          esac
           # Asking must not change the machine: no file written, no value stored.
           if [ -e "$HOME_DIR/.config/sakhr/settings.conf" ]; then
             echo "the flag wrote settings.conf; a query must not persist anything"
             exit 1
           fi
           printf '[appearance]\nweak_mode=true\n' > "$HOME_DIR/.config/sakhr/settings.conf"
-          ./build/src/sakhr-shell --weak-mode; ON=$?
+          ON=$(./build/src/sakhr-shell --weak-mode); ONCODE=$?
           printf '[appearance]\nweak_mode=false\n' > "$HOME_DIR/.config/sakhr/settings.conf"
-          ./build/src/sakhr-shell --weak-mode; OFF=$?
-          if [ "$ON" != "0" ]; then
-            echo "weak mode on answered $ON, expected 0; the file it read:"
+          OFF=$(./build/src/sakhr-shell --weak-mode); OFFCODE=$?
+          if [ "$ON" != "weak" ] || [ "$ONCODE" != "0" ]; then
+            echo "weak mode on answered '$ON' ($ONCODE), expected weak and 0; the file it read:"
             cat "$HOME_DIR/.config/sakhr/settings.conf"
             exit 1
           fi
-          if [ "$OFF" != "1" ]; then echo "weak mode off answered $OFF, expected 1"; exit 1; fi
-          echo "weak mode: on -> 0, off -> 1, nothing printed, nothing written"
+          if [ "$OFF" != "normal" ] || [ "$OFFCODE" != "0" ]; then
+            echo "weak mode off answered '$OFF' ($OFFCODE), expected normal and 0"; exit 1
+          fi
+          # A word the wrapper cannot use must never come out of this flag.
+          case "$ON$OFF" in
+            weaknormal) echo "weak mode: on -> weak, off -> normal, both exit 0, nothing written";;
+            *) echo "unexpected pair: '$ON' '$OFF'"; exit 1;;
+          esac
 
       - name: The Hijri date the calendar would show
         run: |

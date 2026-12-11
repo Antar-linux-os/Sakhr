@@ -168,8 +168,8 @@ int main(int argc, char *argv[])
         QStringLiteral("Print the shortcut table as TSV, with the resolved action, and exit."));
     const QCommandLineOption weakModeOption(
         QStringLiteral("weak-mode"),
-        QStringLiteral("Exit 0 when weak-device mode is on, 1 when it is not, and print nothing. "
-                       "The session wrapper asks this before it starts a compositor."));
+        QStringLiteral("Print weak or normal on stdout and exit 0. The session wrapper asks this "
+                       "before it starts a compositor: only normal gets one."));
     const QCommandLineOption hijriOption(
         QStringLiteral("hijri"),
         QStringLiteral("Print the Hijri date the shell would show for this Gregorian date "
@@ -218,13 +218,20 @@ int main(int argc, char *argv[])
 
     // The session wrapper's question, asked before the shell exists: does this
     // machine want a compositor at all? Weak-device mode means none, so the
-    // answer comes from the same store the shell reads, and the exit code is the
-    // whole answer - nothing on stdout or stderr, so the wrapper needs no parser.
+    // answer comes from the same store the shell reads.
     if (parser.isSet(weakModeOption)) {
         // Read only: asking the machine whether it is weak must never change the
         // machine's settings, so the first-run answer is computed, not written.
         const SettingsStore settings;
-        return settings.weakModeNow() ? 0 : 1;
+        // One word, and 0 either way. An exit code cannot carry this answer: an
+        // unknown option exits non-zero too, and the wrapper would read that as
+        // "not weak" and start a compositor on exactly the machine that must not
+        // have one. The wrapper starts picom only on "normal"; a non-zero exit,
+        // an empty line or a word it does not know all mean no compositor.
+        QTextStream(stdout) << (settings.weakModeNow() ? QStringLiteral("weak")
+                                                      : QStringLiteral("normal"))
+                            << Qt::endl;
+        return 0;
     }
 
     // The date the calendar would show, in the calendar it would use, so the

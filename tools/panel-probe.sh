@@ -39,7 +39,13 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 pass() { echo "PASS  $1  $2"; }
-fail() { echo "FAIL  $1  $2"; FAILS=$((FAILS + 1)); }
+# Every failure carries the bar's whole answer, not only the field that was
+# wrong: a red run has to say what the shell was showing at that moment.
+fail() {
+    echo "FAIL  $1  $2"
+    echo "state: $(state)"
+    FAILS=$((FAILS + 1))
+}
 skip() { echo "SKIP  $1  $2"; }
 state() { "$SAKHR_SHELL" --state 2>/dev/null || echo "menu=0 quick=0 calendar=0 tasks=0 active=-1"; }
 field() { echo "$1" | tr ' ' '\n' | grep "^$2=" | cut -d= -f2; }
@@ -107,7 +113,6 @@ if [ "$RAN" = "1" ]; then
     pass "pinned-launches" "clicking the first pinned button ran the command from the store"
 else
     fail "pinned-launches" "the pinned button did not run the command in panel/pinned0"
-    echo "state: $(state)"
     tail -5 "$WORK/shell.log" 2>/dev/null
 fi
 # The key is written by the Settings app when it can: that is the boundary the
