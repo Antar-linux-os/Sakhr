@@ -247,11 +247,25 @@ GeneralPage::GeneralPage(SettingsStore *store, QWidget *parent)
 
     addDivider();
 
+    // A row with a description puts its switch on its own line, with the state
+    // word beside it, exactly as المظهر does: the two pages are read one after
+    // the other, and a switch that moves between them is a switch a person has
+    // to look for. The two switches above have no description and stay inline.
     weak_ = new ToggleSwitch(this);
+    weakState_ = text(QString(), tokens::fontToggleState, tokens::toggleState);
+    weakState_->setWordWrap(false);
     addRow(QStringLiteral("وضع الأجهزة الضعيفة"),
-           QStringLiteral("يوقف الأنيميشن والشفافية"), weak_);
+           QStringLiteral("يوقف الأنيميشن والشفافية"), nullptr);
+    auto *weakLine = new QHBoxLayout();
+    weakLine->setContentsMargins(0, 0, 0, tokens::rowPaddingV);
+    weakLine->setSpacing(tokens::toggleGap);
+    weakLine->addWidget(weak_, 0, Qt::AlignVCenter);
+    weakLine->addWidget(weakState_, 0, Qt::AlignVCenter);
+    weakLine->addStretch(1);
+    column_->addLayout(weakLine);
 
     column_->addStretch(1);
+    addNote(QStringLiteral("التغيير هنا بيظهر في القشرة على طول، من غير إعادة تشغيل."));
 
     if (store_) {
         digits_->setOn(store_->arabicDigits());
@@ -259,8 +273,20 @@ GeneralPage::GeneralPage(SettingsStore *store, QWidget *parent)
         weak_->setOn(store_->weakMode());
         connect(digits_, &ToggleSwitch::toggled, store_, &SettingsStore::setArabicDigits);
         connect(calendar_, &ToggleSwitch::toggled, store_, &SettingsStore::setHijriCalendar);
-        connect(weak_, &ToggleSwitch::toggled, store_, &SettingsStore::setWeakMode);
+        connect(weak_, &ToggleSwitch::toggled, this, [this](bool on) {
+            if (store_)
+                store_->setWeakMode(on);
+            if (weakState_)
+                weakState_->setText(weakState());
+        });
+        if (weakState_)
+            weakState_->setText(weakState());
     }
+}
+
+QString GeneralPage::weakState() const
+{
+    return weak_ && weak_->isOn() ? QStringLiteral("مفعّل") : QStringLiteral("متوقف");
 }
 
 // ---- AboutPage --------------------------------------------------------------

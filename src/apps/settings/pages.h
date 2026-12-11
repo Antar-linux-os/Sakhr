@@ -78,12 +78,16 @@ public:
     ToggleSwitch *digitsSwitch() const { return digits_; }
     ToggleSwitch *calendarSwitch() const { return calendar_; }
     ToggleSwitch *weakSwitch() const { return weak_; }
+    // The word beside the weak-device switch, the same one المظهر puts beside
+    // its own switch.
+    QString weakState() const;
 
 private:
     SettingsStore *store_ = nullptr;
     ToggleSwitch *digits_ = nullptr;
     ToggleSwitch *calendar_ = nullptr;
     ToggleSwitch *weak_ = nullptr;
+    QLabel *weakState_ = nullptr;
 };
 
 // عن صخر: the versions, because that is the first thing anyone looks for.
