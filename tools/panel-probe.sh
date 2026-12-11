@@ -77,12 +77,17 @@ printf '[Desktop Entry]\nType=Application\nName=Sakhr probe mark\nExec=%s/marker
 # The recent files row reads the machine's own recently-used list. Two bookmarks:
 # one file that is there, one that is gone. Only the one that exists may be
 # offered, and the row only exists when something is in it.
-printf 'note\n' > "$WORK/note.txt"
+mkdir -p "$WORK/bin"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" >> %s/opened.txt\n' "$WORK" > "$WORK/bin/xdg-open"
+chmod +x "$WORK/bin/xdg-open"
+PATH="$WORK/bin:$PATH"
+export PATH
+printf 'note\n' > "$WORK/ملف حديث.txt"
 mkdir -p "$PROBE_HOME/.local/share"
 cat > "$PROBE_HOME/.local/share/recently-used.xbel" <<XBEL
 <?xml version="1.0" encoding="UTF-8"?>
 <xbel version="1.0" xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks" xmlns:mime="http://www.freedesktop.org/standards/shared-mime-info">
-  <bookmark href="file://$WORK/note.txt" added="2026-12-11T10:00:00Z" modified="2026-12-11T10:00:00Z" visited="2026-12-11T10:05:00Z">
+  <bookmark href="file://$WORK/%D9%85%D9%84%D9%81%20%D8%AD%D8%AF%D9%8A%D8%AB.txt" added="2026-12-11T10:00:00Z" modified="2026-12-11T10:00:00Z" visited="2026-12-11T10:05:00Z">
     <info><metadata owner="http://freedesktop.org"><mime:mime-type type="text/plain"/></metadata></info>
   </bookmark>
   <bookmark href="file://$WORK/gone.txt" added="2026-12-11T09:00:00Z" modified="2026-12-11T09:00:00Z" visited="2026-12-11T09:30:00Z"/>
@@ -138,6 +143,38 @@ if [ "$(field "$S" recent)" = "1" ]; then
 else
     fail "recent-files" "the bar reports recent=$(field "$S" recent), expected 1: one of the two bookmarks is a file that is gone"
 fi
+
+# The row is a promise: a file listed and not opened is the same lie as a button
+# that does nothing, so the click is part of the check. The menu reports where it
+# drew its own row and the first file, and the file name has a space and Arabic
+# letters in it, so a bookmark URI that was not decoded looks missing here.
+"$SAKHR_SHELL" --toggle-menu 2>/dev/null
+sleep 1
+S=$(state)
+ROW=$(field "$S" recent-row)
+if [ -z "$ROW" ]; then
+    fail "recent-click" "the menu did not say where its recent row is ($S)"
+else
+    ROW_X=$(echo "$ROW" | cut -d, -f1); ROW_Y=$(echo "$ROW" | cut -d, -f2)
+    ROW_W=$(echo "$ROW" | cut -d, -f3); ROW_H=$(echo "$ROW" | cut -d, -f4)
+    click $(( ROW_X + ROW_W / 2 )) $(( ROW_Y + ROW_H / 2 ))
+    sleep 1
+    S=$(state)
+    FIRST=$(field "$S" recent-first)
+    if [ -z "$FIRST" ]; then
+        fail "recent-click" "clicking the row put no files on screen ($S)"
+    else
+        click "$(echo "$FIRST" | cut -d, -f1)" "$(echo "$FIRST" | cut -d, -f2)"
+        sleep 2
+        if [ -s "$WORK/opened.txt" ] && grep -q 'ملف حديث' "$WORK/opened.txt"; then
+            pass "recent-click" "clicking the file opened it with the machine's own handler"
+        else
+            fail "recent-click" "the file row was clicked and nothing opened (opened.txt: $(cat "$WORK/opened.txt" 2>/dev/null))"
+        fi
+    fi
+fi
+"$SAKHR_SHELL" --toggle-menu 2>/dev/null
+sleep 1
 
 # The panel says where its pinned buttons are and what the store told it, so the
 # click lands on the button rather than on the probe's arithmetic.

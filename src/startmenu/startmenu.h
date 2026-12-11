@@ -50,6 +50,11 @@ public:
     // say whether the row is offering anything.
     int recentCount() const;
 
+    // Where the recent row and the first recent file are on the screen, so a
+    // probe clicks what the menu drew instead of arithmetic of its own. Empty
+    // when the menu is closed or the results are not showing files.
+    QString recentGeometry() const;
+
 signals:
     void powerActionRequested(PowerAction action);
     void appActivated(const QString &id);
