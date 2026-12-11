@@ -144,8 +144,11 @@ else
     fail "resize-corner" "bottom-right drag did not resize: $BEFORE -> $AFTER"
 fi
 
-# Restore a known size before the edge test.
+# Restore a known size, and put the window away from the screen edge: dragging
+# the left edge leftwards needs room to the left of it.
 timeout 5 xdotool windowsize "$WIN" 720 480 2>/dev/null
+timeout 5 xdotool windowmove "$WIN" 150 120 2>/dev/null
+timeout 5 xdotool windowactivate --sync "$WIN" 2>/dev/null
 sleep 1
 BEFORE=$(size_of)
 timeout 10 xdotool mousemove --window "$WIN" 2 $((H / 2)) mousedown 1 \
