@@ -69,13 +69,15 @@ jobs:
             openbox xvfb xterm imagemagick x11-utils
           # Put the theme where openbox is certain to look, as well as on
           # XDG_DATA_DIRS, so the check does not depend on which path it prefers.
-          mkdir -p "$HOME/.local/share/themes" "$HOME/.themes"
+          mkdir -p "$HOME/.local/share/themes" "$HOME/.themes" "$HOME/.config/openbox"
           cp -r data/themes/Sakhr "$HOME/.local/share/themes/"
           cp -r data/themes/Sakhr "$HOME/.themes/"
+          # The canonical config path, because --config-file is not reliable here.
+          cp data/openbox/rc.xml "$HOME/.config/openbox/rc.xml"
           export XDG_DATA_DIRS="$PWD/data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
           Xvfb :99 -screen 0 1024x768x24 >/tmp/xvfb.log 2>&1 &
           sleep 3
-          DISPLAY=:99 openbox --config-file data/openbox/rc.xml >/tmp/openbox.log 2>&1 &
+          DISPLAY=:99 openbox >/tmp/openbox.log 2>&1 &
           sleep 3
           DISPLAY=:99 xterm -title 'الطرفية — صخر' -geometry 58x11+330+260 >/tmp/xterm.log 2>&1 &
           sleep 5
