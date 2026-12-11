@@ -4,6 +4,7 @@
 
 #include "core/display.h"
 #include "core/network.h"
+#include "core/programs.h"
 
 class QComboBox;
 class QLabel;
@@ -206,6 +207,28 @@ private:
     QString login_;
     QString picture_;
     QLineEdit *name_ = nullptr;
+};
+
+// الشريط: the panel itself. The two buttons it carries and, later, the clock's
+// format and what the tray shows. It exists as its own page because عام is full
+// and a full page is one where the next feature breaks something already
+// approved.
+class PanelPage : public SettingsPage
+{
+    Q_OBJECT
+public:
+    explicit PanelPage(SettingsStore *store, QWidget *parent = nullptr);
+
+    // The command each button runs, empty for a slot with no button.
+    QString pinnedChoice(int index) const;
+    void setPinnedChoice(int index, const QString &command);
+    QComboBox *pinnedSlot(int index) const;
+    int programCount() const { return programs_.size(); }
+
+private:
+    SettingsStore *store_ = nullptr;
+    QVector<QComboBox *> pinned_;
+    QVector<sakhr::programs::Program> programs_;
 };
 
 // A page that is not built yet, and says so.

@@ -23,6 +23,7 @@ class AccountPage;
 class AppearancePage;
 class GeneralPage;
 class NetworkPage;
+class PanelPage;
 class ScreenPage;
 
 // The concept's window: the three-dot title bar, the category list on the right
@@ -90,6 +91,7 @@ public:
     AboutPage *aboutPage() const { return about_; }
     ScreenPage *screenPage() const { return screen_; }
     NetworkPage *networkPage() const { return network_; }
+    PanelPage *panelPage() const { return panel_; }
     AccountPage *accountPage() const { return account_; }
 
 private:
@@ -103,6 +105,7 @@ private:
     AboutPage *about_ = nullptr;
     ScreenPage *screen_ = nullptr;
     NetworkPage *network_ = nullptr;
+    PanelPage *panel_ = nullptr;
     AccountPage *account_ = nullptr;
     QString pageTitle_;
 };

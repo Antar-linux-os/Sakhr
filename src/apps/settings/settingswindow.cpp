@@ -30,6 +30,9 @@ const QVector<Category> &categories()
         {QStringLiteral("عام"), sakhr::Glyph::Sun},
         {QStringLiteral("المظهر"), sakhr::Glyph::Contrast},
         {QStringLiteral("الشاشة"), sakhr::Glyph::Desktop},
+        // The panel's own page: it sits beside الشاشة because both are about
+        // what the desktop shows.
+        {QStringLiteral("الشريط"), sakhr::Glyph::Grid},
         {QStringLiteral("الشبكة"), sakhr::Glyph::Globe},
         {QStringLiteral("الحساب"), sakhr::Glyph::Person},
         // Not in the concept's five, and added for a reason the plan names: the
@@ -229,11 +232,13 @@ SettingsWindow::SettingsWindow(QWidget *parent)
     pages_->addWidget(appearance_);                                       // 1 المظهر
     screen_ = new ScreenPage(pages_);
     pages_->addWidget(screen_);                                           // 2 الشاشة
+    panel_ = new PanelPage(store_, pages_);
+    pages_->addWidget(panel_);                                            // 3 الشريط
     network_ = new NetworkPage(pages_);
-    pages_->addWidget(network_);                                          // 3 الشبكة
+    pages_->addWidget(network_);                                          // 4 الشبكة
     account_ = new AccountPage(store_, pages_);
-    pages_->addWidget(account_);                                          // 4 الحساب
-    pages_->addWidget(about_);                                            // 5 عن صخر
+    pages_->addWidget(account_);                                          // 5 الحساب
+    pages_->addWidget(about_);                                            // 6 عن صخر
 
     auto *body = new QHBoxLayout();
     body->setContentsMargins(0, 0, 0, 0);

@@ -936,6 +936,63 @@ void AccountPage::setNameText(const QString &name)
         store_->setDisplayName(cleaned);
 }
 
+
+// ---- PanelPage --------------------------------------------------------------
+
+PanelPage::PanelPage(SettingsStore *store, QWidget *parent)
+    : SettingsPage(QStringLiteral("الشريط"), QStringLiteral("أزرار الشريط"), parent)
+    , store_(store)
+{
+    addDivider();
+
+    // The list is the machine's own desktop entries, so it offers what is
+    // installed and nothing else; the first choice is no button at all.
+    programs_ = sakhr::programs::installed();
+    const QStringList labels{QStringLiteral("الزر الأول"), QStringLiteral("الزر الثاني")};
+    for (int slot = 0; slot < labels.size(); ++slot) {
+        auto *picker = new QComboBox(this);
+        picker->setLayoutDirection(Qt::RightToLeft);
+        picker->setFont(theme::arabicFont(tokens::fontRowLabel));
+        picker->setMinimumWidth(160);
+        picker->addItem(QStringLiteral("فاضي"), QString());
+        for (const sakhr::programs::Program &program : programs_)
+            picker->addItem(program.name, program.command);
+        const QString current = store_ ? store_->pinnedCommand(slot) : QString();
+        const int found = picker->findData(current);
+        picker->setCurrentIndex(found >= 0 ? found : 0);
+        addRow(labels.at(slot), QStringLiteral("اللي بيفتحه الزر في الشريط"), picker);
+        pinned_.append(picker);
+        connect(picker, QOverload<int>::of(&QComboBox::activated), this, [this, slot, picker](int i) {
+            setPinnedChoice(slot, picker->itemData(i).toString());
+        });
+    }
+
+    column_->addStretch(1);
+    addNote(QStringLiteral("الشريط بيقرا الزرين على طول، من غير إعادة تشغيل."));
+}
+
+QComboBox *PanelPage::pinnedSlot(int index) const
+{
+    return index >= 0 && index < pinned_.size() ? pinned_.at(index) : nullptr;
+}
+
+QString PanelPage::pinnedChoice(int index) const
+{
+    QComboBox *picker = pinnedSlot(index);
+    return picker ? picker->currentData().toString() : QString();
+}
+
+void PanelPage::setPinnedChoice(int index, const QString &command)
+{
+    QComboBox *picker = pinnedSlot(index);
+    if (picker) {
+        const int found = picker->findData(command);
+        picker->setCurrentIndex(found >= 0 ? found : 0);
+    }
+    if (store_)
+        store_->setPinnedCommand(index, command);
+}
+
 // ---- StubPage ---------------------------------------------------------------
 
 StubPage::StubPage(const QString &title, const QString &subtitle, const QString &what,

@@ -56,6 +56,13 @@ and the page says so when it is not.
   trimmed. The login name is read from the system and never edited here. The
   password is the system's own prompt, and the page says so rather than storing
   one.
+- **الشريط**: the panel's two buttons. Each row is a picker over the machine's
+  own desktop entries (installed programs, `NoDisplay` ones left out), and the
+  first choice is «فاضي»: no button. A choice is written to `panel/pinned0` and
+  `panel/pinned1` in `settings.conf`, which is where the panel reads them, and
+  the store is synced so the button changes without a restart. The page exists
+  on its own because عام is full: adding two rows there needed 453px of a 362px
+  pane, which the settings check measures.
 - **عن صخر**: the shell's version, the Qt version it is running on, the libfm-qt
   version it was built against, the licence and the distro. No telemetry, and
   the page says so.
@@ -75,7 +82,7 @@ is read from `~/.face` and choosing one comes with that row.
 build/src/apps/settings/sakhr-settings-app --selftest /tmp/sakhr-settings-check
 ```
 
-85 checks, headless, in a throwaway home: the window size and direction, the
+92 checks, headless, in a throwaway home: the window size and direction, the
 category order, the title bar text, the two appearance controls writing the
 store and the file, weak mode overruling them, the two language switches, the
 stub pages saying what they hold, the About page naming Qt and libfm-qt, and the resolution path against a

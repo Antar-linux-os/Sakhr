@@ -206,6 +206,18 @@ exit 0
         write(rfRoot + QStringLiteral("/rfkill1/type"), "bluetooth");
         write(rfRoot + QStringLiteral("/rfkill1/soft"), "0");
         write(rfRoot + QStringLiteral("/rfkill1/hard"), "0");
+        // A made-up applications directory: two visible entries and one that
+        // asks not to be shown, which the list must leave out.
+        const QString appsRoot = root_ + QStringLiteral("/applications");
+        QDir().mkpath(appsRoot);
+        write(appsRoot + QStringLiteral("/firefox.desktop"),
+              "[Desktop Entry]\nType=Application\nName=Firefox\nExec=firefox %u\n");
+        write(appsRoot + QStringLiteral("/files.desktop"),
+              "[Desktop Entry]\nType=Application\nName=الملفات\nExec=sakhr-filemanager %f\n");
+        write(appsRoot + QStringLiteral("/hidden.desktop"),
+              "[Desktop Entry]\nType=Application\nName=مخفي\nExec=hidden-thing\nNoDisplay=true\n");
+        qputenv("SAKHR_APPLICATIONS_DIRS", appsRoot.toUtf8());
+
         qputenv("SAKHR_RFKILL_ROOT", rfRoot.toUtf8());
         const QString rfDevice = root_ + QStringLiteral("/rfkill-device");
         write(rfDevice, "");
@@ -284,13 +296,14 @@ exit 0
 
     // ---- the categories, in the concept's order ----------------------------
     const QStringList expected{QStringLiteral("عام"), QStringLiteral("المظهر"),
-                               QStringLiteral("الشاشة"), QStringLiteral("الشبكة"),
-                               QStringLiteral("الحساب"), QStringLiteral("عن صخر")};
+                               QStringLiteral("الشاشة"), QStringLiteral("الشريط"),
+                               QStringLiteral("الشبكة"), QStringLiteral("الحساب"),
+                               QStringLiteral("عن صخر")};
     QStringList actual;
     for (int i = 0; i < window.categoryCount(); ++i)
         actual.append(window.categoryLabel(i));
     check(actual == expected,
-          QStringLiteral("categories are عام، المظهر، الشاشة، الشبكة، الحساب (then عن صخر): %1")
+          QStringLiteral("categories are عام، المظهر، الشاشة، الشريط، الشبكة، الحساب (then عن صخر): %1")
               .arg(actual.join(QStringLiteral("، "))));
 
     // ---- المظهر is what the concept draws ----------------------------------
@@ -613,6 +626,33 @@ exit 0
         qputenv("SAKHR_RFKILL_DEVICE", (root_ + QStringLiteral("/rfkill-device")).toUtf8());
     }
 
+    // ---- الشريط: the panel's two buttons -----------------------------------
+    {
+        PanelPage *page = window.panelPage();
+        check(page && page->programCount() == 2,
+              QStringLiteral("الشريط lists the machine's %1 visible programs, hidden ones left out")
+                  .arg(page ? page->programCount() : 0));
+        if (page) {
+            check(page->pinnedSlot(0) && page->pinnedSlot(1),
+                  QStringLiteral("both buttons have a picker"));
+            // A choice lands in the store the panel reads.
+            page->setPinnedChoice(0, QStringLiteral("firefox"));
+            check(conf().value(QStringLiteral("panel/pinned0")).toString() == QStringLiteral("firefox"),
+                  QStringLiteral("the first button is written to settings.conf"));
+            check(page->pinnedChoice(0) == QStringLiteral("firefox"),
+                  QStringLiteral("and the picker shows it"));
+            // «فاضي» means no button, and it clears the key rather than leaving
+            // the old program behind.
+            page->setPinnedChoice(0, QString());
+            check(conf().value(QStringLiteral("panel/pinned0")).toString().isEmpty(),
+                  QStringLiteral("an empty slot clears the button"));
+            // The Arabic name survives the trip through the entry.
+            page->setPinnedChoice(1, QStringLiteral("sakhr-filemanager"));
+            check(page->pinnedChoice(1) == QStringLiteral("sakhr-filemanager"),
+                  QStringLiteral("the second button takes the file manager"));
+        }
+    }
+
     // ---- الحساب: the local account, and a name that is not "user" ----------
     {
         AccountPage *page = window.accountPage();
@@ -656,8 +696,9 @@ exit 0
 
     // ---- the stub pages say what they will hold ---------------------------
     const QString screenText = allText(window.pageAt(2));
-    const QString network = allText(window.pageAt(3));
-    const QString account = allText(window.pageAt(4));
+    const QString panelText = allText(window.pageAt(3));
+    const QString network = allText(window.pageAt(4));
+    const QString account = allText(window.pageAt(5));
     check(screenText.contains(QStringLiteral("السطوع"))
               && screenText.contains(QStringLiteral("الدقة")),
           QStringLiteral("الشاشة shows السطوع and الدقة"));
@@ -665,6 +706,9 @@ exit 0
               && network.contains(QStringLiteral("وضع الطيران"))
               && network.contains(QStringLiteral("البروكسي")),
           QStringLiteral("الشبكة holds wi-fi, the cable, airplane mode and the proxy row"));
+    check(panelText.contains(QStringLiteral("الزر الأول"))
+              && panelText.contains(QStringLiteral("الزر الثاني")),
+          QStringLiteral("الشريط holds the panel's two buttons"));
     check(account.contains(QStringLiteral("كلمة السر"))
               && account.contains(QStringLiteral("اسم الحساب")),
           QStringLiteral("الحساب holds the password row and the login name"));
@@ -672,7 +716,7 @@ exit 0
           QStringLiteral("the row that is not built yet says so (الدخول التلقائي)"));
 
     // ---- عن صخر names the two versions ------------------------------------
-    window.showCategory(5);
+    window.showCategory(6);
     settle();
     AboutPage *about = window.aboutPage();
     check(about->value(QStringLiteral("Qt")) == QString::fromLatin1(qVersion()),

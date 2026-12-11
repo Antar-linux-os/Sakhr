@@ -26,7 +26,8 @@ rm -rf "$HOME_DIR"
 mkdir -p "$HOME_DIR/.config/sakhr"
 # The account page shows the name the shell would show. An Arabic name with two
 # words, so the frame shows the field the way a person here would see it.
-printf '[account]\nname=%s\n' 'يحيي يحيي' > "$HOME_DIR/.config/sakhr/settings.conf"
+printf '[account]\nname=%s\n\n[panel]\npinned0=firefox\n' 'يحيي يحيي' \
+    > "$HOME_DIR/.config/sakhr/settings.conf"
 trap 'rm -rf "$HOME_DIR"' EXIT
 
 # The build machine has no backlight device, so the frame would show the
@@ -86,6 +87,18 @@ echo 0 > "$HOME_DIR/rfkill/rfkill0/soft"
 echo bluetooth > "$HOME_DIR/rfkill/rfkill1/type"
 echo 0 > "$HOME_DIR/rfkill/rfkill1/soft"
 : > "$HOME_DIR/rfkill-device"
+# A small set of desktop entries, so the الشريط page shows the pickers a real
+# machine would have instead of two empty lists.
+mkdir -p "$HOME_DIR/applications"
+printf '[Desktop Entry]\nType=Application\nName=Firefox\nExec=firefox %%u\n' \
+    > "$HOME_DIR/applications/firefox.desktop"
+printf '[Desktop Entry]\nType=Application\nName=الملفات\nExec=sakhr-filemanager %%f\n' \
+    > "$HOME_DIR/applications/files.desktop"
+printf '[Desktop Entry]\nType=Application\nName=الطرفية\nExec=foot\n' \
+    > "$HOME_DIR/applications/terminal.desktop"
+SAKHR_APPLICATIONS_DIRS="$HOME_DIR/applications"
+export SAKHR_APPLICATIONS_DIRS
+
 SAKHR_NET_ROOT="$HOME_DIR/net"
 SAKHR_RFKILL_ROOT="$HOME_DIR/rfkill"
 SAKHR_RFKILL_DEVICE="$HOME_DIR/rfkill-device"
@@ -115,11 +128,14 @@ shoot() {
         >/dev/null 2>&1
 }
 
+# Page index, file name. The stack is in the sidebar's order: عام 0، المظهر 1،
+# الشاشة 2، الشريط 3، الشبكة 4، الحساب 5، then عن صخر 6.
 shoot 1 settings-01-appearance.png
 shoot 0 settings-02-general.png
 shoot 2 settings-05-screen.png
-shoot 3 settings-03-network.png
-shoot 4 settings-06-account.png
-shoot 5 settings-04-about.png
+shoot 4 settings-03-network.png
+shoot 5 settings-06-account.png
+shoot 3 settings-07-panel.png
+shoot 6 settings-04-about.png
 
 echo "settings-frames: wrote $(ls "$OUT" | grep -c '^settings-0') frames to $OUT"
