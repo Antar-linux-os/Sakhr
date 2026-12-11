@@ -13,6 +13,7 @@
 #include "core/assets.h"
 #include "core/glyphs.h"
 #include "core/settingsstore.h"
+#include "core/systemstate.h"
 #include "core/theme.h"
 
 namespace sakhr {
@@ -42,12 +43,116 @@ Panel::Panel(SettingsStore *settings, QWidget *parent)
     setLayoutDirection(Qt::RightToLeft);
     setCursor(Qt::ArrowCursor);
 
-    // panel-start-emblem: 26 x 26 inside the 44x34 start button.
-    m_emblem = assets::emblemTinted(26, QColor(0xcd, 0xd1, 0xd6));
+    // The logo Yahya sent, not a drawing of it. The token says 26 inside the
+    // 44x34 start button, but his mark carries fine fronds that close up at that
+    // size, so it is drawn at 30: the largest that still leaves the button's own
+    // padding, and he chose this over a simplified small cut.
+    m_emblem = assets::logo(30, QColor(0xcd, 0xd1, 0xd6));
 
     m_clockTimer = new QTimer(this);
     connect(m_clockTimer, &QTimer::timeout, this, qOverload<>(&QWidget::update));
     m_clockTimer->start(20000);
+
+    // Twice a second is enough for a task list to feel alive on a machine this
+    // slow, and cheap enough not to show up in the measurement.
+    m_windowTimer = new QTimer(this);
+    connect(m_windowTimer, &QTimer::timeout, this, &Panel::refreshWindows);
+    m_windowTimer->start(500);
+    m_windowsAvailable = WindowList::available();
+    refreshWindows();
+
+    // The sound server and the link are asked every three seconds: often enough
+    // to notice, rarely enough to stay invisible on a weak machine.
+    m_trayTimer = new QTimer(this);
+    connect(m_trayTimer, &QTimer::timeout, this, &Panel::refreshTray);
+    m_trayTimer->start(3000);
+    refreshTray();
+}
+
+void Panel::refreshWindows()
+{
+    const QVector<WindowInfo> next = WindowList::windows();
+    bool changed = next.size() != m_windows.size();
+    if (!changed) {
+        for (int i = 0; i < next.size(); ++i) {
+            if (next.at(i).id != m_windows.at(i).id || next.at(i).active != m_windows.at(i).active
+                || next.at(i).hidden != m_windows.at(i).hidden
+                || next.at(i).title != m_windows.at(i).title) {
+                changed = true;
+                break;
+            }
+        }
+    }
+    if (!changed)
+        return;
+    m_windows = next;
+    update();
+}
+
+QVector<QRectF> Panel::taskRects() const
+{
+    QVector<QRectF> rects;
+    const int h = height();
+    const int startLeft = width() - kPanelPadding - kStartButtonWidth;
+    int right = startLeft - 6;
+    for (int i = 0; i < m_windows.size(); ++i) {
+        const int buttonWidth = qBound(120, width() / 5, kTaskMaxWidth);
+        if (right - buttonWidth < kQuickZone + 140)
+            break; // no room left before the tray and the clock
+        rects.append(QRectF(right - buttonWidth, (h - kTaskHeight) / 2.0, buttonWidth, kTaskHeight));
+        right -= buttonWidth + 6;
+    }
+    return rects;
+}
+
+void Panel::refreshTray()
+{
+    const TrayState next = SystemState::read();
+    if (next.online == m_tray.online && next.wifiBars == m_tray.wifiBars
+        && next.networkName == m_tray.networkName && next.volume == m_tray.volume
+        && next.muted == m_tray.muted && next.knownVolume == m_tray.knownVolume
+        && next.knownNetwork == m_tray.knownNetwork)
+        return;
+    m_tray = next;
+    update();
+}
+
+QVector<QRectF> Panel::trayRects() const
+{
+    QVector<QRectF> rects;
+    const int h = height();
+    int trayX = kQuickZone + 10;
+    for (int i = 0; i < 2; ++i) {
+        rects.append(QRectF(trayX, (h - 15) / 2.0, 15, 15));
+        trayX += 15 + 13;
+    }
+    return rects;
+}
+
+QString Panel::describe() const
+{
+    QStringList rects;
+    for (const QRectF &rect : taskRects())
+        rects.append(QStringLiteral("%1,%2").arg(int(rect.left())).arg(int(rect.width())));
+    int active = -1;
+    for (int i = 0; i < m_windows.size(); ++i) {
+        if (m_windows.at(i).active)
+            active = i;
+    }
+    // The tray's real state rides along: the probe checks the numbers the
+    // glyphs are drawn from, not the glyphs.
+    const QString network = !m_tray.knownNetwork ? QStringLiteral("unknown")
+        : !m_tray.online                        ? QStringLiteral("down")
+        : m_tray.wifiBars > 0                   ? QStringLiteral("wifi")
+                                                : QStringLiteral("wired");
+    return QStringLiteral("tasks=%1 active=%2 rects=%3 net=%4 bars=%5 vol=%6 mute=%7")
+        .arg(m_windows.size())
+        .arg(active)
+        .arg(rects.join(QLatin1Char(';')))
+        .arg(network)
+        .arg(m_tray.wifiBars)
+        .arg(m_tray.knownVolume ? QString::number(m_tray.volume) : QStringLiteral("unknown"))
+        .arg(m_tray.muted ? 1 : 0);
 }
 
 QSize Panel::sizeHint() const
@@ -114,27 +219,56 @@ void Panel::paintEvent(QPaintEvent *)
                    theme::pinnedIcon());
     }
 
-    // The running window, left of the start button: height 34, radius 6.
-    const int taskWidth = qBound(120, w / 4, kTaskMaxWidth);
-    const QRectF taskRect(startRect.left() - 6 - taskWidth, (h - kTaskHeight) / 2.0, taskWidth, kTaskHeight);
-    painter.setPen(QPen(theme::taskBorder(), 1));
-    painter.setBrush(theme::taskBg());
-    painter.drawRoundedRect(taskRect, kTaskRadius, kTaskRadius);
-    paintGlyph(painter, Glyph::Terminal,
-               QRectF(taskRect.right() - 11 - 16, taskRect.center().y() - 8, 16, 16), theme::taskIcon());
-    painter.setPen(QPen(theme::taskLabel()));
-    painter.setFont(theme::arabicFont(11.5));
-    painter.drawText(QRectF(taskRect.left() + 11, taskRect.top(),
-                            taskRect.width() - 11 - 11 - 16 - 6, taskRect.height()),
-                     Qt::AlignRight | Qt::AlignVCenter,
-                     QStringLiteral("antarlinux@antarlinux — الطرفية"));
-    painter.setPen(Qt::NoPen);
+    // One button per open window, left of the start button: height 34, radius 6.
+    // The active one wears the start button's fill, so "which window am I in" is
+    // answered by the same two greys the bar already uses.
+    const QVector<QRectF> tasks = taskRects();
+    for (int i = 0; i < tasks.size() && i < m_windows.size(); ++i) {
+        const QRectF &taskRect = tasks.at(i);
+        const WindowInfo &window = m_windows.at(i);
+        painter.setPen(QPen(window.active ? theme::startButtonBorder() : theme::taskBorder(), 1));
+        painter.setBrush(window.active ? theme::startButtonBg() : theme::taskBg());
+        painter.drawRoundedRect(taskRect, kTaskRadius, kTaskRadius);
+        paintGlyph(painter, Glyph::Terminal,
+                   QRectF(taskRect.right() - 11 - 16, taskRect.center().y() - 8, 16, 16),
+                   theme::taskIcon());
+        painter.setPen(QPen(theme::taskLabel()));
+        painter.setFont(theme::arabicFont(11.5));
+        const QString label = painter.fontMetrics().elidedText(
+            window.title, Qt::ElideRight, int(taskRect.width() - 11 - 11 - 16 - 6));
+        painter.drawText(QRectF(taskRect.left() + 11, taskRect.top(),
+                                taskRect.width() - 11 - 11 - 16 - 6, taskRect.height()),
+                         Qt::AlignRight | Qt::AlignVCenter, label);
+        painter.setPen(Qt::NoPen);
+    }
 
-    // Tray, right of the clock block: 15 px icons, 13 px apart.
-    int trayX = kQuickZone + 10;
-    for (Glyph glyph : {Glyph::Wifi, Glyph::Volume}) {
-        paintGlyph(painter, glyph, QRectF(trayX, (h - 15) / 2.0, 15, 15), theme::trayIcon());
-        trayX += 15 + 13;
+    // No window list means this is not a session we can see windows in. The bar
+    // says so instead of leaving an empty stretch that looks alive.
+    if (!m_windowsAvailable) {
+        const qreal noteLeft = kQuickZone + 150;
+        const QRectF note(noteLeft, 0, qMax(0.0, w - noteLeft - kStartZone - 8), h);
+        painter.setPen(QPen(theme::taskLabel()));
+        painter.setFont(theme::arabicFont(10));
+        painter.drawText(note, Qt::AlignRight | Qt::AlignVCenter,
+                         QStringLiteral("منطقة المهام — X11 بس لحد دلوقتي"));
+        painter.setPen(Qt::NoPen);
+    }
+
+    // Tray, right of the clock block: 15 px icons, 13 px apart. A mark the
+    // machine will not answer for, or one that is switched off, carries a slash:
+    // the bar says "no network" or "no sound" instead of looking alive.
+    const QVector<QRectF> tray = trayRects();
+    const bool networkOff = !m_tray.knownNetwork || !m_tray.online;
+    const bool volumeOff = !m_tray.knownVolume || m_tray.muted;
+    for (int i = 0; i < tray.size(); ++i) {
+        const QRectF &rect = tray.at(i);
+        paintGlyph(painter, i == 0 ? Glyph::Wifi : Glyph::Volume, rect, theme::trayIcon());
+        const bool off = i == 0 ? networkOff : volumeOff;
+        if (off) {
+            painter.setPen(QPen(theme::trayIcon(), 1.6));
+            painter.drawLine(QPointF(rect.left() + 1, rect.bottom() - 1),
+                             QPointF(rect.right() - 1, rect.top() + 1));
+        }
     }
 
     // Clock and date at the far left: 13 and 10.5.
@@ -155,8 +289,31 @@ void Panel::mouseReleaseEvent(QMouseEvent *event)
         emit startButtonClicked();
         return;
     }
+    // The clock and its date are the calendar; the two marks are the quick
+    // settings, the same panel the volume and the network are set in.
+    if (QRectF(kPanelPadding - 4, 0, 106, height()).contains(pos)) {
+        emit calendarRequested();
+        return;
+    }
+    for (const QRectF &rect : trayRects()) {
+        if (rect.adjusted(-4, -8, 4, 8).contains(pos)) {
+            emit quickSettingsRequested();
+            return;
+        }
+    }
     if (pos.x() <= kQuickZone) {
         emit quickSettingsRequested();
+        return;
+    }
+    const QVector<QRectF> tasks = taskRects();
+    for (int i = 0; i < tasks.size() && i < m_windows.size(); ++i) {
+        if (!tasks.at(i).contains(pos))
+            continue;
+        const WindowInfo &window = m_windows.at(i);
+        if (window.active)
+            WindowList::minimise(window.id);
+        else
+            WindowList::activate(window.id);
         return;
     }
     QWidget::mouseReleaseEvent(event);

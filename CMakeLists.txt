@@ -65,4 +65,4 @@ install(FILES data/openbox/rc.xml
 
 # The wallpaper and the start button are one picture, and it is a file so it can
 # be swapped for another without rebuilding.
-install(FILES data/wallpaper.jpg DESTINATION ${CMAKE_INSTALL_DATADIR}/sakhr)
+install(FILES data/wallpaper.jpg data/logo.png DESTINATION ${CMAKE_INSTALL_DATADIR}/sakhr)

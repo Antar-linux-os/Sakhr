@@ -19,6 +19,7 @@
 #include <functional>
 #include <utility>
 
+#include "core/assets.h"
 #include "core/glyphs.h"
 #include "core/settingsstore.h"
 #include "core/theme.h"
@@ -131,7 +132,9 @@ void StartMenu::buildUi()
     auto *header = new QHBoxLayout();
     header->setSpacing(8);
     auto *logo = new QLabel(m_body);
-    logo->setPixmap(makeGlyphIcon(Glyph::Palm, 26, theme::rowIcon()).pixmap(26, 26));
+    const QPixmap mark = assets::logo(26, theme::rowIcon());
+    logo->setPixmap(mark.isNull() ? makeGlyphIcon(Glyph::Palm, 26, theme::rowIcon()).pixmap(26, 26)
+                                  : mark);
     auto *title = new QLabel(QStringLiteral("صخر"), m_body);
     title->setFont(theme::arabicFont(14.5, QFont::DemiBold));
     auto *version = new QLabel(QCoreApplication::applicationVersion(), m_body);
@@ -149,6 +152,15 @@ void StartMenu::buildUi()
     m_search->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     m_search->setLayoutDirection(Qt::RightToLeft);
     connect(m_search, &QLineEdit::textChanged, this, &StartMenu::applyFilter);
+    // Enter starts what the search found first, the way Windows does: the list
+    // is already ordered the way it is shown, so the first row is the answer.
+    connect(m_search, &QLineEdit::returnPressed, this, [this]() {
+        if (m_results->count() == 0)
+            return;
+        const QString id = m_results->item(0)->data(Qt::UserRole).toString();
+        hide();
+        emit appActivated(id);
+    });
     column->addWidget(m_search);
 
     m_results = new QListWidget(m_body);
@@ -265,6 +277,11 @@ void StartMenu::focusSearch()
     m_search->setFocus(Qt::PopupFocusReason);
 }
 
+int StartMenu::resultCount() const
+{
+    return m_results->isVisible() ? int(m_results->count()) : 0;
+}
+
 void StartMenu::setRowsVisible(bool visible)
 {
     for (int i = 0; i < m_rowsLayout->count(); ++i) {
@@ -298,12 +315,17 @@ void StartMenu::applyFilter(const QString &text)
     m_results->clear();
     m_results->show();
     for (const AppEntry &app : m_apps) {
-        if (!app.name.contains(query, Qt::CaseInsensitive))
+        // Name first, then the command it runs: someone who knows the program
+        // by its executable name finds it too.
+        if (!app.name.contains(query, Qt::CaseInsensitive)
+            && !app.exec.contains(query, Qt::CaseInsensitive))
             continue;
         auto *item = new QListWidgetItem(app.name, m_results);
         item->setData(Qt::UserRole, app.id);
         item->setFont(theme::arabicFont(13));
     }
+    if (m_results->count() > 0)
+        m_results->setCurrentRow(0);
 }
 
 } // namespace sakhr

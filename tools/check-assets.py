@@ -116,6 +116,34 @@ def check_xml():
             problems.append("%s does not put the buttons at the left end" % relative)
 
 
+def check_logo():
+    """The interface's logo: a square PNG with an alpha channel, big enough to
+    scale down to the 30 px button and up to the sizes a large surface asks for.
+    """
+    path = os.path.join(ROOT, "data", "logo.png")
+    if not os.path.isfile(path):
+        problems.append("missing data/logo.png")
+        return
+    data = open(path, "rb").read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        problems.append("data/logo.png is not a PNG")
+        return
+    if data[12:16] != b"IHDR":
+        problems.append("data/logo.png has no IHDR chunk")
+        return
+    width = int.from_bytes(data[16:20], "big")
+    height = int.from_bytes(data[20:24], "big")
+    colour_type = data[25]
+    if width != height:
+        problems.append("data/logo.png is %dx%d, not square" % (width, height))
+    if width < 96:
+        problems.append("data/logo.png is only %d px, too small to scale from" % width)
+    if colour_type != 6:
+        problems.append("data/logo.png has no alpha channel (colour type %d)" % colour_type)
+    if len(data) < 1024:
+        problems.append("data/logo.png is %d bytes, which cannot hold the mark" % len(data))
+
+
 def check_session():
     path = os.path.join(ROOT, "data", "sakhr-session")
     if not os.path.isfile(path):
@@ -134,6 +162,7 @@ def main():
     check_masks()
     check_xml()
     check_session()
+    check_logo()
     if problems:
         for problem in problems:
             print("FAIL: %s" % problem)

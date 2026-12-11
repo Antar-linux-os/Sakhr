@@ -383,3 +383,29 @@ jobs:
           name: frame
           path: shot-frame.png
           if-no-files-found: error
+
+  panel:
+    name: Panel task area (X11)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt6 and the X tools
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft* /etc/apt/sources.list.d/azure*
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools \
+            libgl1-mesa-dev libxkbcommon-dev libx11-dev fonts-noto-core \
+            openbox xvfb xdotool xterm x11-utils
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: Probe the task area
+        env:
+          SAKHR_SHELL: build/src/sakhr-shell
+        run: timeout 400 tools/panel-probe.sh
