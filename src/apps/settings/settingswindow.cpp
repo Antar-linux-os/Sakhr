@@ -223,10 +223,8 @@ SettingsWindow::SettingsWindow(QWidget *parent)
     about_ = new AboutPage(pages_);
     pages_->addWidget(general_);                                          // 0 عام
     pages_->addWidget(appearance_);                                       // 1 المظهر
-    pages_->addWidget(new StubPage(QStringLiteral("الشاشة"), QStringLiteral("السطوع والدقة"),
-                                   QStringLiteral("سطوع الشاشة، ودقة العرض، وتدوير الشاشة لو "
-                                                  "الجهاز بيدعمه."),
-                      pages_));                                           // 2 الشاشة
+    screen_ = new ScreenPage(pages_);
+    pages_->addWidget(screen_);                                           // 2 الشاشة
     pages_->addWidget(new StubPage(QStringLiteral("الشبكة"), QStringLiteral("الواي فاي والسلك"),
                                    QStringLiteral("شبكات الواي فاي، وكابل الشبكة، والبروكسي، "
                                                   "وطيران."),

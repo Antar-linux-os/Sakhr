@@ -26,6 +26,16 @@ rm -rf "$HOME_DIR"
 mkdir -p "$HOME_DIR/.config"
 trap 'rm -rf "$HOME_DIR"' EXIT
 
+# The build machine has no backlight device, so the frame would show the
+# "no device" line on الشاشة instead of the slider a laptop shows. A stand-in
+# device is written here and pointed at, and the report says the frame was taken
+# against it.
+mkdir -p "$HOME_DIR/backlight/intel_backlight"
+echo 1000 > "$HOME_DIR/backlight/intel_backlight/max_brightness"
+echo 620 > "$HOME_DIR/backlight/intel_backlight/brightness"
+SAKHR_BACKLIGHT_ROOT="$HOME_DIR/backlight"
+export SAKHR_BACKLIGHT_ROOT
+
 # The emblem the desktop is drawn around, when the tree has it.
 if [ -z "${SAKHR_WALLPAPER:-}" ] && [ -f data/wallpaper.jpg ]; then
     SAKHR_WALLPAPER="$(pwd)/data/wallpaper.jpg"
@@ -41,6 +51,7 @@ shoot() {
 
 shoot 1 settings-01-appearance.png
 shoot 0 settings-02-general.png
+shoot 2 settings-05-screen.png
 shoot 3 settings-03-network.png
 shoot 5 settings-04-about.png
 

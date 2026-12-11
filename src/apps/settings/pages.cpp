@@ -285,6 +285,85 @@ QString AboutPage::value(const QString &key) const
     return values_.value(key);
 }
 
+
+// ---- ScreenPage -------------------------------------------------------------
+
+ScreenPage::ScreenPage(QWidget *parent)
+    : SettingsPage(QStringLiteral("الشاشة"), QStringLiteral("السطوع والدقة"), parent)
+{
+    addDivider();
+
+    const QVector<sakhr::display::Backlight> devices = sakhr::display::backlights();
+    if (!devices.isEmpty()) {
+        device_ = sakhr::display::backlight();
+        hasBacklight_ = device_.isValid();
+    }
+
+    if (hasBacklight_) {
+        brightness_ = new TokenSlider(this);
+        brightness_->setValue(device_.percent());
+        brightnessValue_ = text(QStringLiteral("%1%").arg(device_.percent()),
+                                tokens::fontRowLabel, tokens::rowLabel);
+        brightnessValue_->setWordWrap(false);
+        addRow(QStringLiteral("السطوع"), QStringLiteral("سطوع الشاشة"), brightnessValue_);
+        auto *holder = new QHBoxLayout();
+        holder->setContentsMargins(0, 0, 0, tokens::rowPaddingV);
+        holder->addWidget(brightness_);
+        column_->addLayout(holder);
+        connect(brightness_, &TokenSlider::valueChanged, this, &ScreenPage::applyBrightness);
+    } else {
+        addRow(QStringLiteral("السطوع"), noBacklightText(), nullptr);
+    }
+
+    addDivider();
+
+    mode_ = text(sakhr::display::currentModeSummary(), tokens::fontRowLabel, tokens::rowLabel);
+    mode_->setWordWrap(false);
+    addRow(QStringLiteral("الدقة"), QStringLiteral("الوضع الحالي"), mode_);
+
+    column_->addStretch(1);
+    addNote(QStringLiteral("تغيير الدقة محتاج wlr-randr أو xrandr، ومش مثبّت هنا."));
+}
+
+QString ScreenPage::deviceName() const
+{
+    return hasBacklight_ ? device_.name : QString();
+}
+
+int ScreenPage::brightnessPercent() const
+{
+    return brightness_ ? brightness_->value() : 0;
+}
+
+void ScreenPage::setBrightnessPercent(int percent)
+{
+    if (brightness_)
+        brightness_->setValue(percent);
+    else
+        applyBrightness(percent);
+}
+
+void ScreenPage::applyBrightness(int percent)
+{
+    if (!hasBacklight_)
+        return;
+    if (!sakhr::display::setPercent(device_, percent))
+        return;
+    device_.current = qRound(device_.maximum * qBound(1, percent, 100) / 100.0);
+    if (brightnessValue_)
+        brightnessValue_->setText(QStringLiteral("%1%").arg(device_.percent()));
+}
+
+QString ScreenPage::modeSummary() const
+{
+    return mode_ ? mode_->text() : QString();
+}
+
+QString ScreenPage::noBacklightText() const
+{
+    return QStringLiteral("مفيش شاشة على الجهاز ده بتقبل التحكم في السطوع من النظام.");
+}
+
 // ---- StubPage ---------------------------------------------------------------
 
 StubPage::StubPage(const QString &title, const QString &subtitle, const QString &what,
@@ -295,6 +374,7 @@ StubPage::StubPage(const QString &title, const QString &subtitle, const QString 
     column_->addSpacing(tokens::rowPaddingV);
     auto *paragraph = text(what, tokens::fontRowDesc, tokens::rowDesc);
     paragraph->setWordWrap(true);
+    paragraph->setMinimumSize(1, 1);
     column_->addWidget(paragraph);
     column_->addStretch(1);
     addNote(QStringLiteral("الصفحة دي لسه فاضية، واللي مكتوب فوق هو اللي هتاخده."));

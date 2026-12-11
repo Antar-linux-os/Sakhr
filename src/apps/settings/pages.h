@@ -2,6 +2,8 @@
 
 #include <QWidget>
 
+#include "core/display.h"
+
 class QLabel;
 class QVBoxLayout;
 class QHBoxLayout;
@@ -96,6 +98,33 @@ private:
 
     QStringList keys_;
     QHash<QString, QString> values_;
+};
+
+// الشاشة: the panel's own brightness, through the kernel's backlight device,
+// and the mode the screen is running. No daemon and no dependency; a machine
+// with no backlight says so instead of showing a slider that does nothing.
+class ScreenPage : public SettingsPage
+{
+    Q_OBJECT
+public:
+    explicit ScreenPage(QWidget *parent = nullptr);
+
+    bool hasBacklight() const { return hasBacklight_; }
+    QString deviceName() const;
+    int brightnessPercent() const;
+    void setBrightnessPercent(int percent);
+    QString modeSummary() const;
+    // The line the page shows under السطوع when there is no device.
+    QString noBacklightText() const;
+
+private:
+    void applyBrightness(int percent);
+
+    sakhr::display::Backlight device_;
+    bool hasBacklight_ = false;
+    TokenSlider *brightness_ = nullptr;
+    QLabel *brightnessValue_ = nullptr;
+    QLabel *mode_ = nullptr;
 };
 
 // A page that is not built yet, and says so.

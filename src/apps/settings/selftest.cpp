@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QFocusEvent>
 #include <QLabel>
 #include <QLayout>
@@ -10,6 +11,7 @@
 #include <QThread>
 
 #include "core/settingsstore.h"
+#include "core/display.h"
 #include "pages.h"
 #include "settingswindow.h"
 #include "tokens.h"
@@ -67,6 +69,48 @@ int runSelfTest(const QString &root)
     qInfo("sakhr-settings-app self-test in %s", qUtf8Printable(root));
     qInfo("settings file: %s", qUtf8Printable(SettingsStore::configFilePath()));
 
+    const QString root_ = root;
+    const QString blRoot = root_ + QStringLiteral("/backlight");
+    QDir().mkpath(blRoot + QStringLiteral("/intel_backlight"));
+    auto write = [](const QString &path, const QByteArray &value) {
+        QFile file(path);
+        file.open(QIODevice::WriteOnly | QIODevice::Text);
+        file.write(value);
+        file.close();
+    };
+    write(blRoot + QStringLiteral("/intel_backlight/max_brightness"), "1000");
+    write(blRoot + QStringLiteral("/intel_backlight/brightness"), "400");
+    qputenv("SAKHR_BACKLIGHT_ROOT", blRoot.toUtf8());
+    qInfo("backlight root %s, devices %d", qUtf8Printable(sakhr::display::backlightRoot()),
+          int(sakhr::display::backlights().size()));
+
+    const sakhr::display::Backlight found = sakhr::display::backlight();
+    check(found.name == QStringLiteral("intel_backlight"),
+          QStringLiteral("the backlight device is found (%1)").arg(found.name));
+    check(found.percent() == 40,
+          QStringLiteral("40 of 1000 reads as %1%").arg(found.percent()));
+    {
+        QFile probe(sakhr::display::backlightRoot() + QLatin1Char('/') + found.name
+                    + QStringLiteral("/brightness"));
+        qInfo("probe open: %d %s", int(probe.open(QIODevice::WriteOnly | QIODevice::Text)),
+              qUtf8Printable(probe.errorString()));
+        probe.close();
+    }
+    check(sakhr::display::setPercent(found, 70), QStringLiteral("writing 70% succeeds"));
+    {
+        QFile file(blRoot + QStringLiteral("/intel_backlight/brightness"));
+        file.open(QIODevice::ReadOnly | QIODevice::Text);
+        const int raw = QString::fromUtf8(file.readAll()).trimmed().toInt();
+        check(raw == 700, QStringLiteral("70% wrote %1 of 1000").arg(raw));
+    }
+    check(sakhr::display::setPercent(found, 0), QStringLiteral("zero is accepted"));
+    {
+        QFile file(blRoot + QStringLiteral("/intel_backlight/brightness"));
+        file.open(QIODevice::ReadOnly | QIODevice::Text);
+        const int raw = QString::fromUtf8(file.readAll()).trimmed().toInt();
+        check(raw >= 1, QStringLiteral("zero is clamped to %1, never a black screen").arg(raw));
+    }
+
     SettingsWindow window;
     // Shown (on the offscreen platform), because focus, and therefore the focus
     // ring, only exists for a window that is up.
@@ -75,6 +119,18 @@ int runSelfTest(const QString &root)
 
     // ---- the frame the concept draws ---------------------------------------
     qInfo("shown size %dx%d", window.width(), window.height());
+    for (int i = 0; i < window.categoryCount(); ++i)
+        if (QWidget *pg = window.pageAt(i))
+            qInfo("  page %d min width %d", i, pg->minimumSizeHint().width());
+    if (QWidget *pg = window.pageAt(2))
+        for (QObject *child : pg->children())
+            if (auto *w = qobject_cast<QWidget *>(child))
+                if (w->minimumSizeHint().width() > 300)
+                    qInfo("    wide child %s min %d text %s", w->metaObject()->className(),
+                          w->minimumSizeHint().width(),
+                          qUtf8Printable(qobject_cast<QLabel *>(w)
+                                             ? qobject_cast<QLabel *>(w)->text()
+                                             : QString()));
     check(window.size() == QSize(tokens::windowWidth, tokens::windowHeight),
           QStringLiteral("window is the concept's %1x%2")
               .arg(tokens::windowWidth)
@@ -236,17 +292,39 @@ int runSelfTest(const QString &root)
               QStringLiteral("the ring goes when the focus leaves"));
     }
 
+    // ---- الشاشة: the kernel's backlight, against a made-up device ---------
+    {
+        ScreenPage *screen = window.screenPage();
+        check(screen && screen->hasBacklight(),
+              QStringLiteral("الشاشة page found the device (%1)")
+                  .arg(screen ? screen->deviceName() : QString()));
+        check(screen && !screen->modeSummary().isEmpty(),
+              QStringLiteral("الشاشة page shows the mode: %1")
+                  .arg(screen ? screen->modeSummary() : QString()));
+        window.showCategory(2);
+        settle();
+        if (screen) {
+            screen->setBrightnessPercent(55);
+            settle();
+            QFile file(blRoot + QStringLiteral("/intel_backlight/brightness"));
+            file.open(QIODevice::ReadOnly | QIODevice::Text);
+            const int raw = QString::fromUtf8(file.readAll()).trimmed().toInt();
+            check(raw == 550, QStringLiteral("the page's slider wrote %1 of 1000").arg(raw));
+        }
+    }
+
     // ---- the stub pages say what they will hold ---------------------------
-    const QString screen = allText(window.pageAt(2));
+    const QString screenText = allText(window.pageAt(2));
     const QString network = allText(window.pageAt(3));
     const QString account = allText(window.pageAt(4));
-    check(screen.contains(QStringLiteral("السطوع")),
-          QStringLiteral("الشاشة says it will hold brightness"));
+    check(screenText.contains(QStringLiteral("السطوع"))
+              && screenText.contains(QStringLiteral("الدقة")),
+          QStringLiteral("الشاشة shows السطوع and الدقة"));
     check(network.contains(QStringLiteral("الواي فاي")),
           QStringLiteral("الشبكة says it will hold wi-fi"));
     check(account.contains(QStringLiteral("كلمة السر")),
           QStringLiteral("الحساب says it will hold the password"));
-    check(screen.contains(QStringLiteral("لسه")) || network.contains(QStringLiteral("لسه")),
+    check(network.contains(QStringLiteral("لسه")) || account.contains(QStringLiteral("لسه")),
           QStringLiteral("a stub says it is not built yet"));
 
     // ---- عن صخر names the two versions ------------------------------------
