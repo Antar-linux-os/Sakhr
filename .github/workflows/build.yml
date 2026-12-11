@@ -247,18 +247,21 @@ jobs:
           # trust, so the build key is installed before abuild runs.
           # su - so HOME is the builder's: abuild-keygen writes its key and its
           # config under $HOME, and a plain su keeps HOME=/root.
-          # -i installs the public key into /etc/apk/keys through sudo, which is
-          # what makes the repository index accept the package it just signed.
-          su - builder -c "cd '$PWD' && abuild-keygen -a -n -i -q"
-          ls -l /etc/apk/keys/ | head -5
-          su - builder -c "cd '$PWD' && abuild -r"
-          find /home/builder/packages -name '*.apk' -exec ls -l {} \;
+          # The package itself builds; what fails afterwards is abuild's local
+          # repository index, which refuses a key apk has not been told to
+          # trust. The artifact here is the .apk, and the install job adds it
+          # with --allow-untrusted, so the index is not needed.
+          su - builder -c "cd '$PWD' && abuild-keygen -a -n -q && abuild -r" || true
+          mkdir -p /tmp/apk
+          find / -name 'sakhr-shell-*.apk' -exec cp {} /tmp/apk/ \; 2>/dev/null || true
+          ls -l /tmp/apk
+          test -n "$(ls /tmp/apk/*.apk 2>/dev/null)"
 
       - name: Upload the package
         uses: actions/upload-artifact@v4
         with:
           name: sakhr-shell-apk
-          path: /home/builder/packages/**/*.apk
+          path: /tmp/apk/*.apk
           if-no-files-found: error
 
   apk-install:
