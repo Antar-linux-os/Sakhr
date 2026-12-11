@@ -2,7 +2,9 @@ name: build
 
 on:
   push:
-    branches: ['work/**']
+    # The trunk is the branch the package and the walkthrough live on, so it is
+    # built on every push, not only on the feature branches.
+    branches: ['main', 'work/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -306,3 +308,30 @@ jobs:
         run: |
           apk add --no-cache busybox
           ./tools/measure.sh | tee measure.txt
+
+  keys:
+    name: Shortcut probe (X11)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt6 and the X tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools \
+            libgl1-mesa-dev libxkbcommon-dev libx11-dev fonts-noto-core \
+            openbox xvfb xdotool xterm x11-utils x11-xkb-utils
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      # A shortcut that is only written down is not parity: the probe drives
+      # the real keys and fails the job when one of them does nothing.
+      - name: Probe the shortcuts
+        env:
+          SAKHR_SHELL: build/src/sakhr-shell
+        run: tools/keys-probe.sh

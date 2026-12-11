@@ -42,5 +42,30 @@
     <keybind key="Super_L">
       <action name="Execute" command="sakhr-shell --toggle-menu" />
     </keybind>
+    <!-- The rows the shell owns go back to the shell over its socket; the rest
+         are compositor actions. Both lists follow docs/shortcuts.md. -->
+    <keybind key="W-e"><action name="Execute" command="sakhr-shell --command win-e" /></keybind>
+    <keybind key="W-s"><action name="Execute" command="sakhr-shell --command win-s" /></keybind>
+    <keybind key="W-i"><action name="Execute" command="sakhr-shell --command win-i" /></keybind>
+    <keybind key="W-a"><action name="Execute" command="sakhr-shell --command win-a" /></keybind>
+    <keybind key="W-x"><action name="Execute" command="sakhr-shell --command win-x" /></keybind>
+    <keybind key="W-l"><action name="Execute" command="sakhr-shell --command win-l" /></keybind>
+    <keybind key="W-space"><action name="Execute" command="sakhr-shell --command lang-win-space" /></keybind>
+    <keybind key="W-1"><action name="Execute" command="sakhr-shell --command win-1" /></keybind>
+    <keybind key="W-2"><action name="Execute" command="sakhr-shell --command win-2" /></keybind>
+    <keybind key="W-3"><action name="Execute" command="sakhr-shell --command win-3" /></keybind>
+    <keybind key="W-4"><action name="Execute" command="sakhr-shell --command win-4" /></keybind>
+    <keybind key="W-5"><action name="Execute" command="sakhr-shell --command win-5" /></keybind>
+    <keybind key="W-6"><action name="Execute" command="sakhr-shell --command win-6" /></keybind>
+    <keybind key="W-7"><action name="Execute" command="sakhr-shell --command win-7" /></keybind>
+    <keybind key="W-8"><action name="Execute" command="sakhr-shell --command win-8" /></keybind>
+    <keybind key="W-9"><action name="Execute" command="sakhr-shell --command win-9" /></keybind>
+    <keybind key="A-Tab"><action name="NextWindow" /></keybind>
+    <keybind key="A-F4"><action name="Close" /></keybind>
+    <keybind key="W-Left"><action name="SnapToEdge" direction="left" /></keybind>
+    <keybind key="W-Right"><action name="SnapToEdge" direction="right" /></keybind>
+    <keybind key="W-Up"><action name="ToggleMaximize" /></keybind>
+    <keybind key="W-Down"><action name="Iconify" /></keybind>
+    <keybind key="W-d"><action name="ToggleShowDesktop" /></keybind>
   </keyboard>
 </labwc_config>

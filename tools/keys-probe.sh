@@ -1,0 +1,211 @@
+#!/bin/sh
+# The shortcut probe. It drives a real X session, sends the real key
+# combinations, and checks what happened: the menu window appears, the window
+# moves, the layout changes. A row that is written down but does not work is a
+# FAIL here, and a FAIL makes CI red.
+#
+#   tools/keys-probe.sh                    # uses sakhr-shell from PATH
+#   SAKHR_SHELL=build/src/sakhr-shell tools/keys-probe.sh
+#
+# Prints one line per row of docs/shortcuts.md and exits non-zero if any row
+# that claims to work does not.
+set -u
+
+SAKHR_SHELL="${SAKHR_SHELL:-sakhr-shell}"
+DISPLAY_NUM="${SAKHR_PROBE_DISPLAY:-:98}"
+WORK="${TMPDIR:-/tmp}/sakhr-probe-$$"
+FAILS=0
+ROWS=0
+
+mkdir -p "$WORK"
+cleanup() {
+    [ -n "${SHELL_PID:-}" ] && kill "$SHELL_PID" 2>/dev/null
+    pkill -f "Xvfb $DISPLAY_NUM" 2>/dev/null
+    pkill -f "openbox --config-file" 2>/dev/null
+    pkill -f "xterm -title sakhr-probe" 2>/dev/null
+    rm -rf "$WORK"
+}
+trap cleanup EXIT INT TERM
+
+pass() { ROWS=$((ROWS + 1)); echo "PASS  $1  $2"; }
+fail() { ROWS=$((ROWS + 1)); FAILS=$((FAILS + 1)); echo "FAIL  $1  $2"; }
+skip() { ROWS=$((ROWS + 1)); echo "SKIP  $1  $2"; }
+
+shell_windows() {
+    xdotool search --class sakhr-shell 2>/dev/null | wc -l
+}
+
+xterm_windows() {
+    xdotool search --class XTerm 2>/dev/null | wc -l
+}
+
+log_has() {
+    grep -q -- "$1" "$WORK/shell.log"
+}
+
+# --- the session -----------------------------------------------------------
+Xvfb "$DISPLAY_NUM" -screen 0 1024x768x24 >"$WORK/xvfb.log" 2>&1 &
+sleep 2
+export DISPLAY="$DISPLAY_NUM"
+
+mkdir -p "$WORK/openbox"
+cp "$(dirname "$0")/../data/openbox/rc.xml" "$WORK/openbox/rc.xml"
+openbox --config-file "$WORK/openbox/rc.xml" >"$WORK/openbox.log" 2>&1 &
+sleep 2
+
+# Two layouts and the XKB toggles the table promises.
+setxkbmap -layout us,ara -option grp:alt_shift_toggle,grp:ctrl_shift_toggle 2>/dev/null || true
+
+"$SAKHR_SHELL" >"$WORK/shell.log" 2>&1 &
+SHELL_PID=$!
+sleep 3
+
+if ! kill -0 "$SHELL_PID" 2>/dev/null; then
+    echo "the shell did not stay up:"; cat "$WORK/shell.log"; exit 1
+fi
+
+BASE=$(shell_windows)
+xterm -title sakhr-probe-one -geometry 40x10+40+40 -e sleep 600 >/dev/null 2>&1 &
+sleep 2
+xterm -title sakhr-probe-two -geometry 40x10+400+40 -e sleep 600 >/dev/null 2>&1 &
+sleep 2
+
+# --- rows ------------------------------------------------------------------
+# 1 and 2: the Windows key on its own opens and closes the menu.
+xdotool key --clearmodifiers Super_L; sleep 1
+NOW=$(shell_windows)
+[ "$NOW" -gt "$BASE" ] && pass "win" "menu opened ($BASE -> $NOW shell windows)" \
+    || fail "win" "no new shell window after Super ($BASE -> $NOW)"
+
+xdotool key --clearmodifiers Super_L; sleep 1
+NOW2=$(shell_windows)
+[ "$NOW2" -le "$BASE" ] && pass "win-again" "menu closed ($NOW -> $NOW2)" \
+    || fail "win-again" "menu stayed open ($NOW -> $NOW2)"
+
+# 3: a combo closes the menu before it runs.
+xdotool key --clearmodifiers Super_L; sleep 1
+xdotool key --clearmodifiers super+a; sleep 1
+if log_has "shortcut win-a -> toggle-quick"; then
+    pass "win-combo-cancels" "the combo ran after the menu closed"
+else
+    fail "win-combo-cancels" "the combo did not reach the shell"
+fi
+xdotool key --clearmodifiers super+a; sleep 1
+
+# 4, 6, 8, 9: the shell dispatches them; the applications themselves are not
+# built yet, which the table says.
+for row in "win-e:launch:sakhr-filemanager" "win-i:launch:sakhr-settings" "win-x:tools-menu" "win-l:lock"; do
+    id=${row%%:*}
+    cmd=${row#*:}
+    xdotool key --clearmodifiers "super+$(echo "$id" | cut -d- -f2)"; sleep 1
+    if log_has "shortcut $id -> $cmd"; then
+        pass "$id" "dispatched ($cmd)"
+    else
+        fail "$id" "the shell never saw it"
+    fi
+done
+
+# 5: the search box takes the focus.
+xdotool key --clearmodifiers super+s; sleep 1
+if log_has "shortcut win-s -> focus-search"; then
+    pass "win-s" "search focused"
+else
+    fail "win-s" "the shell never saw it"
+fi
+xdotool key --clearmodifiers Escape; sleep 1
+
+# 7: quick settings open.
+BEFORE_Q=$(shell_windows)
+xdotool key --clearmodifiers super+a; sleep 1
+AFTER_Q=$(shell_windows)
+[ "$AFTER_Q" -gt "$BEFORE_Q" ] && pass "win-a" "quick settings opened ($BEFORE_Q -> $AFTER_Q)" \
+    || fail "win-a" "no new shell window ($BEFORE_Q -> $AFTER_Q)"
+xdotool key --clearmodifiers super+a; sleep 1
+
+# 10: the digits.
+DIGIT_OK=1
+for n in 1 2 3 4 5 6 7 8 9; do
+    xdotool key --clearmodifiers "super+$n"; sleep 0.3
+    log_has "shortcut win-$n -> task:$n" || DIGIT_OK=0
+done
+[ "$DIGIT_OK" -eq 1 ] && pass "win-1..9" "all nine dispatched" \
+    || fail "win-1..9" "at least one digit did not reach the shell"
+
+# 11, 12: the XKB toggles are in the map.
+for row in "lang-alt-shift:grp:alt_shift_toggle" "lang-ctrl-shift:grp:ctrl_shift_toggle"; do
+    id=${row%%:*}
+    opt=${row#*:}
+    if setxkbmap -print 2>/dev/null | grep -q -- "$opt"; then
+        pass "$id" "XKB option $opt is active"
+    else
+        fail "$id" "XKB option $opt is not active"
+    fi
+done
+
+# 13: our own layout switch changes the order setxkbmap reports.
+BEFORE_L=$(setxkbmap -query | awk '/^layout:/ {print $2}')
+xdotool key --clearmodifiers super+space; sleep 1
+AFTER_L=$(setxkbmap -query | awk '/^layout:/ {print $2}')
+if [ -n "$BEFORE_L" ] && [ "$BEFORE_L" != "$AFTER_L" ]; then
+    pass "lang-win-space" "layout $BEFORE_L -> $AFTER_L"
+else
+    fail "lang-win-space" "layout unchanged ($BEFORE_L -> $AFTER_L)"
+fi
+
+# 14: Alt+Tab moves the focus.
+FIRST=$(xdotool getactivewindow 2>/dev/null || echo 0)
+xdotool key --clearmodifiers alt+Tab; sleep 1
+SECOND=$(xdotool getactivewindow 2>/dev/null || echo 0)
+[ -n "$FIRST" ] && [ -n "$SECOND" ] && [ "$FIRST" != "$SECOND" ] \
+    && pass "alt-tab" "focus moved" || fail "alt-tab" "focus did not move"
+
+# 16-19: snap and maximise change the geometry.
+xdotool windowactivate "$(xdotool search --class XTerm | head -1)" 2>/dev/null; sleep 1
+WIN=$(xdotool getactivewindow 2>/dev/null || echo 0)
+if [ "$WIN" != "0" ]; then
+    geo() { xdotool getwindowgeometry "$WIN" | awk '/Geometry/ {print $2}'; }
+    xdotool key --clearmodifiers super+Left; sleep 1; LEFT=$(geo)
+    xdotool key --clearmodifiers super+Right; sleep 1; RIGHT=$(geo)
+    xdotool key --clearmodifiers super+Up; sleep 1; UP=$(geo)
+    xdotool key --clearmodifiers super+Down; sleep 1; DOWN=$(geo)
+    [ "$LEFT" != "$RIGHT" ] && pass "win-left" "geometry $LEFT" || fail "win-left" "geometry did not change"
+    [ "$RIGHT" != "$LEFT" ] && pass "win-right" "geometry $RIGHT" || fail "win-right" "geometry did not change"
+    [ "$UP" = "1024x768" ] && pass "win-up" "maximised to $UP" || fail "win-up" "geometry $UP"
+    [ "$DOWN" != "$UP" ] && pass "win-down" "restored to $DOWN" || fail "win-down" "still $DOWN"
+else
+    fail "win-left" "no test window to move"; fail "win-right" "no test window"
+    fail "win-up" "no test window"; fail "win-down" "no test window"
+fi
+
+# 15: Alt+F4 closes the focused window.
+BEFORE_X=$(xterm_windows)
+xdotool key --clearmodifiers alt+F4; sleep 2
+AFTER_X=$(xterm_windows)
+[ "$AFTER_X" -lt "$BEFORE_X" ] && pass "alt-f4" "window closed ($BEFORE_X -> $AFTER_X)" \
+    || fail "alt-f4" "window stayed ($BEFORE_X -> $AFTER_X)"
+
+# 20: show the desktop and come back.
+SURVIVOR=$(xdotool search --class XTerm | head -1)
+xdotool key --clearmodifiers super+d; sleep 1
+STATE=$(xwininfo -id "$SURVIVOR" 2>/dev/null | awk -F': ' '/Map State/ {print $2}')
+xdotool key --clearmodifiers super+d; sleep 1
+[ "$STATE" = "IsUnMapped" ] && pass "win-d" "desktop shown" || fail "win-d" "map state $STATE"
+
+# 21-24: rows with no equivalent are skipped by name, not hidden.
+for id in win-tab win-shift-s win-v win-p; do
+    skip "$id" "no equivalent in this release (docs/shortcuts.md)"
+done
+
+# --- the table and reality agree ------------------------------------------
+DUMP=$("$SAKHR_SHELL" --shortcuts-dump)
+BROKEN=$(printf '%s\n' "$DUMP" | awk -F'\t' '$5 == "bound" && $7 != "target-ok" {print $1}')
+if [ -z "$BROKEN" ]; then
+    pass "no-dead-bindings" "every bound row points at something that exists"
+else
+    fail "no-dead-bindings" "bound rows with a missing target: $BROKEN"
+fi
+
+echo
+echo "rows: $ROWS  failures: $FAILS"
+[ "$FAILS" -eq 0 ] || exit 1
+exit 0
