@@ -38,13 +38,15 @@
 
 **اختبار أي حد يشغّله:** `tools/keys-probe.sh` بيطبع 20 صف وبيخرج بصفر بس لما كلهم PASS، وبيعرض مدة فتح القائمة (المتوسط لازم أقل من 50 مللي). ولقطة للجدول في `docs/screenshots/`.
 
-### الأسبوع ٣ — 28 ديسمبر – 3 يناير: مدير الملفات، أول شريحة
+### الأسبوع ٣ — 28 ديسمبر – 3 يناير: مدير الملفات، إقفال الفجوات
 
-**اللي بيطلع:** `sakhr-files` في `src/apps/filemanager/`، فوق `libfm-qt` ومعتمد على `sakhr_core` بس (مش على البانل): سايدبار، breadcrumb، تبويبات، نسخ ونقل وإعادة تسمية وحذف لسلة المحذوفات مع حوار تعارض، وبيتفتح من Win+E ومن أيقونة سطح المكتب.
+**حالة البداية:** الشريحة الأولى خلصت قبل ميعادها على فرع `work/fm-slice` (كوميت `fcef4c43`): الـ workflow-ين في الـ CI أخضرين، والـ `selftest` فيه 31 فحص بيشتغل بضغطات مفاتيح حقيقية، وأربع لقطات في `docs/screenshots/fm-01..04`. اللي ناقص وبيتشتغل عليه دلوقتي: التبويبات، والسحب والإفلات على مجلدات فرعية، والأقراص والوسائط الحقيقية وتركيبها، ومدخلات قائمة الكليك يمين اللي بتيجي من المحرك.
 
-**فين:** `src/apps/filemanager/` · `CMakeLists.txt` · `packaging/apk/APKBUILD` (تبعية `libfm-qt`)
+**اللي بيطلع:** `sakhr-filemanager` في `src/apps/filemanager/` (فوق `libfm-qt`، ومعتمد على `sakhr_core` بس ومش على البانل)، وفيه سايدبار، **وخانة مسار بتتكتب بالإيد زي الرسمة (مش breadcrumb)**، والتبويبات، والسحب والإفلات على مجلد فرعي، والأقراص والتركيب، وقائمة الكليك يمين، وبيتفتح من Win+E ومن أيقونة سطح المكتب.
 
-**اختبار أي حد يشغّله:** `sakhr-files --selftest` بيعمل شجرة مؤقتة (10 ملفات و2 مجلد)، بينسخ مجلد، وينقل ملف، ويحذف ملف للسلة، وبيتأكد من الحالة النهائية ومن إن الملف بقى في السلة، ويطبع PASS ويخرج بصفر. ولقطة للنافذة 1024×768 بالعربي.
+**فين:** `src/apps/filemanager/` · `.github/workflows/filemanager.yml` · `CMakeLists.txt` · `packaging/apk/APKBUILD` (تبعية `libfm-qt`)
+
+**اختبار أي حد يشغّله:** `sakhr-filemanager --selftest /tmp/fm-check` بيشغّل الـ31 فحص ويطبع النتيجة ويخرج بصفر، و`tools/filemanager-frames.sh` بيطلع أربع صور 1024×768 في `docs/screenshots/`.
 
 ### الأسبوع ٤ — 4–10 يناير: الإعدادات، «عن صخر»، وجولة الشكل، وكشف النضج
 
@@ -111,13 +113,15 @@ The goal is not to finish Windows parity in four weeks, which is impossible. The
 
 **Stranger test:** `tools/keys-probe.sh` prints 20 rows and exits 0 only when every row is PASS, and reports menu-open latency (median under 50 ms). A screenshot of the table goes to `docs/screenshots/`.
 
-### Week 3 — 28 December - 3 January: the file manager, first slice
+### Week 3 — 28 December - 3 January: the file manager, closing the gaps
 
-**Ships:** `sakhr-files` in `src/apps/filemanager/`, on `libfm-qt` and depending on `sakhr_core` only (never on the panel): sidebar, breadcrumb, tabs, copy, move, rename and delete-to-trash with a conflict dialog, opened from Win+E and from the desktop icon.
+**Starting point:** the first slice landed ahead of schedule on `work/fm-slice` (commit `fcef4c43`): both CI workflows are green, the `selftest` runs 31 checks with real key presses, and four frames sit in `docs/screenshots/fm-01..04`. Still open and being worked now: tabs, drag and drop onto subfolders, real volumes and mounting, and the engine's context-menu entries.
 
-**Where:** `src/apps/filemanager/` · `CMakeLists.txt` · `packaging/apk/APKBUILD` (the `libfm-qt` dependency)
+**Ships:** `sakhr-filemanager` in `src/apps/filemanager/` (on `libfm-qt`, depending on `sakhr_core` only, never on the panel), with a sidebar, **a typeable path field as the concept draws it, not a breadcrumb trail**, tabs, drag and drop onto a subfolder, volumes and mounting, the context menu, and opening from Win+E and from the desktop icon.
 
-**Stranger test:** `sakhr-files --selftest` builds a temporary tree (10 files, 2 folders), copies a folder, moves a file, trashes a file, asserts the resulting tree and the trash entry, prints PASS and exits 0. Plus a 1024×768 screenshot of the window in Arabic.
+**Where:** `src/apps/filemanager/` · `.github/workflows/filemanager.yml` · `CMakeLists.txt` · `packaging/apk/APKBUILD` (the `libfm-qt` dependency)
+
+**Stranger test:** `sakhr-filemanager --selftest /tmp/fm-check` runs the 31 checks, prints the result and exits 0, and `tools/filemanager-frames.sh` writes four 1024×768 frames into `docs/screenshots/`.
 
 ### Week 4 — 4-10 January: Settings, About, the walkthrough, the maturity scorecard
 
