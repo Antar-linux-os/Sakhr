@@ -45,16 +45,26 @@ check both.
 Sakhr draws its own windows; every other window on the machine is decorated by
 the window manager. So that frame comes from us as data, not code: one
 openbox-3 theme in `data/themes/Sakhr/openbox-3/` that both labwc (Wayland) and
-openbox (X11) read, in the shell's grey palette, with the Windows button set at
-the left end of the title bar (`titleLayout NMCL`), the title right-aligned, and
-an active and an inactive pair. The buttons are xbm masks, coloured per state
-from `themerc`.
+openbox (X11) read, in the shell's grey palette, with the concept's three dots
+at the left end of the title bar (`titleLayout NMCL`), the title right-aligned,
+and an active and an inactive pair. The three dots are identical 12x12 rounded
+square xbm masks, minimise, maximise and close from left to right, coloured per
+state from `themerc`.
 
 The session files put it in force: `data/sakhr-session` starts labwc with
 `data/labwc` as its config and openbox with `data/openbox/rc.xml`, so the theme
 and the Super binding are the session's without touching the user's own files.
 `tools/check-assets.py` checks the theme keys, the masks and both configs, and
 the workflow also renders a real decorated window under openbox.
+
+## The wallpaper and the start button
+
+Both are one picture, `data/wallpaper.jpg`, loaded at runtime through
+`core/assets.cpp`: it is a file so it can be replaced without a rebuild, and
+`SAKHR_WALLPAPER` overrides the path outright. The desktop fills itself with the
+picture's own corner colour and draws the emblem centred at 72% of the screen
+height, so the emblem sits on its field with no seam; the panel's start button
+is the same picture at 34 px. Neither is drawn in code, which is the point.
 
 ## The Super key
 

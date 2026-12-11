@@ -29,9 +29,10 @@ option(SAKHR_BUILD_APPS "Reserve the build slot for the bundled applications" ON
 # `sakhr-shell --toggle-menu` instead (see data/labwc/rc.xml).
 find_package(X11 QUIET)
 
+include(GNUInstallDirs)
+
 add_subdirectory(src)
 
-include(GNUInstallDirs)
 install(TARGETS sakhr-shell RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES data/sakhr.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/wayland-sessions)
 install(PROGRAMS data/sakhr-session DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -46,3 +47,7 @@ install(DIRECTORY data/labwc DESTINATION ${CMAKE_INSTALL_DATADIR}/sakhr/session)
 install(FILES data/openbox/rc.xml
         DESTINATION ${CMAKE_INSTALL_DATADIR}/sakhr/session
         RENAME openbox-rc.xml)
+
+# The wallpaper and the start button are one picture, and it is a file so it can
+# be swapped for another without rebuilding.
+install(FILES data/wallpaper.jpg DESTINATION ${CMAKE_INSTALL_DATADIR}/sakhr)

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QPixmap>
 #include <QString>
 #include <QWidget>
 
@@ -35,6 +36,7 @@ private:
 
     SettingsStore *m_settings = nullptr;
     QTimer *m_clockTimer = nullptr;
+    QPixmap m_emblem;
 };
 
 } // namespace sakhr

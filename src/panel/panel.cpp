@@ -9,6 +9,7 @@
 #include <QTime>
 #include <QTimer>
 
+#include "core/assets.h"
 #include "core/glyphs.h"
 #include "core/settingsstore.h"
 #include "core/theme.h"
@@ -31,6 +32,11 @@ Panel::Panel(SettingsStore *settings, QWidget *parent)
     setAttribute(Qt::WA_TranslucentBackground);
     setLayoutDirection(Qt::RightToLeft);
     setCursor(Qt::ArrowCursor);
+
+    // The start button is the shell's emblem, the same picture as the wallpaper.
+    const assets::Image picture = assets::wallpaper();
+    if (!picture.isNull())
+        m_emblem = picture.pixmap.scaled(34, 34, Qt::KeepAspectRatio, Qt::SmoothTransformation);
 
     m_clockTimer = new QTimer(this);
     connect(m_clockTimer, &QTimer::timeout, this, qOverload<>(&QWidget::update));
@@ -117,10 +123,15 @@ void Panel::paintEvent(QPaintEvent *)
 
     // Start button.
     painter.setPen(Qt::NoPen);
-    painter.setBrush(theme::tile());
     const qreal startX = w - 48;
-    painter.drawEllipse(QRectF(startX, 5, 34, 34));
-    paintGlyph(painter, Glyph::Palm, QRectF(startX + 7, 12, 20, 20), QColor(222, 224, 226));
+    if (!m_emblem.isNull()) {
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        painter.drawPixmap(QRectF(startX, 5, 34, 34), m_emblem, m_emblem.rect());
+    } else {
+        painter.setBrush(theme::tile());
+        painter.drawEllipse(QRectF(startX, 5, 34, 34));
+        paintGlyph(painter, Glyph::Palm, QRectF(startX + 7, 12, 20, 20), QColor(222, 224, 226));
+    }
 }
 
 void Panel::mouseReleaseEvent(QMouseEvent *event)

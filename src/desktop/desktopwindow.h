@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QPixmap>
 #include <QWidget>
 
 namespace sakhr {
@@ -29,8 +30,11 @@ protected:
 
 private:
     void placeColumn();
+    void reloadWallpaper();
 
     IconColumn *m_column = nullptr;
+    QPixmap m_wallpaper;
+    QColor m_wallpaperBackground;
 };
 
 } // namespace sakhr
