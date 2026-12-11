@@ -1,5 +1,7 @@
 #include "startmenu/startmenu.h"
 
+#include <QKeyEvent>
+
 #include <QCoreApplication>
 #include <QEnterEvent>
 #include <QFont>
@@ -195,6 +197,18 @@ void StartMenu::buildUi()
         buttons->addWidget(button);
     }
     column->addLayout(buttons);
+}
+
+void StartMenu::keyPressEvent(QKeyEvent *event)
+{
+    const bool superKey = event->key() == Qt::Key_Super_L || event->key() == Qt::Key_Super_R
+        || event->key() == Qt::Key_Meta;
+    if (superKey) {
+        hide();
+        event->accept();
+        return;
+    }
+    QWidget::keyPressEvent(event);
 }
 
 void StartMenu::refreshStyle()

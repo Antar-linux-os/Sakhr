@@ -19,6 +19,9 @@ jobs:
 
       - name: Install Qt6 and the toolchain
         run: |
+          # The runner image ships a Microsoft apt source that has started
+          # returning 403 and fails the whole update; nothing here needs it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft* /etc/apt/sources.list.d/azure*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build \
@@ -155,6 +158,14 @@ jobs:
           DISPLAY=:99 import -window root shot-launch.png
           test -s shot-launch.png
           echo "launcher ok: the entry resolved, started detached, and its window is on screen"
+
+          # Close what this step started. A background X client that outlives
+          # the script keeps the step's output pipe open, and the runner then
+          # waits for it instead of ending the step.
+          pkill -f "xterm -title" 2>/dev/null || true
+          pkill -f "openbox" 2>/dev/null || true
+          pkill -f "Xvfb :99" 2>/dev/null || true
+          sleep 1
 
       - name: Measure the shell
         env:
@@ -308,3 +319,31 @@ jobs:
         run: |
           apk add --no-cache busybox
           ./tools/measure.sh | tee measure.txt
+
+  keys:
+    name: Shortcut probe (X11)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt6 and the X tools
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft* /etc/apt/sources.list.d/azure*
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools \
+            libgl1-mesa-dev libxkbcommon-dev libx11-dev fonts-noto-core \
+            openbox xvfb xdotool xterm x11-utils x11-xkb-utils
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      # A shortcut that is only written down is not parity: the probe drives
+      # the real keys and fails the job when one of them does nothing.
+      - name: Probe the shortcuts
+        env:
+          SAKHR_SHELL: build/src/sakhr-shell
+        run: timeout 900 tools/keys-probe.sh

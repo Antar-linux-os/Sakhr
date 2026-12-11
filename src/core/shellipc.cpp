@@ -40,6 +40,13 @@ bool ShellIpc::listen()
             connect(socket, &QLocalSocket::disconnected, socket, &QLocalSocket::deleteLater);
             connect(socket, &QLocalSocket::readyRead, this, [this, socket]() {
                 const QString command = QString::fromUtf8(socket->readAll()).trimmed();
+                if (command == QLatin1String("state")) {
+                    const QString state = m_stateProvider ? m_stateProvider() : QString();
+                    socket->write(state.toUtf8());
+                    socket->flush();
+                    socket->disconnectFromServer();
+                    return;
+                }
                 if (!command.isEmpty())
                     emit commandReceived(command);
                 socket->write("ok");
@@ -48,6 +55,28 @@ bool ShellIpc::listen()
             });
         }
     });
+    return true;
+}
+
+void ShellIpc::setStateProvider(std::function<QString()> provider)
+{
+    m_stateProvider = std::move(provider);
+}
+
+bool ShellIpc::queryState(QString *state, int timeoutMs)
+{
+    QLocalSocket socket;
+    socket.connectToServer(QString::fromLatin1(kSocketName));
+    if (!socket.waitForConnected(timeoutMs))
+        return false;
+    socket.write("state");
+    socket.flush();
+    socket.waitForBytesWritten(timeoutMs);
+    if (!socket.waitForReadyRead(timeoutMs))
+        return false;
+    if (state)
+        *state = QString::fromUtf8(socket.readAll()).trimmed();
+    socket.disconnectFromServer();
     return true;
 }
 

@@ -5,11 +5,14 @@
 #include <QGuiApplication>
 #include <QImage>
 #include <QPainter>
+#include <QProcess>
 #include <QScreen>
+#include <QStandardPaths>
 #include <QTextStream>
 #include <QVector>
 
 #include "core/launcher.h"
+#include "core/shortcuts.h"
 #include "core/settingsstore.h"
 #include "core/shellipc.h"
 #include "core/superkeygrab.h"
@@ -53,6 +56,39 @@ QImage composeFrame(const QSize &size, DesktopWindow &desktop, Panel &panel,
     painter.drawPixmap(panel.pos(), panel.grab());
     painter.end();
     return frame;
+}
+
+// The keyboard has more than one layout: swap their order and let the X server
+// apply it, which is what setxkbmap -query then reports.
+void cycleKeyboardLayout()
+{
+    QProcess query;
+    query.start(QStringLiteral("setxkbmap"), {QStringLiteral("-query")});
+    if (!query.waitForFinished(1500)) {
+        qWarning("sakhr-shell: setxkbmap -query did not answer");
+        return;
+    }
+    const QString output = QString::fromUtf8(query.readAllStandardOutput());
+    QString layout;
+    for (const QString &line : output.split(QLatin1Char('\n'))) {
+        if (line.startsWith(QLatin1String("layout:")))
+            layout = line.mid(7).trimmed();
+    }
+    if (layout.isEmpty()) {
+        qWarning("sakhr-shell: no keyboard layout to switch");
+        return;
+    }
+    QStringList parts = layout.split(QLatin1Char(','));
+    if (parts.size() > 1) {
+        const QString first = parts.takeFirst();
+        parts.append(first);
+    }
+    const QString next = parts.join(QLatin1Char(','));
+    if (QProcess::execute(QStringLiteral("setxkbmap"), {QStringLiteral("-layout"), next}) != 0) {
+        qWarning("sakhr-shell: setxkbmap refused the layout %s", qUtf8Printable(next));
+        return;
+    }
+    qInfo("sakhr-shell: keyboard layout -> %s", qUtf8Printable(next));
 }
 
 // --version, --help and --screenshot must work with no display attached: a
@@ -109,6 +145,16 @@ int main(int argc, char *argv[])
     const QCommandLineOption withQuick(
         QStringLiteral("with-quick"),
         QStringLiteral("Open the quick settings before capturing."));
+    const QCommandLineOption stateOption(
+        QStringLiteral("state"),
+        QStringLiteral("Print what the running shell is showing, then exit."));
+    const QCommandLineOption commandOption(
+        QStringLiteral("command"),
+        QStringLiteral("Ask the running shell to run one shortcut id, then exit."),
+        QStringLiteral("id"));
+    const QCommandLineOption shortcutsDump(
+        QStringLiteral("shortcuts-dump"),
+        QStringLiteral("Print the shortcut table as TSV, with the resolved action, and exit."));
     const QCommandLineOption launchDryRun(
         QStringLiteral("launch-dry-run"),
         QStringLiteral("Print the command an application resolves to and exit. The build uses it."),
@@ -125,6 +171,9 @@ int main(int argc, char *argv[])
 
     parser.addOption(toggleMenu);
     parser.addOption(launchDryRun);
+    parser.addOption(commandOption);
+    parser.addOption(stateOption);
+    parser.addOption(shortcutsDump);
     parser.addOption(launchOption);
     parser.addOption(toggleQuick);
     parser.addOption(screenshot);
@@ -153,6 +202,42 @@ int main(int argc, char *argv[])
         const LaunchResult result = Launcher::launchApplication(parser.value(launchOption));
         if (!result.ok) {
             QTextStream(stderr) << "sakhr-shell: " << result.error << Qt::endl;
+            return 1;
+        }
+        return 0;
+    }
+
+    if (parser.isSet(shortcutsDump)) {
+        QTextStream out(stdout);
+        for (const Shortcut &shortcut : Shortcuts::all()) {
+            const QString command = Shortcuts::commandFor(shortcut.id);
+            QString targetState = QStringLiteral("target-ok");
+            if (command.startsWith(QLatin1String("launch:"))) {
+                const QString target = command.mid(7);
+                if (QStandardPaths::findExecutable(target).isEmpty())
+                    targetState = QStringLiteral("target-missing");
+            }
+            out << shortcut.id << '\t' << shortcut.keys << '\t' << shortcut.action << '\t'
+                << shortcut.owner << '\t' << shortcut.state << '\t' << command << '\t'
+                << targetState << Qt::endl;
+        }
+        return 0;
+    }
+
+    if (parser.isSet(stateOption)) {
+        QString state;
+        if (!ShellIpc::queryState(&state)) {
+            qWarning("sakhr-shell: no running shell answered; is the session up?");
+            return 1;
+        }
+        QTextStream(stdout) << state << Qt::endl;
+        return 0;
+    }
+
+    if (parser.isSet(commandOption)) {
+        const QString command = QStringLiteral("shortcut:") + parser.value(commandOption);
+        if (!ShellIpc::sendCommand(command)) {
+            qWarning("sakhr-shell: no running shell answered; is the session up?");
             return 1;
         }
         return 0;
@@ -212,11 +297,61 @@ int main(int argc, char *argv[])
 
     QObject::connect(&panel, &Panel::startButtonClicked, &menu, toggleMenuPopup);
     QObject::connect(&panel, &Panel::quickSettingsRequested, &quick, toggleQuickPopup);
+    // One place turns a shortcut id into an action: the Super grab, the IPC
+    // command the compositor calls, and the probe all land here.
+    auto runShortcut = [&](const QString &id) {
+        // Windows opens the menu on the press and cancels it when a combo
+        // follows, so a combo closes the menu before it runs.
+        if (id != QLatin1String("win") && id != QLatin1String("win-again") && menu.isVisible())
+            menu.hide();
+
+        const QString command = Shortcuts::commandFor(id);
+        qInfo("sakhr-shell: shortcut %s -> %s", qUtf8Printable(id), qUtf8Printable(command));
+
+        if (command == QLatin1String("toggle-menu")) {
+            toggleMenuPopup();
+        } else if (command == QLatin1String("toggle-quick")) {
+            toggleQuickPopup();
+        } else if (command == QLatin1String("focus-search")) {
+            if (!menu.isVisible())
+                menu.popUp(panel.geometry(), menuRightEdge);
+            menu.focusSearch();
+        } else if (command == QLatin1String("next-layout")) {
+            cycleKeyboardLayout();
+        } else if (command.startsWith(QLatin1String("launch:"))) {
+            const QString target = command.mid(7);
+            const LaunchResult result = Launcher::launchApplication(target);
+            if (!result.ok)
+                qWarning("sakhr-shell: %s did not start: %s", qUtf8Printable(target),
+                         qUtf8Printable(result.error));
+        } else if (command.startsWith(QLatin1String("task:"))) {
+            qInfo("sakhr-shell: pinned task %s has no entry yet", qUtf8Printable(command.mid(5)));
+        } else if (command == QLatin1String("lock")) {
+            qInfo("sakhr-shell: lock is not wired to logind yet");
+        } else if (command == QLatin1String("screenshot")) {
+            qInfo("sakhr-shell: the screenshot tool is not built yet");
+        } else if (command == QLatin1String("tools-menu")) {
+            qInfo("sakhr-shell: the tools menu is not built yet");
+        } else {
+            qWarning("sakhr-shell: no action for shortcut %s", qUtf8Printable(id));
+        }
+    };
+
+    ipc.setStateProvider([&menu, &quick]() {
+        return QStringLiteral("menu=%1 quick=%2")
+            .arg(menu.isVisible() ? 1 : 0)
+            .arg(quick.isVisible() ? 1 : 0);
+    });
+
     QObject::connect(&ipc, &ShellIpc::commandReceived, &menu, [&](const QString &command) {
-        if (command == QLatin1String("toggle-menu"))
+        if (command.startsWith(QLatin1String("shortcut:")))
+            runShortcut(command.mid(9));
+        else if (command == QLatin1String("toggle-menu"))
             toggleMenuPopup();
         else if (command == QLatin1String("toggle-quick"))
             toggleQuickPopup();
+        else
+            qWarning("sakhr-shell: unknown command %s", qUtf8Printable(command));
     });
     QObject::connect(&menu, &StartMenu::powerActionRequested, &app, [](PowerAction action) {
         // Milestone 2 wires this to logind. Until then it only records the ask.
@@ -242,8 +377,14 @@ int main(int argc, char *argv[])
         const QString platform = QGuiApplication::platformName();
         if (platform.startsWith(QLatin1String("xcb"))) {
             QString error;
-            if (superKey.install(&error))
-                QObject::connect(&superKey, &SuperKeyGrab::superPressed, &menu, toggleMenuPopup);
+            // The session's window manager owns the Windows key; the shell only
+            // takes the combos it does not bind (src/core/superkeygrab.h).
+            if (superKey.install(&error, false)) {
+                QObject::connect(&superKey, &SuperKeyGrab::superPressed, &app,
+                                 [&runShortcut]() { runShortcut(QStringLiteral("win")); });
+                QObject::connect(&superKey, &SuperKeyGrab::shortcutTriggered, &app,
+                                 runShortcut);
+            }
             else
                 qWarning("sakhr-shell: Super key grab unavailable (%s)", qUtf8Printable(error));
         } else {
