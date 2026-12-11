@@ -376,3 +376,10 @@ jobs:
         env:
           SAKHR_SETTINGS: build/src/apps/settings/sakhr-settings
         run: timeout 300 tools/frame-probe.sh
+
+      - name: Upload the frame
+        uses: actions/upload-artifact@v4
+        with:
+          name: frame
+          path: shot-frame.png
+          if-no-files-found: error

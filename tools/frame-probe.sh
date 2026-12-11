@@ -129,6 +129,10 @@ else
     fail "title-right" "$TITLE_RIGHT ink pixels right, $TITLE_LEFT left: the title is not at the right end"
 fi
 
+# Keep the picture: the frame is a visual decision, and the artifact is what
+# the review looks at.
+cp "$WORK/window.png" ./shot-frame.png 2>/dev/null || true
+
 echo
 echo "failures: $FAILS"
 [ "$FAILS" -eq 0 ] || exit 1
