@@ -1,0 +1,4 @@
+#!/bin/sh
+# labwc runs this once the compositor is up, which is the first moment a
+# Wayland client can connect: the shell has to start here, not before.
+sakhr-shell &

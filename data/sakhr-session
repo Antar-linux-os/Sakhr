@@ -1,13 +1,31 @@
 #!/bin/sh
-# The Sakhr session: the shell first, then the distro's window manager on top of
-# it. Sakhr draws the desktop and the panel; it never draws or moves a window.
+# The Sakhr session: the shell plus the distro's window manager. Sakhr draws the
+# desktop and the panel; it never draws or moves a window.
 #
-# Wayland (labwc): the compositor owns global keys, so data/labwc/rc.xml binds
-# Super to `sakhr-shell --toggle-menu`.
-# X11 (openbox): the shell grabs Super itself, and nothing else is needed.
+# Both sessions use the theme in share/themes/Sakhr/openbox-3, so a window wears
+# the same grey frame with the buttons at the left end either way.
+#
+#   Wayland (labwc): the compositor owns global keys, so the Super key comes back
+#   to the shell as `sakhr-shell --toggle-menu` (see labwc/rc.xml). The shell is
+#   started from labwc/autostart, because a Wayland client cannot connect before
+#   the compositor is up.
+#
+#   X11 (openbox): the display is already there, so the shell starts here and
+#   grabs bare Super itself.
 set -e
 
+SAKHR_DATA="${SAKHR_DATA:-/usr/share/sakhr}"
 SAKHR_COMPOSITOR="${SAKHR_COMPOSITOR:-labwc}"
 
-sakhr-shell &
-exec "$SAKHR_COMPOSITOR"
+case "$SAKHR_COMPOSITOR" in
+    openbox)
+        sakhr-shell &
+        exec openbox --config-file "$SAKHR_DATA/session/openbox-rc.xml"
+        ;;
+    labwc)
+        exec labwc -c "$SAKHR_DATA/session/labwc"
+        ;;
+    *)
+        exec "$SAKHR_COMPOSITOR"
+        ;;
+esac

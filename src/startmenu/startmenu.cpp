@@ -189,14 +189,15 @@ void StartMenu::refreshStyle()
     m_body->setStyleSheet(QStringLiteral(
         "#body { background: rgba(30,31,33,%1); border: 1px solid #34383d; border-radius: 14px; }"
         "QLabel { color: #e6e6e6; }"
-        "QLineEdit { background: #2a2c30; border: 1px solid #3a3e44; border-radius: 9px;"
-        "            padding: 7px 10px; color: #e6e6e6; selection-background-color: #3d444b; }"
+        "QLineEdit { background: #2b2e33; border: none; border-radius: 10px;"
+        "            padding: 8px 12px; color: #e6e6e6; selection-background-color: #3d444b; }"
         "QListWidget { background: transparent; border: none; color: #e6e6e6; }"
         "QListWidget::item { padding: 4px 6px; border-radius: 8px; }"
         "QListWidget::item:selected { background: #34383d; }"
-        "QPushButton { background: #2a2c30; border: 1px solid #3a3e44; border-radius: 9px;"
-        "              color: #d8d8d8; padding: 8px 6px; }"
-        "QPushButton:hover { background: #34383d; }")
+        "QPushButton { background: #2b2e33; border: none; border-radius: 10px;"
+        "              color: #e6e6e6; padding: 9px 6px; }"
+        "QPushButton:hover { background: #34383d; }"
+        "QPushButton:pressed { background: #3d444b; }")
                               .arg(alpha));
 }
 

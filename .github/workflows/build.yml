@@ -58,6 +58,27 @@ jobs:
               print(f"{name}: {width}x{height} PNG ok")
           PY
 
+      - name: Check the theme and session data
+        run: python3 tools/check-assets.py
+
+      - name: Render a decorated window (openbox theme check)
+        env:
+          LANG: C.UTF-8
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            openbox xvfb xterm imagemagick
+          export XDG_DATA_DIRS="$PWD/data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+          Xvfb :99 -screen 0 1024x768x24 >/dev/null 2>&1 &
+          sleep 2
+          DISPLAY=:99 openbox --config-file data/openbox/rc.xml >/tmp/openbox.log 2>&1 &
+          sleep 2
+          DISPLAY=:99 xterm -title 'الطرفية — صخر' -geometry 58x11+330+260 >/dev/null 2>&1 &
+          sleep 4
+          DISPLAY=:99 import -window root shot-window.png
+          test -s shot-window.png
+          echo "--- openbox log ---"
+          cat /tmp/openbox.log || true
+
       - name: Upload the binary
         uses: actions/upload-artifact@v4
         with:

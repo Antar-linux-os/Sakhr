@@ -1,16 +1,46 @@
 <?xml version="1.0"?>
 <!--
-  The one binding Sakhr needs from the compositor: the Super (Windows) key opens
-  the start menu. labwc reads a single rc.xml, so merge this <keyboard> block
-  into ~/.config/labwc/rc.xml rather than dropping the file in whole.
+  The Sakhr labwc session. `sakhr-session` starts labwc with this directory as
+  its config (-c), so autostart and this file are the session.
 
-  On Wayland a client cannot grab a global key, which is why the key press comes
-  back to the shell as `sakhr-shell --toggle-menu` over its local socket.
+  The decoration is ours: theme "Sakhr" lives in share/themes/Sakhr/openbox-3,
+  and labwc reads openbox themes, so a window wears the same grey frame here as
+  it does under openbox on X11. titleLayout puts the three buttons at the left
+  end, in the Windows order, with the title to their right.
 -->
-<openbox_config>
+<labwc_config>
+  <core>
+    <decoration>server</decoration>
+  </core>
+
+  <theme>
+    <name>Sakhr</name>
+    <titleLayout>NMCL</titleLayout>
+    <font place="ActiveWindow">
+      <name>Noto Sans Arabic</name>
+      <size>10</size>
+      <weight>normal</weight>
+      <slant>normal</slant>
+    </font>
+    <font place="InactiveWindow">
+      <name>Noto Sans Arabic</name>
+      <size>10</size>
+      <weight>normal</weight>
+      <slant>normal</slant>
+    </font>
+    <font place="MenuItem">
+      <name>Noto Sans Arabic</name>
+      <size>10</size>
+      <weight>normal</weight>
+      <slant>normal</slant>
+    </font>
+  </theme>
+
   <keyboard>
+    <!-- Wayland gives global keys to the compositor, so the Super key comes
+         back to the shell as a command over its local socket. -->
     <keybind key="Super_L">
       <action name="Execute" command="sakhr-shell --toggle-menu" />
     </keybind>
   </keyboard>
-</openbox_config>
+</labwc_config>

@@ -40,6 +40,22 @@ Weak-device mode is the one setting that overrules others: while it is on,
 effects read as off and transparency reads as 0, so nothing has to remember to
 check both.
 
+## Window decorations
+
+Sakhr draws its own windows; every other window on the machine is decorated by
+the window manager. So that frame comes from us as data, not code: one
+openbox-3 theme in `data/themes/Sakhr/openbox-3/` that both labwc (Wayland) and
+openbox (X11) read, in the shell's grey palette, with the Windows button set at
+the left end of the title bar (`titleLayout NMCL`), the title right-aligned, and
+an active and an inactive pair. The buttons are xbm masks, coloured per state
+from `themerc`.
+
+The session files put it in force: `data/sakhr-session` starts labwc with
+`data/labwc` as its config and openbox with `data/openbox/rc.xml`, so the theme
+and the Super binding are the session's without touching the user's own files.
+`tools/check-assets.py` checks the theme keys, the masks and both configs, and
+the workflow also renders a real decorated window under openbox.
+
 ## The Super key
 
 Wayland gives global keys to the compositor, so the shell cannot grab Super

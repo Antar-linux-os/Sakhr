@@ -35,3 +35,14 @@ include(GNUInstallDirs)
 install(TARGETS sakhr-shell RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES data/sakhr.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/wayland-sessions)
 install(PROGRAMS data/sakhr-session DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+# The decoration theme: one openbox-3 theme, read by labwc on Wayland and by
+# openbox on X11, so every window that is not ours still wears our frame.
+install(DIRECTORY data/themes/Sakhr DESTINATION ${CMAKE_INSTALL_DATADIR}/themes)
+
+# The session's own window-manager config, so the theme and the Super binding
+# are in force without editing the user's own files.
+install(DIRECTORY data/labwc DESTINATION ${CMAKE_INSTALL_DATADIR}/sakhr/session)
+install(FILES data/openbox/rc.xml
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/sakhr/session
+        RENAME openbox-rc.xml)
