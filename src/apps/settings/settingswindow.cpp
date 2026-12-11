@@ -225,10 +225,8 @@ SettingsWindow::SettingsWindow(QWidget *parent)
     pages_->addWidget(appearance_);                                       // 1 المظهر
     screen_ = new ScreenPage(pages_);
     pages_->addWidget(screen_);                                           // 2 الشاشة
-    pages_->addWidget(new StubPage(QStringLiteral("الشبكة"), QStringLiteral("الواي فاي والسلك"),
-                                   QStringLiteral("شبكات الواي فاي، وكابل الشبكة، والبروكسي، "
-                                                  "وطيران."),
-                      pages_));                                           // 3 الشبكة
+    network_ = new NetworkPage(pages_);
+    pages_->addWidget(network_);                                          // 3 الشبكة
     pages_->addWidget(new StubPage(QStringLiteral("الحساب"), QStringLiteral("حساب محلي"),
                                    QStringLiteral("الاسم والصورة، وتغيير كلمة السر، والدخول "
                                                   "التلقائي. مفيش حساب سحابي ومفيش مزامنة."),

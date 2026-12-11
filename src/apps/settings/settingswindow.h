@@ -20,6 +20,7 @@ namespace sakhr::settings {
 class AboutPage;
 class AppearancePage;
 class GeneralPage;
+class NetworkPage;
 class ScreenPage;
 
 // The concept's window: the three-dot title bar, the category list on the right
@@ -85,6 +86,7 @@ public:
     GeneralPage *generalPage() const { return general_; }
     AboutPage *aboutPage() const { return about_; }
     ScreenPage *screenPage() const { return screen_; }
+    NetworkPage *networkPage() const { return network_; }
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -100,6 +102,7 @@ private:
     GeneralPage *general_ = nullptr;
     AboutPage *about_ = nullptr;
     ScreenPage *screen_ = nullptr;
+    NetworkPage *network_ = nullptr;
     QString pageTitle_;
 };
 

@@ -50,8 +50,43 @@ JSON
 exit 0
 SH
 chmod +x "$HOME_DIR/bin/wlr-randr"
+
+# And a stand-in NetworkManager for the Wi-Fi list, so the frame shows the
+# networks a real session would list instead of the "no manager" line.
+cat > "$HOME_DIR/bin/nmcli" <<'SH'
+#!/bin/sh
+case "$*" in
+  *"wifi list"*)
+    cat <<'LIST'
+*:Cafe\:Guest:74:WPA2
+:Neighbour:41:WPA2
+LIST
+    ;;
+esac
+exit 0
+SH
+chmod +x "$HOME_DIR/bin/nmcli"
 PATH="$HOME_DIR/bin:$PATH"
 export PATH
+
+# A made-up /sys/class/net and rfkill: one cable that is plugged in, one
+# wireless interface, and two radios that are on. The frame never depends on
+# what the build machine's own hardware happens to be.
+mkdir -p "$HOME_DIR/net/enp1s0" "$HOME_DIR/net/wlan0/wireless" "$HOME_DIR/rfkill/rfkill0" \
+         "$HOME_DIR/rfkill/rfkill1"
+echo up > "$HOME_DIR/net/enp1s0/operstate"
+echo 1 > "$HOME_DIR/net/enp1s0/carrier"
+echo up > "$HOME_DIR/net/wlan0/operstate"
+echo 1 > "$HOME_DIR/net/wlan0/carrier"
+echo wlan > "$HOME_DIR/rfkill/rfkill0/type"
+echo 0 > "$HOME_DIR/rfkill/rfkill0/soft"
+echo bluetooth > "$HOME_DIR/rfkill/rfkill1/type"
+echo 0 > "$HOME_DIR/rfkill/rfkill1/soft"
+: > "$HOME_DIR/rfkill-device"
+SAKHR_NET_ROOT="$HOME_DIR/net"
+SAKHR_RFKILL_ROOT="$HOME_DIR/rfkill"
+SAKHR_RFKILL_DEVICE="$HOME_DIR/rfkill-device"
+export SAKHR_NET_ROOT SAKHR_RFKILL_ROOT SAKHR_RFKILL_DEVICE
 # Offscreen, and no WAYLAND_DISPLAY: Qt would otherwise look for a Wayland
 # plugin this machine does not have.
 QT_QPA_PLATFORM=offscreen

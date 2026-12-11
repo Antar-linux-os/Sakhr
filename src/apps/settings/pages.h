@@ -3,6 +3,7 @@
 #include <QWidget>
 
 #include "core/display.h"
+#include "core/network.h"
 
 class QComboBox;
 class QLabel;
@@ -141,6 +142,41 @@ private:
     QVector<sakhr::display::Output> outputs_;
     sakhr::display::Output output_;
     QString lastModeError_;
+};
+
+// الشبكة: what the kernel says about the interfaces, the distro's manager for
+// the Wi-Fi list, and rfkill for airplane mode. The proxy row is not built yet
+// and says so instead of pretending to hold it.
+class NetworkPage : public SettingsPage
+{
+    Q_OBJECT
+public:
+    explicit NetworkPage(QWidget *parent = nullptr);
+
+    QString backendName() const { return backendTool_; }
+    int wifiCount() const { return networks_.size(); }
+    QString wifiSummary() const;
+    // Joins the network at `index`. The passphrase goes in on stdin. False, with
+    // lastWifiError() filled, when the manager refuses it.
+    bool join(int index, const QString &passphrase);
+    QString lastWifiError() const { return lastWifiError_; }
+    bool airplane() const;
+    bool setAirplane(bool on);
+    QStringList interfaceLines() const { return interfaceLines_; }
+    ToggleSwitch *airplaneSwitch() const { return airplane_; }
+
+private:
+    void syncCombo();
+
+    QString backendTool_;
+    QVector<sakhr::network::WifiNetwork> networks_;
+    QStringList interfaceLines_;
+    QString lastWifiError_;
+    QComboBox *wifi_ = nullptr;
+    QLabel *wifiState_ = nullptr;
+    QLabel *airplaneNote_ = nullptr;
+    ToggleSwitch *airplane_ = nullptr;
+    bool reverting_ = false;
 };
 
 // A page that is not built yet, and says so.

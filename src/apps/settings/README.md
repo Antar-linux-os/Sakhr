@@ -37,15 +37,28 @@ and the page says so when it is not.
   offers the new mode and puts the old one back unless the person confirms they
   can see it, and a detached watchdog restores the old mode even if this app
   dies first. A session with neither tool says so instead of offering a list.
+  The real thing gets proven on the bare-Alpine session VM the Home task is
+  building; until that exists this path is only exercised against a stand-in.
+- **الشبكة**: the wired interfaces come from the kernel's own
+  `/sys/class/net` (name, carrier, IPv4), so the cable half works on a bare
+  install with no daemon. The Wi-Fi list comes from the manager the distro
+  ships: `nmcli` today, and the page names `connmanctl` or `iwctl` when it finds
+  one of those instead of showing an empty list. A network the manager refuses
+  is reported in the manager's own words, and a passphrase goes to `nmcli` on
+  stdin, never in argv where `/proc` would show it to every user. Airplane mode
+  is rfkill's soft block, written straight to `/dev/rfkill`, with no daemon in
+  between; a machine with no radio says so instead of offering a switch that
+  does nothing. The proxy row is not built and says so.
 - **عن صخر**: the shell's version, the Qt version it is running on, the libfm-qt
   version it was built against, the licence and the distro. No telemetry, and
   the page says so.
 
 ## What is a stub
 
-**الشبكة** and **الحساب** are pages that say what they will hold (wi-fi, cable,
-proxy and flight mode; the local account and its password). Nothing behind them
-is wired yet. They are marked as stubs in the window itself, not only here.
+**الحساب** is a page that says what it will hold: the local account, its picture
+and the password. Nothing behind it is wired yet, and it says so in the window
+itself, not only here. **الشبكة**'s proxy row is the same: the address and the
+exceptions wait for a decision on where a system-wide proxy lives.
 
 ## Checking it
 
@@ -53,12 +66,16 @@ is wired yet. They are marked as stubs in the window itself, not only here.
 build/src/apps/settings/sakhr-settings-app --selftest /tmp/sakhr-settings-check
 ```
 
-55 checks, headless, in a throwaway home: the window size and direction, the
+77 checks, headless, in a throwaway home: the window size and direction, the
 category order, the title bar text, the two appearance controls writing the
 store and the file, weak mode overruling them, the two language switches, the
 stub pages saying what they hold, the About page naming Qt and libfm-qt, and the resolution path against a
 stand-in `wlr-randr`: the session's modes are listed, a refused mode is reported
 with its message, and an unconfirmed change puts the old mode back on timeout.
+The network page runs against a stand-in `nmcli`, a made-up `/sys/class/net` and
+a made-up rfkill tree: the list parses, a refused network is reported, the
+passphrase is on stdin and not in argv, the cable reads as plugged in, and the
+airplane switch writes one rfkill event per radio.
 
 Frames at 1024x768:
 

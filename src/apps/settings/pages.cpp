@@ -11,6 +11,7 @@
 #include <QTimer>
 
 #include <QFrame>
+#include <QLineEdit>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPainter>
@@ -554,6 +555,265 @@ int ScreenPage::modeCount() const
 QString ScreenPage::outputName() const
 {
     return output_.name;
+}
+
+
+// ---- NetworkPage ------------------------------------------------------------
+
+namespace {
+
+// The passphrase box, in the same frame as the rest of the shell. It is a
+// dialog and not a row because a key typed into a page would sit there in the
+// open, and because the page has no room for a field.
+class WifiPasswordDialog : public QDialog
+{
+public:
+    explicit WifiPasswordDialog(const QString &ssid, QWidget *parent = nullptr)
+        : QDialog(parent)
+    {
+        setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);
+        setAttribute(Qt::WA_TranslucentBackground);
+        setLayoutDirection(Qt::RightToLeft);
+        setModal(true);
+
+        auto *outer = new QVBoxLayout(this);
+        outer->setContentsMargins(16, 14, 16, 14);
+        outer->setSpacing(8);
+
+        auto *title = new QLabel(QStringLiteral("كلمة سر ") + ssid);
+        title->setFont(theme::arabicFont(tokens::fontPaneTitle, QFont::DemiBold));
+        outer->addWidget(title);
+
+        field_ = new QLineEdit;
+        field_->setEchoMode(QLineEdit::Password);
+        field_->setLayoutDirection(Qt::LeftToRight);   // a key is not Arabic
+        field_->setFont(theme::arabicFont(tokens::fontRowLabel));
+        field_->setMinimumWidth(240);
+        outer->addWidget(field_);
+
+        auto *row = new QHBoxLayout();
+        auto *connectButton = new QPushButton(QStringLiteral("اتصال"));
+        auto *cancel = new QPushButton(QStringLiteral("إلغاء"));
+        connectButton->setDefault(true);
+        row->addWidget(connectButton);
+        row->addWidget(cancel);
+        outer->addLayout(row);
+
+        connect(connectButton, &QPushButton::clicked, this, &QDialog::accept);
+        connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
+        connect(field_, &QLineEdit::returnPressed, this, &QDialog::accept);
+    }
+
+    QString passphrase() const { return field_->text(); }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        QPainterPath frame;
+        frame.addRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), tokens::radiusWindow,
+                             tokens::radiusWindow);
+        painter.fillPath(frame, tokens::winBg);
+        painter.setPen(QPen(tokens::winBorder, 1));
+        painter.drawPath(frame);
+    }
+
+private:
+    QLineEdit *field_ = nullptr;
+};
+
+} // namespace
+
+NetworkPage::NetworkPage(QWidget *parent)
+    : SettingsPage(QStringLiteral("الشبكة"), QStringLiteral("الواي فاي والكابل"), parent)
+{
+    addDivider();
+
+    backendTool_ = sakhr::network::backendTool();
+    networks_ = sakhr::network::wifiNetworks(&lastWifiError_);
+
+    QString connected;
+    for (const sakhr::network::WifiNetwork &network : networks_) {
+        if (network.connected)
+            connected = network.ssid;
+    }
+
+    if (!networks_.isEmpty()) {
+        wifi_ = new QComboBox(this);
+        wifi_->setLayoutDirection(Qt::RightToLeft);
+        wifi_->setFont(theme::arabicFont(tokens::fontRowLabel));
+        wifi_->setMinimumWidth(150);
+        for (int i = 0; i < networks_.size(); ++i) {
+            const sakhr::network::WifiNetwork &network = networks_.at(i);
+            wifi_->addItem(QStringLiteral("%1 · %2%").arg(network.ssid).arg(network.signal), i);
+            if (network.connected)
+                wifi_->setCurrentIndex(i);
+        }
+        QHBoxLayout *row = addRow(QStringLiteral("الواي فاي"),
+                                  connected.isEmpty() ? QStringLiteral("اختار شبكة عشان تتوصل")
+                                                      : QStringLiteral("متوصل بـ ") + connected,
+                                  wifi_);
+        // The description label is the line the page rewrites when the manager
+        // refuses a network: the person sees the refusal where they asked.
+        auto *words = qobject_cast<QVBoxLayout *>(row->itemAt(0)->layout());
+        if (words && words->count() > 1)
+            wifiState_ = qobject_cast<QLabel *>(words->itemAt(1)->widget());
+        connect(wifi_, QOverload<int>::of(&QComboBox::activated), this, [this](int index) {
+            if (index < 0 || index >= networks_.size())
+                return;
+            const sakhr::network::WifiNetwork network = networks_.at(index);
+            QString passphrase;
+            if (network.secure) {
+                WifiPasswordDialog dialog(network.ssid, this);
+                if (dialog.exec() != QDialog::Accepted) {
+                    syncCombo();
+                    return;
+                }
+                passphrase = dialog.passphrase();
+            }
+            join(index, passphrase);
+        });
+    } else {
+        addRow(QStringLiteral("الواي فاي"),
+               lastWifiError_.isEmpty() ? QStringLiteral("مفيش شبكة ظاهرة") : lastWifiError_,
+               nullptr);
+    }
+
+    addDivider();
+
+    // The cable: what the kernel says, no manager needed.
+    bool wired = false;
+    for (const sakhr::network::Interface &interface : sakhr::network::interfaces()) {
+        if (interface.wireless)
+            continue;
+        wired = true;
+        QString value = interface.state();
+        if (!interface.address.isEmpty())
+            value += QStringLiteral(" · ") + interface.address;
+        auto *label = text(value, tokens::fontRowLabel, tokens::rowLabel);
+        label->setWordWrap(false);
+        addCompactRow(interface.name, label);
+        interfaceLines_.append(interface.name + QStringLiteral(": ") + value);
+    }
+    if (!wired)
+        addRow(QStringLiteral("الكابل"), QStringLiteral("مفيش كابل متوصل"), nullptr);
+
+    addDivider();
+
+    airplane_ = new ToggleSwitch(this);
+    airplaneNote_ = text(QStringLiteral("يقفل الواي فاي والبلوتوث"), tokens::fontRowDesc,
+                         tokens::rowDesc);
+    airplaneNote_->setWordWrap(false);
+    addRow(QStringLiteral("وضع الطيران"), QString(), nullptr);
+    auto *airplaneLine = new QHBoxLayout();
+    airplaneLine->setContentsMargins(0, 0, 0, tokens::rowPaddingV);
+    airplaneLine->setSpacing(tokens::toggleGap);
+    airplaneLine->addWidget(airplane_, 0, Qt::AlignVCenter);
+    airplaneLine->addWidget(airplaneNote_, 0, Qt::AlignVCenter);
+    airplaneLine->addStretch(1);
+    column_->addLayout(airplaneLine);
+
+    // Reading the radios needs no daemon; if the machine has none, the row says
+    // so instead of offering a switch that does nothing.
+    const QVector<sakhr::network::Radio> found = sakhr::network::radios();
+    if (found.isEmpty()) {
+        airplane_->setEnabled(false);
+        airplaneNote_->setText(QStringLiteral("مفيش راديو على الجهاز ده"));
+    } else {
+        airplane_->setOn(sakhr::network::airplaneMode());
+        airplane_->setEnabled(true);
+        connect(airplane_, &ToggleSwitch::toggled, this, [this](bool on) {
+            if (reverting_)
+                return;
+            if (setAirplane(on))
+                return;
+            // The switch goes back to what the machine actually is, and the
+            // refusal is on the row in the machine's own words.
+            reverting_ = true;
+            airplane_->setOn(!on);
+            reverting_ = false;
+            if (airplaneNote_)
+                airplaneNote_->setText(lastWifiError_);
+        });
+    }
+
+    addDivider();
+    addRow(QStringLiteral("البروكسي"),
+           QStringLiteral("عنوان السيرفر والاستثناءات، لسه مش مبني"), nullptr);
+
+    column_->addStretch(1);
+
+    if (backendTool_ == QLatin1String("nmcli"))
+        addNote(QStringLiteral("الشبكات من NetworkManager، والطيران من rfkill."));
+    else if (backendTool_.isEmpty())
+        addNote(QStringLiteral("محتاج NetworkManager (nmcli) عشان يشوف شبكات الواي فاي."));
+    else
+        addNote(QStringLiteral("عندك %1، ولسه مش موصول بالصفحة.").arg(backendTool_));
+}
+
+void NetworkPage::syncCombo()
+{
+    if (!wifi_)
+        return;
+    for (int i = 0; i < networks_.size(); ++i) {
+        if (networks_.at(i).connected) {
+            wifi_->setCurrentIndex(i);
+            return;
+        }
+    }
+}
+
+QString NetworkPage::wifiSummary() const
+{
+    if (networks_.isEmpty())
+        return lastWifiError_;
+    QString connected;
+    for (const sakhr::network::WifiNetwork &network : networks_) {
+        if (network.connected)
+            connected = network.ssid;
+    }
+    return connected.isEmpty() ? QStringLiteral("%1 شبكة").arg(networks_.size())
+                               : QStringLiteral("متوصل بـ ") + connected;
+}
+
+bool NetworkPage::join(int index, const QString &passphrase)
+{
+    if (index < 0 || index >= networks_.size()) {
+        lastWifiError_ = QStringLiteral("مفيش شبكة بالرقم ده.");
+        return false;
+    }
+    const sakhr::network::WifiNetwork network = networks_.at(index);
+    QString error;
+    if (!sakhr::network::connectWifi(network, passphrase, &error)) {
+        lastWifiError_ = error;
+        if (wifiState_)
+            wifiState_->setText(error);
+        syncCombo();
+        return false;
+    }
+    lastWifiError_.clear();
+    for (sakhr::network::WifiNetwork &entry : networks_)
+        entry.connected = entry.ssid == network.ssid;
+    if (wifiState_)
+        wifiState_->setText(QStringLiteral("متوصل بـ ") + network.ssid);
+    return true;
+}
+
+bool NetworkPage::airplane() const
+{
+    return sakhr::network::airplaneMode();
+}
+
+bool NetworkPage::setAirplane(bool on)
+{
+    QString error;
+    if (!sakhr::network::setAirplaneMode(on, &error)) {
+        lastWifiError_ = error;
+        return false;
+    }
+    if (wifi_)
+        wifi_->setEnabled(!on);
+    return true;
 }
 
 // ---- StubPage ---------------------------------------------------------------

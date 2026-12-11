@@ -143,8 +143,72 @@ esac
         QFile::setPermissions(tool, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner
                                         | QFile::ReadGroup | QFile::ExeGroup
                                         | QFile::ReadOther | QFile::ExeOther);
+        // A stand-in nmcli, so the Wi-Fi half runs here as it would under
+        // NetworkManager: it answers the list, accepts one network, refuses
+        // another in nmcli's own words, and records argv and stdin separately so
+        // the check can prove the passphrase never lands in argv.
+        const QString nmcli = binDir + QStringLiteral("/nmcli");
+        QFile nm(nmcli);
+        nm.open(QIODevice::WriteOnly | QIODevice::Text);
+        nm.write(R"SH(#!/bin/sh
+dir="$(dirname "$0")"
+echo "ARGS $*" >> "$dir/calls.log"
+case "$*" in
+  *"wifi list"*)
+    cat <<'LIST'
+*:Cafe\:Guest:74:WPA2
+:Neighbour:41:WPA2
+:Coffee:33:
+LIST
+    ;;
+  *connect*)
+    line=""
+    IFS= read -r line || true
+    echo "$line" >> "$dir/stdin.log"
+    case "$*" in
+      *Coffee*) echo "Error: No network with SSID 'Coffee' found." >&2; exit 4 ;;
+      *) echo "Device 'wlan0' successfully activated with 'wpa-psk'."; exit 0 ;;
+    esac
+    ;;
+esac
+exit 0
+)SH");
+        nm.close();
+        QFile::setPermissions(nmcli, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner
+                                         | QFile::ReadGroup | QFile::ExeGroup
+                                         | QFile::ReadOther | QFile::ExeOther);
+
         qputenv("PATH", binDir.toUtf8() + ':' + qgetenv("PATH"));
         qputenv("WAYLAND_DISPLAY", "wayland-sakhr-test");
+
+        // A made-up /sys/class/net: one cable that is plugged in, one wireless
+        // interface, and the loopback the page must leave out.
+        const QString netRoot = root_ + QStringLiteral("/net");
+        QDir().mkpath(netRoot + QStringLiteral("/lo"));
+        write(netRoot + QStringLiteral("/lo/operstate"), "unknown");
+        QDir().mkpath(netRoot + QStringLiteral("/enp1s0"));
+        write(netRoot + QStringLiteral("/enp1s0/operstate"), "up");
+        write(netRoot + QStringLiteral("/enp1s0/carrier"), "1");
+        QDir().mkpath(netRoot + QStringLiteral("/wlan0/wireless"));
+        write(netRoot + QStringLiteral("/wlan0/operstate"), "up");
+        write(netRoot + QStringLiteral("/wlan0/carrier"), "1");
+        qputenv("SAKHR_NET_ROOT", netRoot.toUtf8());
+
+        // A made-up rfkill: a wi-fi radio and a bluetooth one, both on, and a
+        // device file the writes land in so the bytes can be checked.
+        const QString rfRoot = root_ + QStringLiteral("/rfkill");
+        QDir().mkpath(rfRoot + QStringLiteral("/rfkill0"));
+        write(rfRoot + QStringLiteral("/rfkill0/type"), "wlan");
+        write(rfRoot + QStringLiteral("/rfkill0/soft"), "0");
+        write(rfRoot + QStringLiteral("/rfkill0/hard"), "0");
+        QDir().mkpath(rfRoot + QStringLiteral("/rfkill1"));
+        write(rfRoot + QStringLiteral("/rfkill1/type"), "bluetooth");
+        write(rfRoot + QStringLiteral("/rfkill1/soft"), "0");
+        write(rfRoot + QStringLiteral("/rfkill1/hard"), "0");
+        qputenv("SAKHR_RFKILL_ROOT", rfRoot.toUtf8());
+        const QString rfDevice = root_ + QStringLiteral("/rfkill-device");
+        write(rfDevice, "");
+        qputenv("SAKHR_RFKILL_DEVICE", rfDevice.toUtf8());
     }
 
     SettingsWindow window;
@@ -440,6 +504,114 @@ esac
         }
     }
 
+    // ---- الشبكة: the manager, the cable and the radios ---------------------
+    {
+        // nmcli's terse output escapes a colon inside a field, which is how a
+        // network called "Cafe:Guest" arrives.
+        const QVector<sakhr::network::WifiNetwork> parsed =
+            sakhr::network::parseNmcliWifi(QStringLiteral(
+                "*:Cafe\\:Guest:74:WPA2\n:Neighbour:41:WPA2\n:Coffee:33:\n"));
+        check(parsed.size() == 3, QStringLiteral("nmcli's list gives %1 network(s)").arg(parsed.size()));
+        if (parsed.size() == 3) {
+            check(parsed.at(0).ssid == QStringLiteral("Cafe:Guest"),
+                  QStringLiteral("an escaped colon comes back as one name (%1)").arg(parsed.at(0).ssid));
+            check(parsed.at(0).connected && parsed.at(0).secure && parsed.at(0).signal == 74,
+                  QStringLiteral("the in-use network reads as connected, secured, 74%"));
+            check(!parsed.at(2).secure,
+                  QStringLiteral("an open network reads as open"));
+        }
+
+        check(sakhr::network::backendTool() == QStringLiteral("nmcli"),
+              QStringLiteral("the manager in PATH is found (%1)").arg(sakhr::network::backendTool()));
+
+        // The cable comes from the kernel's own tree, and the loopback is not a
+        // cable anyone plugs in.
+        const QVector<sakhr::network::Interface> interfaces = sakhr::network::interfaces();
+        check(interfaces.size() == 2,
+              QStringLiteral("the tree gives %1 interface(s), loopback left out").arg(interfaces.size()));
+        bool sawCable = false;
+        for (const sakhr::network::Interface &interface : interfaces) {
+            if (interface.name == QStringLiteral("enp1s0"))
+                sawCable = interface.carrier && !interface.wireless
+                           && interface.state() == QStringLiteral("متوصل");
+        }
+        check(sawCable, QStringLiteral("enp1s0 reads as a cable that is plugged in"));
+
+        NetworkPage *page = window.networkPage();
+        check(page && page->wifiCount() == 3,
+              QStringLiteral("الشبكة lists the manager's %1 networks").arg(page ? page->wifiCount() : 0));
+        check(page && page->wifiSummary() == QStringLiteral("متوصل بـ Cafe:Guest"),
+              QStringLiteral("الشبكة says which network is up (%1)")
+                  .arg(page ? page->wifiSummary() : QString()));
+
+        if (page && page->wifiCount() == 3) {
+            // A refusal is reported, in the manager's words, and nothing is
+            // claimed to be connected.
+            const bool joined = page->join(2, QString());
+            check(!joined && page->lastWifiError().contains(QStringLiteral("Coffee")),
+                  QStringLiteral("a refused network is reported: %1").arg(page->lastWifiError()));
+
+            // A passphrase reaches nmcli on stdin, never in argv.
+            const QString argvLog = root_ + QStringLiteral("/bin/calls.log");
+            const QString stdinLog = root_ + QStringLiteral("/bin/stdin.log");
+            QFile::remove(argvLog);
+            QFile::remove(stdinLog);
+            const QString secret = QStringLiteral("kalam-sekrit-123");
+            const bool ok = page->join(1, secret);
+            QFile argvFile(argvLog);
+            argvFile.open(QIODevice::ReadOnly | QIODevice::Text);
+            const QString argv = QString::fromUtf8(argvFile.readAll());
+            QFile stdinFile(stdinLog);
+            stdinFile.open(QIODevice::ReadOnly | QIODevice::Text);
+            const QString onStdin = QString::fromUtf8(stdinFile.readAll());
+            check(ok, QStringLiteral("a network the manager accepts reports success"));
+            check(!argv.contains(secret),
+                  QStringLiteral("the passphrase is not in nmcli's argv"));
+            check(onStdin.contains(secret),
+                  QStringLiteral("the passphrase reaches nmcli on stdin"));
+            check(page->wifiSummary() == QStringLiteral("متوصل بـ Neighbour"),
+                  QStringLiteral("after joining, the page names the network it is on (%1)")
+                      .arg(page->wifiSummary()));
+        }
+
+        // Airplane mode: rfkill's soft block, written straight to the device.
+        const QVector<sakhr::network::Radio> radios = sakhr::network::radios();
+        check(radios.size() == 2, QStringLiteral("the rfkill tree gives %1 radio(s)").arg(radios.size()));
+        check(!sakhr::network::airplaneMode(), QStringLiteral("airplane mode reads as off to start with"));
+        QString radioError;
+        check(sakhr::network::setAirplaneMode(true, &radioError),
+              QStringLiteral("airplane mode on is written to the rfkill device"));
+        QFile deviceFile(root_ + QStringLiteral("/rfkill-device"));
+        deviceFile.open(QIODevice::ReadOnly);
+        const QByteArray events = deviceFile.readAll();
+        check(events.size() == 16,
+              QStringLiteral("one 8-byte event per radio (%1 bytes)").arg(events.size()));
+        check(events.size() == 16 && static_cast<unsigned char>(events.at(5)) == 2
+                  && static_cast<unsigned char>(events.at(6)) == 1
+                  && static_cast<unsigned char>(events.at(4)) == 1,
+              QStringLiteral("the first event is a soft block on the wi-fi radio"));
+        // The kernel's own tree is what the page reads back: once the radios say
+        // blocked, the page agrees.
+        const QString radiosRoot = root_ + QStringLiteral("/rfkill");
+        write(radiosRoot + QStringLiteral("/rfkill0/soft"), "1");
+        write(radiosRoot + QStringLiteral("/rfkill1/soft"), "1");
+        check(sakhr::network::airplaneMode(),
+              QStringLiteral("every radio soft-blocked reads as airplane mode on"));
+        check(page && page->setAirplane(true) && page->airplane(),
+              QStringLiteral("the page's switch and rfkill agree once the tree says blocked"));
+
+        // A machine with no rfkill device: the write is refused and reported,
+        // not silently dropped.
+        qputenv("SAKHR_RFKILL_DEVICE", "/nonexistent/rfkill");
+        QString missing;
+        // The call goes first: argument order is not specified, and building the
+        // message from a QString the condition is about to fill reads it empty.
+        const bool wrote = sakhr::network::setAirplaneMode(true, &missing);
+        check(!wrote && !missing.isEmpty(),
+              QStringLiteral("a missing rfkill device is refused and reported: %1").arg(missing));
+        qputenv("SAKHR_RFKILL_DEVICE", (root_ + QStringLiteral("/rfkill-device")).toUtf8());
+    }
+
     // ---- the stub pages say what they will hold ---------------------------
     const QString screenText = allText(window.pageAt(2));
     const QString network = allText(window.pageAt(3));
@@ -447,12 +619,14 @@ esac
     check(screenText.contains(QStringLiteral("السطوع"))
               && screenText.contains(QStringLiteral("الدقة")),
           QStringLiteral("الشاشة shows السطوع and الدقة"));
-    check(network.contains(QStringLiteral("الواي فاي")),
-          QStringLiteral("الشبكة says it will hold wi-fi"));
+    check(network.contains(QStringLiteral("الواي فاي"))
+              && network.contains(QStringLiteral("وضع الطيران"))
+              && network.contains(QStringLiteral("البروكسي")),
+          QStringLiteral("الشبكة holds wi-fi, the cable, airplane mode and the proxy row"));
     check(account.contains(QStringLiteral("كلمة السر")),
           QStringLiteral("الحساب says it will hold the password"));
-    check(network.contains(QStringLiteral("لسه")) || account.contains(QStringLiteral("لسه")),
-          QStringLiteral("a stub says it is not built yet"));
+    check(account.contains(QStringLiteral("لسه")),
+          QStringLiteral("الحساب is still a stub and says so"));
 
     // ---- عن صخر names the two versions ------------------------------------
     window.showCategory(5);
