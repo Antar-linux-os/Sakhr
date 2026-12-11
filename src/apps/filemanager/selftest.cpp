@@ -1,6 +1,7 @@
 #include "selftest.h"
 
 #include <QApplication>
+#include <memory>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -263,17 +264,20 @@ int runSelfTest(const QString &root)
     window.iconView()->selectFile(QStringLiteral("نهائي.txt"));
     // The confirmation is a modal dialog, so it is answered from a timer that
     // fires inside its own event loop: the real dialog, the real button.
-    bool asked = false;
-    QTimer::singleShot(300, [&asked]() {
+    // Owned by the lambda, not by this frame: if the dialog never opens the
+    // timer still fires, and a reference into a dead stack frame is a crash
+    // waiting for a slow machine.
+    auto asked = std::make_shared<bool>(false);
+    QTimer::singleShot(300, [asked]() {
         auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
         if (!box)
             return;
-        asked = true;
+        *asked = true;
         if (!box->buttons().isEmpty())
             box->buttons().first()->click();
     });
     QTest::keyClick(window.iconView(), Qt::Key_Delete, Qt::ShiftModifier);
-    check(asked, "Shift+Delete put up the confirmation");
+    check(*asked, "Shift+Delete put up the confirmation");
     check(waitUntil([&]() { return !QFileInfo::exists(home + QStringLiteral("/نهائي.txt")); }),
           "Shift+Delete removed the file for good");
     check(!QFileInfo::exists(home + QStringLiteral("/.local/share/Trash/files/نهائي.txt")),

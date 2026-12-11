@@ -87,3 +87,63 @@ jobs:
           name: filemanager-frames
           path: docs/screenshots/fm-0*.png
           if-no-files-found: error
+
+  soak:
+    name: fifty runs of the behaviour check, and twenty under AddressSanitizer
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+
+    steps:
+      - name: Install the toolchain and the engine
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build git ca-certificates python3 \
+            qt6-base-dev qt6-base-dev-tools libgl1-mesa-dev libxkbcommon-dev libx11-dev \
+            libfm-qt-dev libfm-qt-l10n libglib2.0-dev fonts-noto-core
+
+      - uses: actions/checkout@v4
+
+      # One crash in eight runs is still a crash: a file manager that dies
+      # during a delete can lose someone's folder, so the check is run until it
+      # either survives or hands over the run that died.
+      - name: Fifty runs, the first failure stops the job
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSAKHR_FILEMANAGER=ON > /dev/null
+          cmake --build build --parallel "$(nproc)"
+          for i in $(seq 1 50); do
+            rm -rf "$RUNNER_TEMP/soak"
+            if ! ./build/src/apps/filemanager/sakhr-filemanager --selftest "$RUNNER_TEMP/soak" \
+                 > "$RUNNER_TEMP/run-$i.log" 2>&1; then
+              echo "::error::run $i failed with exit $?"
+              tail -40 "$RUNNER_TEMP/run-$i.log"
+              exit 1
+            fi
+          done
+          echo "50 runs, no failures"
+          tail -2 "$RUNNER_TEMP/run-50.log"
+
+      # The same loop with AddressSanitizer, so a lifetime bug reports itself
+      # with a stack instead of a bare signal.
+      - name: Twenty runs under AddressSanitizer
+        env:
+          QT_QPA_PLATFORM: offscreen
+          ASAN_OPTIONS: detect_leaks=0:abort_on_error=1
+        run: |
+          cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DSAKHR_FILEMANAGER=ON \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address -fno-omit-frame-pointer -g" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address" > /dev/null
+          cmake --build build-asan --parallel "$(nproc)"
+          for i in $(seq 1 20); do
+            rm -rf "$RUNNER_TEMP/asan-soak"
+            if ! ./build-asan/src/apps/filemanager/sakhr-filemanager --selftest "$RUNNER_TEMP/asan-soak" \
+                 > "$RUNNER_TEMP/asan-$i.log" 2>&1; then
+              echo "::error::asan run $i failed with exit $?"
+              tail -80 "$RUNNER_TEMP/asan-$i.log"
+              exit 1
+            fi
+          done
+          echo "20 runs under AddressSanitizer, no reports"
