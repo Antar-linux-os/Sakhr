@@ -14,6 +14,9 @@ constexpr int kBorder = 1;
 constexpr int kDotSize = 9;
 constexpr int kDotGap = 12;
 constexpr int kDotLeft = 10;
+constexpr int kResizeMargin = 6;
+constexpr int kMinimumWidth = 240;
+constexpr int kMinimumHeight = 180;
 
 // The dots are drawn, not widgets, so the bar stays one flat surface: the same
 // nine pixels the concept draws, in the same place, at any scale.
@@ -39,12 +42,16 @@ FrameWindow::FrameWindow(const QString &title, QWidget *parent)
     // no decoration and no application icon.
     setAttribute(Qt::WA_TranslucentBackground, false);
     setWindowTitle(title);
+    setMinimumSize(kMinimumWidth, kMinimumHeight);
+    setMouseTracking(true);
 
     m_bar = new QWidget(this);
     m_bar->setFixedHeight(kBarHeight);
     m_titleText = title;
 
     m_content = new QWidget(this);
+    m_content->setMouseTracking(true);
+    m_content->installEventFilter(this);
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(kBorder, kBorder, kBorder, kBorder);
@@ -115,6 +122,93 @@ void FrameWindow::paintEvent(QPaintEvent *)
     painter.drawText(textRect, Qt::AlignRight | Qt::AlignVCenter, m_titleText);
 }
 
+Qt::Edges FrameWindow::edgesAt(const QPoint &pos) const
+{
+    Qt::Edges edges;
+    if (pos.x() <= kResizeMargin)
+        edges |= Qt::LeftEdge;
+    if (pos.x() >= width() - kResizeMargin)
+        edges |= Qt::RightEdge;
+    if (pos.y() <= kResizeMargin)
+        edges |= Qt::TopEdge;
+    if (pos.y() >= height() - kResizeMargin)
+        edges |= Qt::BottomEdge;
+    return edges;
+}
+
+void FrameWindow::updateResizeCursor(const QPoint &pos)
+{
+    const Qt::Edges edges = edgesAt(pos);
+    if ((edges & Qt::LeftEdge && edges & Qt::TopEdge)
+        || (edges & Qt::RightEdge && edges & Qt::BottomEdge)) {
+        setCursor(Qt::SizeFDiagCursor);
+    } else if ((edges & Qt::RightEdge && edges & Qt::TopEdge)
+               || (edges & Qt::LeftEdge && edges & Qt::BottomEdge)) {
+        setCursor(Qt::SizeBDiagCursor);
+    } else if (edges & (Qt::LeftEdge | Qt::RightEdge)) {
+        setCursor(Qt::SizeHorCursor);
+    } else if (edges & (Qt::TopEdge | Qt::BottomEdge)) {
+        setCursor(Qt::SizeVerCursor);
+    } else {
+        unsetCursor();
+    }
+}
+
+bool FrameWindow::handleResizeEvent(QMouseEvent *event, const QPoint &pos)
+{
+    const Qt::Edges edges = edgesAt(pos);
+    if (edges == Qt::Edges()) {
+        if (m_resizing && event->type() == QEvent::MouseButtonRelease) {
+            m_resizing = false;
+            return true;
+        }
+        return false;
+    }
+
+    if (event->type() == QEvent::MouseButtonPress && event->button() == Qt::LeftButton) {
+        m_resizing = true;
+        m_resizeEdges = edges;
+        m_resizeStart = event->globalPosition().toPoint();
+        m_resizeGeometry = geometry();
+        return true;
+    }
+    if (event->type() == QEvent::MouseMove && m_resizing) {
+        const QPoint delta = event->globalPosition().toPoint() - m_resizeStart;
+        QRect next = m_resizeGeometry;
+        if (m_resizeEdges & Qt::LeftEdge)
+            next.setLeft(next.left() + delta.x());
+        if (m_resizeEdges & Qt::RightEdge)
+            next.setRight(next.right() + delta.x());
+        if (m_resizeEdges & Qt::TopEdge)
+            next.setTop(next.top() + delta.y());
+        if (m_resizeEdges & Qt::BottomEdge)
+            next.setBottom(next.bottom() + delta.y());
+        if (next.width() >= minimumWidth() && next.height() >= minimumHeight())
+            setGeometry(next);
+        return true;
+    }
+    if (event->type() == QEvent::MouseButtonRelease) {
+        m_resizing = false;
+        return true;
+    }
+    updateResizeCursor(pos);
+    return false;
+}
+
+bool FrameWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched != m_content)
+        return QWidget::eventFilter(watched, event);
+
+    if (event->type() != QEvent::MouseMove && event->type() != QEvent::MouseButtonPress
+        && event->type() != QEvent::MouseButtonRelease)
+        return QWidget::eventFilter(watched, event);
+
+    auto *mouse = static_cast<QMouseEvent *>(event);
+    const QPoint pos = mapFromGlobal(mouse->globalPosition().toPoint());
+    return handleResizeEvent(mouse, pos) ? true : QWidget::eventFilter(watched, event);
+}
+
 void FrameWindow::mousePressEvent(QMouseEvent *event)
 {
     if (event->button() != Qt::LeftButton) {
@@ -122,6 +216,13 @@ void FrameWindow::mousePressEvent(QMouseEvent *event)
         return;
     }
     const QPoint pos = event->pos();
+    if (edgesAt(pos) != Qt::Edges() && !m_bar->geometry().contains(pos)) {
+        m_resizing = true;
+        m_resizeEdges = edgesAt(pos);
+        m_resizeStart = event->globalPosition().toPoint();
+        m_resizeGeometry = geometry();
+        return;
+    }
     const QVector<QRect> dots = dotRects(m_bar->geometry());
     if (dots.at(0).adjusted(-6, -8, 6, 8).contains(pos)) {
         showMinimized();
@@ -147,6 +248,7 @@ void FrameWindow::mousePressEvent(QMouseEvent *event)
 void FrameWindow::mouseMoveEvent(QMouseEvent *event)
 {
     if (!m_dragging) {
+        updateResizeCursor(event->pos());
         QWidget::mouseMoveEvent(event);
         return;
     }
