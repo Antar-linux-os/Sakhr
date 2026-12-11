@@ -1069,7 +1069,21 @@ void FileManagerWindow::showContextMenu(const QPoint &globalPos)
 
 void FileManagerWindow::watch(Fm::FileOperation *operation)
 {
-    connect(operation, &Fm::FileOperation::finished, this, [this]() { refresh(); });
+    // The engine reloads the folders a job touched when it finishes. Asking for
+    // another reload from inside that same signal starts a second listing while
+    // the first is still delivering its file infos, and libfm-qt's
+    // Folder::onFileInfoFinished then reads through a null (seen under
+    // AddressSanitizer as a SEGV at 0x20 in the engine, right after a trash).
+    // So the reload is deferred one turn and only one is kept in flight.
+    connect(operation, &Fm::FileOperation::finished, this, [this]() {
+        if (reloadPending_)
+            return;
+        reloadPending_ = true;
+        QTimer::singleShot(0, this, [this]() {
+            reloadPending_ = false;
+            refresh();
+        });
+    });
 }
 
 void FileManagerWindow::paintEvent(QPaintEvent *)
