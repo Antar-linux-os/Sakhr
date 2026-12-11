@@ -2,6 +2,7 @@
 
 #include <QPalette>
 #include <QString>
+#include <QTabBar>
 #include <QVector>
 #include <QWidget>
 
@@ -91,6 +92,40 @@ private:
     QLineEdit *search_ = nullptr;
 };
 
+// One device in the sidebar. A device that is not mounted has no path yet: it
+// is mounted when it is clicked.
+struct DeviceEntry
+{
+    QString label;
+    QString path;
+    bool mounted = true;
+};
+
+// The tab strip. It is a QTabBar so the moving, the scrolling and the eliding
+// are Qt's, but the close button is ours: the widget style draws a red cross
+// and red appears nowhere in the design. Ours is the same stroke cross as every
+// other mark, muted, and it shows on the tab in front or under the pointer.
+class TabBar : public QTabBar
+{
+    Q_OBJECT
+public:
+    explicit TabBar(QWidget *parent = nullptr);
+
+    void setCurrentTab(int index);
+
+protected:
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void leaveEvent(QEvent *event) override;
+
+private:
+    void syncButtons();
+    void updateVisibility();
+
+    QVector<QToolButton *> buttons_;
+    int current_ = 0;
+    int hovered_ = -1;
+};
+
 // The light surface the grid sits on. It is a widget of its own so the window's
 // rounded bottom corner is painted under the list rather than by the list: a
 // QListView paints into its viewport, and cannot paint the window's frame.
@@ -134,12 +169,13 @@ public:
     // The devices are the engine's: every mount the volume monitor reports,
     // plus the local disk. The window rebuilds this list when a mount comes or
     // goes.
-    void setDevices(const QVector<QPair<QString, QString>> &devices);
+    void setDevices(const QVector<DeviceEntry> &devices);
     int deviceCount() const;
     QString devicePath(int index) const;
 
 Q_SIGNALS:
     void placeActivated(const QString &path);
+    void deviceActivated(int index);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -160,7 +196,7 @@ private:
     void layoutRows();
 
     QVector<Place> places_;
-    QVector<QPair<QString, QString>> devices_;
+    QVector<DeviceEntry> devices_;
     QVector<SidebarRow> rows_;
     int current_ = -1;
     int hovered_ = -1;

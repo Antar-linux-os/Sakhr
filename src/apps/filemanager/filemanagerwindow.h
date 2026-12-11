@@ -10,6 +10,7 @@
 #include "core/fileinfo.h"
 #include "core/filepath.h"
 #include "core/volumemanager.h"
+#include "chrome.h"
 #include "filelauncher.h"
 
 class QAction;
@@ -28,6 +29,7 @@ namespace sakhr::fm {
 
 class FileIconView;
 class GridArea;
+class TabBar;
 class NavigationBar;
 class Sidebar;
 class TitleBar;
@@ -54,7 +56,7 @@ public:
     void nextTab(int delta);
     int tabCount() const { return tabs_.size(); }
     int currentTab() const { return currentTab_; }
-    QTabBar *tabBar() const { return tabBar_; }
+    TabBar *tabBar() const { return tabBar_; }
 
     // Navigation
     void browseTo(const Fm::FilePath &path, bool remember = true);
@@ -108,6 +110,7 @@ private:
     void buildChrome();
     void buildActions();
     void updateDevices();
+    void mountDevice(int index);
     void syncCurrentTab();
     void applyTab(int index);
     void updateTabBar();
@@ -129,7 +132,7 @@ private:
     };
 
     TitleBar *title_ = nullptr;
-    QTabBar *tabBar_ = nullptr;
+    TabBar *tabBar_ = nullptr;
     NavigationBar *nav_ = nullptr;
     Sidebar *sidebar_ = nullptr;
     GridArea *grid_ = nullptr;
@@ -139,6 +142,8 @@ private:
     Fm::ProxyFolderModel *proxy_ = nullptr;
     Fm::FileLauncher launcher_;
     std::shared_ptr<Fm::VolumeManager> volumes_;
+    QVector<DeviceEntry> devices_;
+    QVector<Fm::Volume> deviceVolumes_;
     std::unique_ptr<NameFilter> filter_;
     bool filterAdded_ = false;
 

@@ -33,6 +33,7 @@
 #include "core/theme.h"
 #include "core/volumemanager.h"
 #include "filemenu.h"
+#include "mountoperation.h"
 #include "filepropsdialog.h"
 #include "iconview.h"
 #include "tokens.h"
@@ -93,12 +94,30 @@ QString stringFromPath(const Fm::FilePath &path)
     return QString::fromUtf8(path.toString().get());
 }
 
-// The dialogs that pop over the window wear the window's own palette.
+// The dialogs that pop over the window wear the window's own palette, and their
+// buttons wear the toolbar's surface: a default Qt button is a different grey
+// and a different corner from anything in the design.
 void styleLight(QWidget *widget)
 {
     widget->setPalette(lightPalette());
     widget->setFont(theme::arabicFont(tokens::fontPathField));
     widget->setLayoutDirection(Qt::RightToLeft);
+    widget->setStyleSheet(QStringLiteral(
+        "QMessageBox { background: #eceef0; }"
+        "QMessageBox QLabel { color: #2b2d30; }"
+        "QPushButton { background: #e3e5e8; border: 1px solid #c2c6cb;"
+        "  border-radius: 5px; padding: 5px 16px; color: #33363a; min-width: 72px; }"
+        "QPushButton:hover { background: #d9dbde; }"
+        "QPushButton:pressed { background: #cfd3d8; }"
+        "QPushButton:default { border: 1px solid #9ea3a9; }"));
+}
+
+// The stock warning triangle is yellow, and yellow is not in the design. This is
+// the same stroke triangle as every other mark, in the toolbar's grey.
+void setWarningGlyph(QMessageBox *box)
+{
+    box->setIcon(QMessageBox::NoIcon);
+    box->setIconPixmap(makeGlyphIcon(Glyph::Warning, 34, tokens::toolbarIcon).pixmap(34, 34));
 }
 
 } // namespace
@@ -161,23 +180,7 @@ void FileManagerWindow::buildChrome()
 
     title_ = new TitleBar(QStringLiteral("الملفات — صخر"), this);
 
-    tabBar_ = new QTabBar(this);
-    tabBar_->setExpanding(false);
-    tabBar_->setDrawBase(false);
-    tabBar_->setMovable(true);
-    tabBar_->setUsesScrollButtons(true);
-    tabBar_->setElideMode(Qt::ElideRight);
-    tabBar_->setFocusPolicy(Qt::NoFocus);
-    tabBar_->setLayoutDirection(Qt::RightToLeft);
-    tabBar_->setFixedHeight(30);
-    tabBar_->setStyleSheet(QStringLiteral(
-        "QTabBar { background: #d9dbde; }"
-        "QTabBar::tab { background: #d9dbde; color: #3a3d41; border: none;"
-        "  padding: 5px 12px; margin: 4px 2px 0 2px;"
-        "  border-top-left-radius: 5px; border-top-right-radius: 5px; }"
-        "QTabBar::tab:selected { background: #eceef0; color: #2b2d30; }"
-        "QTabBar::tab:hover:!selected { background: #cfd3d8; }"
-        "QTabBar::close-button { subcontrol-position: left; }"));
+    tabBar_ = new TabBar(this);
     tabBar_->hide();
     connect(tabBar_, &QTabBar::currentChanged, this, [this](int index) {
         if (index >= 0 && index != currentTab_)
@@ -231,6 +234,7 @@ void FileManagerWindow::buildChrome()
 
     connect(sidebar_, &Sidebar::placeActivated, this,
             [this](const QString &path) { browseTo(pathFromString(path)); });
+    connect(sidebar_, &Sidebar::deviceActivated, this, &FileManagerWindow::mountDevice);
 }
 
 void FileManagerWindow::buildActions()
@@ -481,26 +485,45 @@ bool FileManagerWindow::renameInProgress() const
 
 void FileManagerWindow::updateDevices()
 {
-    QVector<QPair<QString, QString>> devices;
+    QVector<DeviceEntry> devices;
+    QVector<Fm::Volume> deviceVolumes;
     QSet<QString> seen;
     // The local disk first, as the concept draws it: the root of the filesystem
     // is always there.
-    devices.append({QStringLiteral("القرص المحلي"), QStringLiteral("/")});
+    devices.append({QStringLiteral("القرص المحلي"), QStringLiteral("/"), true});
+    deviceVolumes.append(Fm::Volume{nullptr, false});
     seen.insert(QStringLiteral("/"));
 
-    auto add = [&](const QString &label, const QString &path) {
+    auto addMounted = [&](const QString &label, const QString &path) {
         if (path.isEmpty() || seen.contains(path))
             return;
         seen.insert(path);
-        devices.append({label.isEmpty() ? path : label, path});
+        devices.append({label.isEmpty() ? path : label, path, true});
+        deviceVolumes.append(Fm::Volume{nullptr, false});
     };
 
-    // The engine's mounts: the disks and sticks GIO knows as volumes.
+    // The engine's volumes: a mounted one is a place to go, an unmounted one is
+    // a disk that is mounted when it is clicked.
     if (volumes_) {
-        for (const Fm::Mount &mount : volumes_->mounts()) {
-            add(QString::fromUtf8(mount.name().get()),
-                QString::fromUtf8(mount.root().toString().get()));
+        for (const Fm::Volume &volume : volumes_->volumes()) {
+            const QString name = QString::fromUtf8(volume.name().get());
+            const Fm::GMountPtr mount = volume.mount();
+            if (mount) {
+                GFile *root = g_mount_get_root(mount.get());
+                char *path = root ? g_file_get_path(root) : nullptr;
+                if (path)
+                    addMounted(name, QString::fromUtf8(path));
+                g_free(path);
+                if (root)
+                    g_object_unref(root);
+            } else if (volume.canMount()) {
+                devices.append({name.isEmpty() ? QStringLiteral("قرص") : name, QString(), false});
+                deviceVolumes.append(volume);
+            }
         }
+        for (const Fm::Mount &mount : volumes_->mounts())
+            addMounted(QString::fromUtf8(mount.name().get()),
+                       QString::fromUtf8(mount.root().toString().get()));
     }
 
     // And the kernel's own mount table, so a disk that is mounted outside GIO's
@@ -530,18 +553,63 @@ void FileManagerWindow::updateDevices()
         const QString source = QString::fromUtf8(unescapeMountPath(fields.at(separator + 2)));
         if (root != QLatin1String("/") || pseudo.contains(type))
             continue;
-        // A device is a filesystem on a device node, or something mounted where
-        // a person puts a disk.
         const bool blockDevice = source.startsWith(QLatin1String("/dev/"));
         const bool wherePeopleMount = path.startsWith(QLatin1String("/media/"))
             || path.startsWith(QLatin1String("/run/media/"))
             || path.startsWith(QLatin1String("/mnt/"));
         if (!blockDevice && !wherePeopleMount)
             continue;
-        add(path.section(QLatin1Char('/'), -1), path);
+        addMounted(path.section(QLatin1Char('/'), -1), path);
     }
 
+    devices_ = devices;
+    deviceVolumes_ = deviceVolumes;
     sidebar_->setDevices(devices);
+}
+
+void FileManagerWindow::mountDevice(int index)
+{
+    if (index < 0 || index >= devices_.size())
+        return;
+    const DeviceEntry entry = devices_.at(index);
+    if (entry.mounted) {
+        if (!entry.path.isEmpty())
+            browseTo(pathFromString(entry.path));
+        return;
+    }
+    if (index >= deviceVolumes_.size() || !deviceVolumes_.at(index))
+        return;
+
+    // The engine's mount operation, which is what asks for the password when
+    // the disk wants one.
+    const Fm::Volume volume = deviceVolumes_.at(index);
+    auto *operation = new Fm::MountOperation(true, this);
+    connect(operation, &Fm::MountOperation::finished, this,
+            [this, operation, volume](GError *error) {
+                if (error) {
+                    QMessageBox box(QMessageBox::Warning, QStringLiteral("تركيب القرص"),
+                                    QStringLiteral("مش هينفع نركّب القرص ده."),
+                                    QMessageBox::Ok, this);
+                    box.setInformativeText(QString::fromUtf8(error->message));
+                    setWarningGlyph(&box);
+                    styleLight(&box);
+                    box.exec();
+                } else {
+                    updateDevices();
+                    const Fm::GMountPtr mount = volume.mount();
+                    if (mount) {
+                        GFile *root = g_mount_get_root(mount.get());
+                        char *path = root ? g_file_get_path(root) : nullptr;
+                        if (path)
+                            browseTo(pathFromString(QString::fromUtf8(path)));
+                        g_free(path);
+                        if (root)
+                            g_object_unref(root);
+                    }
+                }
+                operation->deleteLater();
+            });
+    operation->mount(volume.get());
 }
 
 // ---- tabs -------------------------------------------------------------------
@@ -587,7 +655,7 @@ void FileManagerWindow::updateTabBar()
     for (int i = 0; i < tabs_.size(); ++i)
         tabBar_->setTabText(i, tabTitle(i));
     tabBar_->setCurrentIndex(currentTab_);
-    tabBar_->setTabsClosable(tabs_.size() > 1);
+    tabBar_->setCurrentTab(currentTab_);
     tabBar_->setVisible(tabs_.size() > 1);
     tabBar_->blockSignals(false);
 }
@@ -751,13 +819,16 @@ void FileManagerWindow::deleteSelectionPermanently()
 QMessageBox *FileManagerWindow::createDeleteConfirmation(int count) const
 {
     auto *box = new QMessageBox(const_cast<FileManagerWindow *>(this));
-    box->setIcon(QMessageBox::Warning);
     box->setWindowTitle(QStringLiteral("حذف نهائي"));
     box->setText(count == 1 ? QStringLiteral("هتحذف العنصر ده نهائي؟")
                             : QStringLiteral("هتحذف %1 عنصر نهائي؟").arg(count));
     box->setInformativeText(QStringLiteral("مش هيروح لسلة المحذوفات، ومش هينفع ترجع فيه."));
     box->addButton(QStringLiteral("حذف"), QMessageBox::DestructiveRole);
-    box->addButton(QStringLiteral("إلغاء"), QMessageBox::RejectRole);
+    QPushButton *cancel = box->addButton(QStringLiteral("إلغاء"), QMessageBox::RejectRole);
+    // The safe button is the default one: a stray Enter must not delete.
+    box->setDefaultButton(cancel);
+    box->setEscapeButton(cancel);
+    setWarningGlyph(box);
     styleLight(box);
     return box;
 }
@@ -796,6 +867,7 @@ void FileManagerWindow::applyRename(const QModelIndex &index, const QString &new
         QMessageBox box(QMessageBox::Warning, QStringLiteral("إعادة تسمية"),
                         QStringLiteral("فيه حاجة بنفس الاسم ده في المجلد."), QMessageBox::Ok,
                         this);
+        setWarningGlyph(&box);
         styleLight(&box);
         box.exec();
         return;
@@ -814,6 +886,7 @@ void FileManagerWindow::applyRename(const QModelIndex &index, const QString &new
             box.setInformativeText(QString::fromUtf8(error->message));
             g_error_free(error);
         }
+        setWarningGlyph(&box);
         styleLight(&box);
         box.exec();
         return;
@@ -856,6 +929,7 @@ void FileManagerWindow::newFolder()
             box.setInformativeText(QString::fromUtf8(error->message));
             g_error_free(error);
         }
+        setWarningGlyph(&box);
         styleLight(&box);
         box.exec();
         return;

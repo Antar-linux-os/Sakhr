@@ -71,7 +71,8 @@ it, and `--home` points the window at a stand-in home so the frame has files in 
 - **Tabs** keep their own folder, their own history and their own search. The
   strip only appears when there is a second tab, so a one-tab window is the
   concept exactly. Ctrl+T opens one, Ctrl+W closes it, and clicking a tab brings
-  it back to the folder it was left in. The grid and the engine's model are
+  it back to the folder it was left in. The close cross is ours, in the token
+  grey, and only on the tab in front or under the pointer. The grid and the engine's model are
   shared, so switching a tab re-lists the folder rather than keeping a second
   copy of it in memory; that is the trade this slice makes.
 - **A drop on a folder icon** goes into that folder, not into the one on screen:
@@ -95,13 +96,17 @@ it, and `--home` points the window at a stand-in home so the frame has files in 
   and is being corrected rather than built twice.
 - The search is a filter over the folder you are in. Searching file contents, and
   searching below the current folder, are not here.
-- Mounting an unmounted volume from the sidebar is not wired: that needs
-  `Fm::MountOperation` and its password prompt.
+- A volume that is not mounted appears muted in الأجهزة and is mounted by
+  clicking it, through `Fm::MountOperation`, password prompt included, and the
+  window then opens its root. That path is written but the check does not
+  exercise it: the build container has no volume to mount, so nothing here
+  claims it has been seen working. It needs a machine with a stick in it.
 - No thumbnails are drawn in the frames because the build image has no
   thumbnailer. The code asks the model for one and draws it when it comes back,
   so this is the image's limit, not a broken feature.
-- The tab strip's close button is the widget style's own red cross; there is no
-  asset for a quieter one yet.
+- The dialogs use one grey line triangle instead of the stock yellow warning
+  icon, and the toolbar's surface for their buttons, because red and yellow are
+  not in the design.
 
 ## The look
 
