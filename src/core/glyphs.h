@@ -53,6 +53,8 @@ enum class Glyph {
     ChevronLeft,
     ChevronRight,
     Menu,
+    Close,
+    Warning,
 };
 
 void paintGlyph(QPainter &painter, Glyph glyph, const QRectF &rect, const QColor &color);

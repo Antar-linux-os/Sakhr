@@ -312,6 +312,90 @@ void NavigationBar::paintEvent(QPaintEvent *)
     painter.drawLine(QPointF(0, height() - 0.5), QPointF(width(), height() - 0.5));
 }
 
+// ---- TabBar -----------------------------------------------------------------
+
+TabBar::TabBar(QWidget *parent)
+    : QTabBar(parent)
+{
+    setMouseTracking(true);
+    setDrawBase(false);
+    setExpanding(false);
+    setMovable(true);
+    setUsesScrollButtons(true);
+    setElideMode(Qt::ElideRight);
+    setFocusPolicy(Qt::NoFocus);
+    setLayoutDirection(Qt::RightToLeft);
+    setFixedHeight(30);
+    setStyleSheet(QStringLiteral(
+        "QTabBar { background: #d9dbde; }"
+        "QTabBar::tab { background: #d9dbde; color: #3a3d41; border: none;"
+        "  padding: 5px 10px; margin: 4px 2px 0 2px;"
+        "  border-top-left-radius: 5px; border-top-right-radius: 5px; }"
+        "QTabBar::tab:selected { background: #eceef0; color: #2b2d30; }"
+        "QTabBar::tab:hover:!selected { background: #cfd3d8; }"));
+}
+
+void TabBar::syncButtons()
+{
+    while (buttons_.size() > count()) {
+        QToolButton *button = buttons_.takeLast();
+        button->deleteLater();
+    }
+    while (buttons_.size() < count()) {
+        const int index = buttons_.size();
+        auto *button = new QToolButton(this);
+        button->setIcon(makeGlyphIcon(Glyph::Close, 10, tokens::titlebarDot));
+        button->setIconSize(QSize(10, 10));
+        button->setFixedSize(16, 16);
+        button->setAutoRaise(true);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setFocusPolicy(Qt::NoFocus);
+        button->setToolTip(QStringLiteral("اقفل التبويب"));
+        button->setStyleSheet(QStringLiteral(
+            "QToolButton { border: none; background: transparent; border-radius: 3px; }"
+            "QToolButton:hover { background: #cfd3d8; }"));
+        connect(button, &QToolButton::clicked, this, [this, index]() {
+            Q_EMIT tabCloseRequested(index);
+        });
+        setTabButton(index, QTabBar::LeftSide, button);
+        buttons_.append(button);
+    }
+    updateVisibility();
+}
+
+void TabBar::setCurrentTab(int index)
+{
+    current_ = index;
+    syncButtons();
+}
+
+void TabBar::updateVisibility()
+{
+    for (int i = 0; i < buttons_.size(); ++i) {
+        const bool shown = (i == current_ || i == hovered_) && count() > 1;
+        buttons_.at(i)->setVisible(shown);
+    }
+}
+
+void TabBar::mouseMoveEvent(QMouseEvent *event)
+{
+    const int index = tabAt(event->pos());
+    if (index != hovered_) {
+        hovered_ = index;
+        updateVisibility();
+    }
+    QTabBar::mouseMoveEvent(event);
+}
+
+void TabBar::leaveEvent(QEvent *event)
+{
+    if (hovered_ != -1) {
+        hovered_ = -1;
+        updateVisibility();
+    }
+    QTabBar::leaveEvent(event);
+}
+
 // ---- GridArea ---------------------------------------------------------------
 
 GridArea::GridArea(QWidget *parent)
@@ -356,7 +440,7 @@ Sidebar::Sidebar(QWidget *parent)
     layoutRows();
 }
 
-void Sidebar::setDevices(const QVector<QPair<QString, QString>> &devices)
+void Sidebar::setDevices(const QVector<DeviceEntry> &devices)
 {
     if (devices.isEmpty())
         return;
@@ -399,8 +483,8 @@ void Sidebar::layoutRows()
     for (const Place &place : places_)
         addPlace(place.label, place.glyph, place.path);
     addHeading(QStringLiteral("الأجهزة"));
-    for (const auto &device : devices_)
-        addPlace(device.first, Glyph::Disk, device.second);
+    for (const DeviceEntry &device : devices_)
+        addPlace(device.label, Glyph::Disk, device.path);
 }
 
 int Sidebar::deviceCount() const
@@ -524,14 +608,25 @@ void Sidebar::paintEvent(QPaintEvent *)
             painter.drawRoundedRect(item, tokens::radiusSidebarItem, tokens::radiusSidebarItem);
         }
 
-        const QColor iconColor = selected ? tokens::sidebarItemSelectedFg : tokens::sidebarItemIcon;
+        bool muted = false;
+        if (row.glyph == Glyph::Disk) {
+            for (const DeviceEntry &device : devices_) {
+                if (device.path == row.path && !device.mounted) {
+                    muted = true;
+                    break;
+                }
+            }
+        }
+        const QColor iconColor = selected ? tokens::sidebarItemSelectedFg
+            : (muted ? tokens::disabledIcon : tokens::sidebarItemIcon);
         const QRectF iconBox(item.right() - tokens::sidebarItemPadding - tokens::sidebarItemIconSize,
                              item.top() + (item.height() - tokens::sidebarItemIconSize) / 2.0,
                              tokens::sidebarItemIconSize, tokens::sidebarItemIconSize);
         paintGlyph(painter, row.glyph, iconBox, iconColor);
 
         painter.setFont(theme::arabicFont(tokens::fontSidebarItem));
-        painter.setPen(selected ? tokens::sidebarItemSelectedFg : tokens::sidebarItemText);
+        painter.setPen(selected ? tokens::sidebarItemSelectedFg
+                                : (muted ? tokens::sidebarHeading : tokens::sidebarItemText));
         const qreal textRight = iconBox.left() - tokens::sidebarItemGap;
         const QRectF textRect(item.left() + tokens::sidebarItemPadding, item.top(),
                               textRight - item.left() - tokens::sidebarItemPadding, item.height());
@@ -544,7 +639,27 @@ void Sidebar::mouseReleaseEvent(QMouseEvent *event)
     if (event->button() == Qt::LeftButton) {
         const int index = rowAt(event->pos());
         if (index >= 0) {
-            Q_EMIT placeActivated(rows_.at(index).path);
+            const SidebarRow &row = rows_.at(index);
+            // A device row knows its own number, so a volume that is not
+            // mounted yet can be asked for by index.
+            int deviceIndex = 0;
+            bool inDevices = false;
+            for (int i = 0; i < rows_.size(); ++i) {
+                if (rows_.at(i).kind == SidebarRow::Heading) {
+                    inDevices = (rows_.at(i).label == QStringLiteral("الأجهزة"));
+                    continue;
+                }
+                if (i == index) {
+                    if (inDevices) {
+                        Q_EMIT deviceActivated(deviceIndex);
+                        return;
+                    }
+                    break;
+                }
+                if (inDevices)
+                    ++deviceIndex;
+            }
+            Q_EMIT placeActivated(row.path);
             return;
         }
     }
