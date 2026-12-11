@@ -139,13 +139,17 @@ jobs:
             echo "a missing binary was not reported"; exit 1
           fi
 
+          # Count by window class, not by title: xwininfo prints an X11 title,
+          # which cannot carry the Arabic name, so the class is the honest check.
+          before=$(DISPLAY=:99 xwininfo -root -tree | grep -c 'XTerm' || true)
           DISPLAY=:99 ./build/src/sakhr-shell --launch /tmp/launcher-test.desktop
           sleep 5
-          echo "--- processes after the launch ---"
-          pgrep -af 'xterm|sleep 300' || true
-          echo "--- windows after the launch ---"
-          DISPLAY=:99 xwininfo -root -tree | head -40
-          DISPLAY=:99 xwininfo -root -tree | grep 'من القائمة' || { echo "the launched window is not on screen"; exit 1; }
+          after=$(DISPLAY=:99 xwininfo -root -tree | grep -c 'XTerm' || true)
+          echo "xterm windows: $before -> $after"
+          pgrep -af 'sleep 300' || true
+          if [ "$after" -le "$before" ]; then
+            echo "the launched window is not on screen"; exit 1
+          fi
           DISPLAY=:99 import -window root shot-launch.png
           test -s shot-launch.png
           echo "launcher ok: the entry resolved, started detached, and its window is on screen"
