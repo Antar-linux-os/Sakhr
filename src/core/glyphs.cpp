@@ -423,7 +423,6 @@ void paintGlyph(QPainter &painter, Glyph glyph, const QRectF &rect, const QColor
     case Glyph::Folder: drawFolder(painter, x, y, w, h); break;
     case Glyph::FilePage: drawFilePage(painter, x, y, w, h); break;
     case Glyph::Home: drawHome(painter, x, y, w, h); break;
-    case Glyph::Desktop: drawDesktop(painter, x, y, w, h); break;
     case Glyph::Download: drawDownload(painter, x, y, w, h); break;
     case Glyph::Documents: drawDocuments(painter, x, y, w, h); break;
     case Glyph::Image: drawImage(painter, x, y, w, h); break;
