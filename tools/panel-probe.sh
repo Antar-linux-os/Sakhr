@@ -276,6 +276,20 @@ if [ "$(field "$S" day)" = "$TODAY" ]; then
 else
     fail "calendar-today" "the calendar starts on $(field "$S" day), expected $TODAY"
 fi
+# The Hijri month the calendar's own header line names has to be the Hijri month
+# of the day it has selected, the same answer --hijri gives for that day. It is
+# not enough that a Hijri line exists: naming a month the footer contradicts is
+# how the two got out of step once already.
+DAY=$(field "$S" day)
+CAL_HIJRI=$("$SAKHR_SHELL" --hijri "$DAY" 2>/dev/null | awk '{print $2}')
+CAL_MONTH=$(field "$S" hijri-month)
+CAL_YEAR=$(field "$S" hijri-year)
+if [ -n "$CAL_HIJRI" ] && [ "$CAL_MONTH" = "$(echo "$CAL_HIJRI" | cut -d- -f2)" ] \
+   && [ "$CAL_YEAR" = "$(echo "$CAL_HIJRI" | cut -d- -f1)" ]; then
+    pass "calendar-hijri" "the header's Hijri month is the selected day's, $CAL_HIJRI"
+else
+    fail "calendar-hijri" "for $DAY --hijri says $CAL_HIJRI, the calendar's line says $CAL_YEAR-$CAL_MONTH"
+fi
 click "$CLOCK_X" "$PANEL_Y"
 if [ "$(field "$(state)" calendar)" = "0" ]; then
     pass "calendar-closes" "the second click closed the calendar"
