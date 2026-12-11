@@ -16,7 +16,7 @@
 
 بيشتغل فوق التوزيعة: هو بيرسم سطح المكتب بس، ومدير النوافذ بتاع التوزيعة هو اللي بيفتح النوافذ ويقفلها ويحركها. على Wayland بنشتغل تحت `labwc`، وعلى X11 تحت `openbox`. عشان كده نفس الحزمة تتركّب على عنتر وألباين ودبيان وأوبونتو وفيدورا وآرش من غير ما تلمس النظام نفسه، والتوزيعة تفضل هي اللي بتدير الحزم والتحديثات.
 
-مدير الملفات الافتراضي هو **دولفين** (Dolphin)، مش تطبيق ملفات عام. تفاصيله وحساب وزنه في القسم ٤.
+مدير الملفات جزء من صخر نفسه، عربي و RTL، ومش تطبيق جاهز من التوزيعة. تفاصيله في القسم ٤.
 
 **الشكل** (الصورتين في `design/`): النسخة المعلّمة هي الأساس. بانل رفيع في نص الشاشة تحت، أيقونات سطح المكتب على اليمين، ساعة وتاريخ عربي، قائمة ابدأ فيها بحث، ورمادي هادي بزوايا مدوّرة. عربي الأول، اتجاه RTL من أول عنصر لآخر عنصر، والإحساس قريب من ويندوز من غير ما نقلّده حرف بحرف.
 
@@ -65,20 +65,43 @@
 - **التغليف:** `apk` لعنتر وألباين الأول (بعدين محاولة في community)، `deb` لدبيان 13 وأوبونتو، `rpm` لفيدورا 43+، `PKGBUILD` لآرش، وتار سورس + CMake لأي حد تاني. مفيش Flatpak ولا AppImage ولا سناب في النسخة الأولى.
 - **جلسة التشغيل:** سكربت `sakhr-session` بيشغّل الكومبوزيتور + الواجهة، وبيتحط في قائمة الجلسات (`wayland-sessions`) عشان يظهر في شاشة الدخول.
 
-## ٤. مدير الملفات: دولفين
+## ٤. مدير الملفات: بتاعنا
 
-مدير الملفات الافتراضي في صخر هو **دولفين**، زي اللي في الموكاب المعلّم، ومش تطبيق ملفات عام.
+قرار: مدير الملفات جزء من صخر نفسه، مبني بـ Qt6 Widgets زي الواجهة، عربي و RTL من الأول، ومش تطبيق جاهز من التوزيعة. اسمه في القائمة "الملفات".
 
-دولفين من نفس عائلة Qt (KDE Frameworks)، فمش بيدخّل حزمة تانية غريبة، بس بيجرّ معاه مكتبات KDE. أرقام ألباين v3.25 على x86:
+### النسخة الأولى بتغطي
 
-- `dolphin` نفسه: 3.1 ميجا مركّبة.
-- مع كل اللي بيعتمد عليه: 124 حزمة، 90 ميجا (من غير `mesa` و`llvm`).
-- مقارنة بمدير ملفات Qt خفيف زي `pcmanfm-qt`: 38 حزمة، 20 ميجا. يعني دولفين بيزوّد حوالي **94 حزمة و73 ميجا**، وأتقل حاجة فيها `samba-libs` (21.2 ميجا) عشان تصفّح الشبكة، ومعاها `kio-extras` و`qt6-qtmultimedia` و`udisks2`.
-- على آرتش الحزمة نفسها 16.3 ميجا مركّبة، وفي دبيان 13 الاسم `dolphin` برضه.
+- **تصفح:** سايدبار (الأماكن، الرئيسية، سطح المكتب، التنزيلات، المستندات، الصور، الأقراص، المفضلة)، شريط مسار (breadcrumb) وكمان كتابة مسار بالإيد، رجوع/تقدم/أعلى/تحديث، عرض أيقونات وقائمة وتفاصيل، ترتيب حسب الاسم والحجم والتاريخ والنوع، وإظهار الملفات المخفية.
+- **عمليات:** نسخ، نقل، إعادة تسمية، مجلد جديد، ملف فارغ جديد، قص/لصق، سحب وإفلات، وحذف لسلة المحذوفات (والحذف النهائي بتأكيد). طابور عمليات بشريط تقدم وإيقاف، وتعامل مع تعارض الأسماء: تخطي، استبدال، إعادة تسمية، و"طبّق على الكل".
+- **تبويبات:** أكتر من تبويب في نفس النافذة، وكل تبويب بمساره وعرضه.
+- **بحث:** بالاسم في المجلد الحالي، وبالاسم في كل الأماكن من السايدبار، من غير فهرس خارجي (مش محتاجين Baloo).
+- **معاينات:** صور مصغّرة للصور بحد أقصى للحجم (عشان الأجهزة الضعيفة) وأيقونات حسب النوع، ومعاينة سريعة بزرار المسافة للصور والنصوص.
+- **أرشيف:** فك ضغط zip وtar.gz وtar.xz وضغطهم، عن طريق أدوات التوزيعة مش مكتبة جوه الكود.
+- **صلاحيات:** عرض وتبديل صلاحيات الملف والمجلد، والمالك للعرض بس، وأي عملية محتاجة root بتعدي على polkit وكلمة السر، ومفيش تخزين باسورد.
+- **أقراص ووسائط:** قائمة الأقراص من `udisks2`، تركيب وفك تركيب بضغطة، والفلاشة أول ما تتحط تظهر وتتفتح.
+- **سلة محذوفات** متوافقة مع سلة freedesktop: عرض، استرجاع، تفريغ.
 
-على جهاز ضعيف: دولفين بياكل تقديرياً 60–120 ميجا رام وهو فاتح مجلد، ووقت فتحه على P4 تقريباً 2–4 ثواني، يعني هو أتقل تطبيق في الطقم الافتراضي.
+### اللي بيستنى
 
-عشان يفضل مستعمل: مش بنحمّله مع الدخول، بنقفل فهرسة Baloo (`baloo-libs` بتيجي معاه)، وبنقفل الصور المصغّرة والمعاينات في إعدادات الـ ISO الافتراضية. النسخة الخفيفة بتشيله برضه لأنه مطلوب، ولو القياس على 768 ميجا طلّع إنه مش مستعمل، بنرجع بالأرقام ونقول، مش بنبدّله من نفسنا.
+- مشاركة الشبكة (SMB/NFS/SSH) — لوحدها بتجر `samba-libs` (21.2 ميجا).
+- بحث في محتوى الملفات، والوسوم والتصنيفات.
+- معاينة فيديو وصوت جوه النافذة.
+- نافذتين متقابلين، وإعادة تسمية بالجملة.
+- إضافات وقوائم خدمة وأوامر مخصصة.
+
+### التكلفة، مقابل إننا ناخد مدير جاهز
+
+| | مدير ملفات بتاعنا | دولفين |
+| --- | --- | --- |
+| شغل | 10–14 أسبوع لمطور واحد بعد الواجهة | صفر |
+| ديسك | حوالي 3 ميجا + Qt اللي الواجهة محتاجاه أصلاً | 90 ميجا و124 حزمة زيادة، منها `samba-libs` 21.2 |
+| رام | 40–70 ميجا وهو فاتح مجلد (تقدير) | 60–120 ميجا (تقدير) |
+| عربي و RTL | من الأول، وبنفس شكل الواجهة | مترجم كويس بس مش على مقاس صخر |
+| ميزات | اللي فوق بس | 15 سنة تطوير: شبكة، وسوم، إضافات |
+
+اللي بنكسبه: الوزن، والعربي والشكل على مقاسنا، وإن مدير الملفات بيشارك كود الواجهة (الثيم، الأيقونات، الإعدادات، وضع الأجهزة الضعيفة). اللي بنخسره: 10–14 أسبوع، وشوية ميزات مش هتكون موجودة لحد ما نعملها.
+
+الخطر الحقيقي إن مدير الملفات هو أكتر حاجة بتستعمل، وأي غلطة فيه بتضيّع ملفات. عشان كده: كل كتابة بتم على ملف مؤقت وبعدها rename، والحذف بيروح السلة افتراضياً، ومفيش استبدال من غير تأكيد واضح، والاختبار على نسخ من مجلدات حقيقية مش مجلدات فاضية.
 
 ## ٥. الحركة والشفافية
 
@@ -91,7 +114,7 @@
 
 - مفيش كومبوزيتور ولا مدير نوافذ من عندنا (بنستخدم اللي في التوزيعة).
 - مفيش متصفح ولا محرك ويب جوه الواجهة.
-- مفيش مدير ملفات ولا متجر ولا مثبّت من عندنا؛ صخر بينادي على اللي في التوزيعة: دولفين للملفات، ومتجر عنتر اللي فوق `apk` للتطبيقات.
+- مفيش متجر ولا مثبّت من عندنا؛ صخر بينادي على متجر عنتر اللي فوق `apk`. مدير الملفات بتاعنا ومش من التوزيعة (القسم ٤).
 - مفيش blur ولا تأثيرات 3D، ولا ثيمات تتحمّل من النت، ولا API للإضافات.
 - مفيش لمس/موبايل، ولا macOS/Windows/BSD.
 - أكتر من شاشة: النسخة الأولى بتفتح بانل واحد على الشاشة الأساسية.
@@ -101,7 +124,8 @@
 
 1. القياس اللي فوق، وتقرير مكتوب هنا في المستودع.
 2. البانل + قائمة ابدأ + الإعدادات، بالعربي الأول، وبناء واحد على ألباين.
-3. تجربة على جهاز P4 الحقيقي، وبعدها deb وrpm وPKGBUILD.
+3. مدير الملفات: التصفح والعمليات والتبويبات، وبعدها البحث والمعاينات والأرشيف والأقراص.
+4. تجربة على جهاز P4 الحقيقي، وبعدها deb وrpm وPKGBUILD.
 
 </div>
 
@@ -115,7 +139,7 @@ Sakhr is the interface: the panel, the start menu, desktop icons, the notificati
 
 It draws the desktop and leaves windows, focus and stacking to the distro's window manager: `labwc` under Wayland, `openbox` under X11. That is why the same build installs on AntarLinuxOS, Alpine, Debian, Ubuntu, Fedora and Arch without touching the system, and the distro keeps owning packages and updates.
 
-The default file manager is **Dolphin**, not a generic files app. Its weight is costed in section 4.
+The file manager is part of Sakhr itself, Arabic and RTL, not an app taken from the distro. It is specified in section 4.
 
 **Look** (both mockups in `design/`): the marked-up screen is the reference. A thin panel centred at the bottom, desktop icons on the right, Arabic clock and date, a start menu with search, calm grey with rounded corners. Arabic first, RTL from the first element to the last, Windows-familiar without copying it.
 
@@ -162,20 +186,43 @@ One week: a throwaway Qt6 panel on a 1.25 GB VM and on the P4 itself. Limits: sh
 - **Packaging:** `apk` for AntarLinuxOS and Alpine first (then an Alpine community submission attempt), `deb` for Debian 13 and Ubuntu, `rpm` for Fedora 43+, `PKGBUILD` for Arch, and a source tarball with CMake for everyone else. No Flatpak, AppImage or Snap in v1.
 - **Session:** a `sakhr-session` script starts the compositor and the shell and drops a `wayland-sessions` entry so it appears on the login screen.
 
-## 4. The file manager: Dolphin
+## 4. The file manager: ours
 
-Dolphin is the default file manager, as in the marked-up mockup.
+The file manager is part of Sakhr itself, built with Qt6 Widgets like the shell, Arabic and RTL from the start, not an app taken from the distro. It appears in the menu as "الملفات".
 
-It comes from the same Qt family (KDE Frameworks), so it does not drag in a second toolkit, but it does pull KDE libraries. Numbers from the Alpine v3.25 x86 index:
+### What v1 covers
 
-- `dolphin` itself: 3.1 MiB installed.
-- With everything it depends on: 124 packages, 90 MiB (excluding `mesa` and `llvm`).
-- Against a light Qt file manager such as `pcmanfm-qt`: 38 packages, 20 MiB. So Dolphin adds about **94 packages and 73 MiB**, the heaviest of them `samba-libs` (21.2 MiB) for network browsing, plus `kio-extras`, `qt6-qtmultimedia` and `udisks2`.
-- On Arch the package alone is 16.3 MiB installed, and Debian 13 ships it under the same name.
+- **Browsing:** sidebar (places, home, desktop, downloads, documents, pictures, drives, favourites), a breadcrumb path plus typing a path, back/forward/up/refresh, icon, list and details views, sort by name, size, date and type, and hidden files.
+- **Operations:** copy, move, rename, new folder, new empty file, cut/paste, drag and drop, delete to trash (permanent delete with confirmation). A progress queue with stop, and name conflicts handled as skip, replace, rename, or "apply to all".
+- **Tabs:** several tabs in one window, each with its own path and view.
+- **Search:** by name in the current folder, and by name across all places from the sidebar, with no external index (no Baloo).
+- **Previews:** image thumbnails with a size cap for weak machines, type icons, and a quick look on Space for images and text.
+- **Archives:** unpack and pack zip, tar.gz and tar.xz through the distro's tools, not a library inside the code.
+- **Permissions:** show and change file and folder permissions, owner read-only, and anything needing root goes through polkit and the user's password. No stored passwords.
+- **Drives and media:** drives listed from `udisks2`, mount and unmount in one click, and a USB stick appears and opens when plugged in.
+- **Trash** compatible with the freedesktop trash: view, restore, empty.
 
-On a weak machine: Dolphin costs an estimated 60-120 MB of RAM with a folder open and takes roughly 2-4 s to start on a P4, making it the heaviest app in the default set.
+### What waits
 
-To keep it usable: it is not preloaded at login, Baloo indexing is off (`baloo-libs` comes with it), and thumbnails and previews are off in the ISO defaults. The Light edition ships it too, because it is required; if the 768 MB measurement shows it is not usable there, we come back with the numbers instead of swapping it ourselves.
+- Network shares (SMB/NFS/SSH); that alone pulls `samba-libs` (21.2 MiB).
+- Searching file contents, and tags or labels.
+- In-window video and audio preview.
+- Split view, and batch rename.
+- Plugins, service menus and custom commands.
+
+### The cost, against adopting one
+
+| | Our file manager | Dolphin |
+| --- | --- | --- |
+| Effort | 10-14 weeks for one developer, after the shell | none |
+| Disk | about 3 MiB, plus the Qt the shell needs anyway | 90 MiB and 124 extra packages, including `samba-libs` at 21.2 |
+| RAM | 40-70 MB with a folder open (estimate) | 60-120 MB (estimate) |
+| Arabic and RTL | from the start, in the shell's own look | translated well, but not shaped for Sakhr |
+| Features | only the list above | 15 years of work: network, tags, plugins |
+
+What we gain: the weight, Arabic and the look on our own terms, and a file manager that shares the shell's code (theme, icons, settings, weak-device mode). What we lose: 10-14 weeks, and a set of features that stay missing until we build them.
+
+The real risk is that the file manager is the most used app on the machine, and one mistake loses files. So every write goes to a temporary file and then a rename, deletes go to the trash by default, nothing is replaced without an explicit confirmation, and testing runs on copies of real folders, not empty ones.
 
 ## 5. Animation and transparency
 
@@ -188,7 +235,7 @@ To keep it usable: it is not preloaded at login, Baloo indexing is off (`baloo-l
 
 - No compositor or window manager of our own; we use the distro's.
 - No browser or web engine inside the shell.
-- No file manager, store or installer of our own; Sakhr calls the distro's: Dolphin for files, and Antar's store over `apk` for apps.
+- No store or installer of our own; Sakhr calls Antar's store over `apk`. The file manager is ours, not the distro's (section 4).
 - No blur or 3D effects, no downloadable themes, no extension API.
 - No touch or mobile UI, no macOS/Windows/BSD.
 - Multi-monitor: v1 puts one panel on the primary screen.
@@ -198,11 +245,12 @@ To keep it usable: it is not preloaded at login, Baloo indexing is off (`baloo-l
 
 1. The measurement above, with the report committed here.
 2. Panel + start menu + settings, Arabic first, one build on Alpine.
-3. Run it on the real P4, then the deb, rpm and PKGBUILD.
+3. The file manager: browsing, operations and tabs first, then search, previews, archives and drives.
+4. Run it on the real P4, then the deb, rpm and PKGBUILD.
 
 ## Sources
 
-Package facts, checked 11 December 2026:
+Package facts, checked 11 December 2026. The Dolphin and pcmanfm-qt entries back the comparison table in section 4:
 
 - Alpine v3.25 package index: https://pkgs.alpinelinux.org/packages?name=qt6-qtbase&branch=v3.25&repo=community&arch=x86
 - Alpine v3.25 qt6-qtwayland: https://pkgs.alpinelinux.org/packages?name=qt6-qtwayland&branch=v3.25&repo=community&arch=x86
