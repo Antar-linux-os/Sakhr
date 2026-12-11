@@ -5,6 +5,8 @@
 #ifdef SAKHR_HAVE_X11
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
+
+#include <unistd.h>
 #endif
 
 namespace sakhr {
@@ -97,6 +99,27 @@ bool isHidden(Window window)
     return hidden;
 }
 
+// _NET_WM_PID, when the client sets it (Qt does). The shell asks for this to
+// leave its own surfaces out of the task area: the desktop is a window too, and
+// a button that raises the desktop would cover everything.
+quintptr windowPid(Window window)
+{
+    Atom type = None;
+    int format = 0;
+    unsigned long count = 0;
+    unsigned long after = 0;
+    unsigned char *data = nullptr;
+    quintptr pid = 0;
+    if (XGetWindowProperty(display(), window, atom("_NET_WM_PID"), 0, 1, False, XA_CARDINAL, &type,
+                           &format, &count, &after, &data)
+            == Success
+        && data) {
+        pid = static_cast<quintptr>(*reinterpret_cast<unsigned long *>(data));
+        XFree(data);
+    }
+    return pid;
+}
+
 quintptr activeWindow()
 {
     Atom type = None;
@@ -150,7 +173,10 @@ QVector<WindowInfo> WindowList::windows()
     if (!display())
         return out;
     const quintptr active = activeWindow();
+    const quintptr self = static_cast<quintptr>(getpid());
     for (quintptr id : windowIds(DefaultRootWindow(display()))) {
+        if (windowPid(static_cast<Window>(id)) == self)
+            continue; // the shell's own surfaces are not the user's windows
         WindowInfo info;
         info.id = id;
         info.title = titleOf(static_cast<Window>(id));

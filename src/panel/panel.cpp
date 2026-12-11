@@ -43,9 +43,11 @@ Panel::Panel(SettingsStore *settings, QWidget *parent)
     setLayoutDirection(Qt::RightToLeft);
     setCursor(Qt::ArrowCursor);
 
-    // panel-start-emblem: 26 x 26 inside the 44x34 start button, and it is the
-    // logo Yahya sent, not a drawing of it.
-    m_emblem = assets::logo(26, QColor(0xcd, 0xd1, 0xd6));
+    // The logo Yahya sent, not a drawing of it. The token says 26 inside the
+    // 44x34 start button, but his mark carries fine fronds that close up at that
+    // size, so it is drawn at 30: the largest that still leaves the button's own
+    // padding, and he chose this over a simplified small cut.
+    m_emblem = assets::logo(30, QColor(0xcd, 0xd1, 0xd6));
 
     m_clockTimer = new QTimer(this);
     connect(m_clockTimer, &QTimer::timeout, this, qOverload<>(&QWidget::update));
