@@ -18,6 +18,7 @@
 #include "core/shellipc.h"
 #include "core/superkeygrab.h"
 #include "core/theme.h"
+#include "core/windowlist.h"
 #include "desktop/desktopwindow.h"
 #include "panel/calendar.h"
 #include "panel/notice.h"
@@ -180,6 +181,9 @@ int main(int argc, char *argv[])
         QStringLiteral("Ask the running shell to put a notice on the screen, then exit. "
                        "The text is \"title|body\"."),
         QStringLiteral("text"));
+    const QCommandLineOption windowsDump(
+        QStringLiteral("windows-dump"),
+        QStringLiteral("Print the open windows the bar would show, as TSV, and exit."));
     const QCommandLineOption appsDump(
         QStringLiteral("apps-dump"),
         QStringLiteral("Print the applications the start menu lists as TSV, and exit."));
@@ -200,6 +204,7 @@ int main(int argc, char *argv[])
     parser.addOption(toggleMenu);
     parser.addOption(launchDryRun);
     parser.addOption(appsDump);
+    parser.addOption(windowsDump);
     parser.addOption(noticeOption);
     parser.addOption(weakModeOption);
     parser.addOption(hijriOption);
@@ -269,6 +274,16 @@ int main(int argc, char *argv[])
         for (const QString &argument : result.arguments)
             out << '\t' << argument;
         out << Qt::endl;
+        return 0;
+    }
+
+    if (parser.isSet(windowsDump)) {
+        // What the bar would draw, so a probe can say whether a title was read
+        // at all instead of judging a button by its label.
+        QTextStream out(stdout);
+        for (const WindowInfo &window : WindowList::windows())
+            out << window.id << '\t' << window.title << '\t' << window.wmClass << '\t'
+                << (window.active ? 1 : 0) << Qt::endl;
         return 0;
     }
 

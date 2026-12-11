@@ -14,6 +14,7 @@ add_library(sakhr_core STATIC
     systemstate.cpp systemstate.h
     hijricalendar.cpp hijricalendar.h
     appicon.cpp appicon.h
+    recentfiles.cpp recentfiles.h
     programs.cpp programs.h
     packages.cpp packages.h)
 

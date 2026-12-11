@@ -199,6 +199,12 @@ QVector<WindowInfo> WindowList::windows()
         info.wmClass = classOf(static_cast<Window>(id));
         info.active = (id == active);
         info.hidden = isHidden(static_cast<Window>(id));
+        // A button tells people what is open, so the title comes first. A window
+        // with no title yet falls back to its own program name, and only a window
+        // that answers with neither gets a generic word: "a window" says nothing
+        // a person can use.
+        if (info.title.isEmpty())
+            info.title = info.wmClass;
         if (info.title.isEmpty())
             info.title = QStringLiteral("نافذة");
         out.append(info);
