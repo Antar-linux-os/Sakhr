@@ -280,9 +280,9 @@ fi
 
 
 BEFORE=$(field "$(state)" tasks)
-xterm -title sakhr-panel-one -geometry 40x10+40+40 -e sleep 600 >/dev/null 2>&1 &
+xterm -title 'الطرفية — صخر' -geometry 40x10+40+40 -e sleep 600 >/dev/null 2>&1 &
 sleep 2
-xterm -title sakhr-panel-two -geometry 40x10+400+40 -e sleep 600 >/dev/null 2>&1 &
+xterm -title 'ثانية' -geometry 40x10+400+40 -e sleep 600 >/dev/null 2>&1 &
 sleep 3
 
 # What the bar read from the two windows: a button labelled with a generic word
@@ -290,10 +290,10 @@ sleep 3
 "$SAKHR_SHELL" --windows-dump 2>/dev/null | sed 's/^/window: /' || true
 # The button says what is open, so it carries the window's own title.
 DUMP=$("$SAKHR_SHELL" --windows-dump 2>/dev/null)
-if echo "$DUMP" | grep -q 'sakhr-panel-one' && echo "$DUMP" | grep -q 'sakhr-panel-two'; then
+if echo "$DUMP" | grep -q 'الطرفية — صخر' && echo "$DUMP" | grep -q 'ثانية'; then
     pass "task-titles" "both buttons carry the windows' own titles"
 else
-    fail "task-titles" "the bar did not read the window titles ($DUMP)"
+    fail "task-titles" "the bar did not read the Arabic window titles ($DUMP)"
 fi
 
 # 1. Each window the shell did not open gets its own button.

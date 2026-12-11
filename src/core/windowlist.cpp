@@ -58,19 +58,27 @@ QString titleOf(Window window)
     unsigned long after = 0;
     unsigned char *data = nullptr;
 
+    // Any type, not UTF8_STRING: a window that set its title as STRING is still
+    // a window with a title, and asking for UTF8_STRING alone made an Arabic
+    // title read as no title at all, which is how a button ended up saying the
+    // program's class instead of what is open.
     if (XGetWindowProperty(display(), window, atom("_NET_WM_NAME"), 0, 1024, False,
-                           atom("UTF8_STRING"), &type, &format, &count, &after, &data)
+                           AnyPropertyType, &type, &format, &count, &after, &data)
             == Success
         && data) {
-        const QString title = QString::fromUtf8(reinterpret_cast<char *>(data), int(count));
+        const QByteArray bytes(reinterpret_cast<const char *>(data), int(count));
         XFree(data);
+        const QString title = (type == atom("UTF8_STRING")) ? QString::fromUtf8(bytes)
+                                                             : QString::fromLatin1(bytes);
         if (!title.isEmpty())
             return title;
     }
 
+    // WM_NAME is Latin-1 by definition, so it is decoded as such: the UTF-8
+    // reading of an Arabic name produced a row of replacement characters.
     char *name = nullptr;
     if (XFetchName(display(), window, &name) && name) {
-        const QString title = QString::fromUtf8(name);
+        const QString title = QString::fromLatin1(name);
         XFree(name);
         return title;
     }
