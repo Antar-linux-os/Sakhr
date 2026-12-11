@@ -1,6 +1,5 @@
 #include "core/framewindow.h"
 
-#include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QVBoxLayout>
@@ -43,13 +42,7 @@ FrameWindow::FrameWindow(const QString &title, QWidget *parent)
 
     m_bar = new QWidget(this);
     m_bar->setFixedHeight(kBarHeight);
-
-    m_title = new QLabel(title, m_bar);
-    m_title->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    m_title->setFont(theme::arabicFont(12));
-    QPalette titlePalette = m_title->palette();
-    titlePalette.setColor(QPalette::WindowText, theme::windowTitlebarTitle());
-    m_title->setPalette(titlePalette);
+    m_titleText = title;
 
     m_content = new QWidget(this);
 
@@ -62,21 +55,18 @@ FrameWindow::FrameWindow(const QString &title, QWidget *parent)
     // The bar is laid out left to right even in an RTL application: the dots
     // keep the order the concept draws them in.
     m_bar->setLayoutDirection(Qt::LeftToRight);
-    m_title->setLayoutDirection(Qt::RightToLeft);
-    m_title->setGeometry(kDotLeft, 0, 0, kBarHeight);
 }
 
 void FrameWindow::setTitle(const QString &title)
 {
     setWindowTitle(title);
-    m_title->setText(title);
-    placeChildren();
+    m_titleText = title;
     update();
 }
 
 QString FrameWindow::title() const
 {
-    return m_title->text();
+    return m_titleText;
 }
 
 QRect FrameWindow::titleBarRect() const
@@ -86,11 +76,6 @@ QRect FrameWindow::titleBarRect() const
 
 void FrameWindow::placeChildren()
 {
-    if (!m_bar || !m_title)
-        return;
-    const int titleLeft = kDotLeft + 3 * kDotSize + 2 * kDotGap + kDotGap;
-    m_title->setGeometry(titleLeft, 0, qMax(0, m_bar->width() - titleLeft - kDotLeft),
-                         m_bar->height());
 }
 
 void FrameWindow::paintEvent(QPaintEvent *)
@@ -113,7 +98,14 @@ void FrameWindow::paintEvent(QPaintEvent *)
     for (const QRect &dot : dotRects(bar))
         painter.drawRect(dot);
 
-    placeChildren();
+    // The title at the right end of the bar, drawn here so it cannot depend on
+    // when the layout runs.
+    const int titleLeft = kDotLeft + 3 * kDotSize + 2 * kDotGap + kDotGap;
+    const QRect titleRect(bar.left() + titleLeft, bar.top(),
+                          qMax(0, bar.width() - titleLeft - kDotLeft), bar.height());
+    painter.setPen(QPen(theme::windowTitlebarTitle()));
+    painter.setFont(theme::arabicFont(12));
+    painter.drawText(titleRect, Qt::AlignRight | Qt::AlignVCenter, m_titleText);
 }
 
 void FrameWindow::mousePressEvent(QMouseEvent *event)

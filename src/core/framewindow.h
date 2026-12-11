@@ -3,8 +3,6 @@
 #include <QPoint>
 #include <QWidget>
 
-class QLabel;
-
 namespace sakhr {
 
 // Our own window frame, for our own applications only.
@@ -48,7 +46,7 @@ private:
     void placeChildren();
 
     QWidget *m_bar = nullptr;
-    QLabel *m_title = nullptr;
+    QString m_titleText;
     QWidget *m_content = nullptr;
     QPoint m_dragOffset;
     bool m_dragging = false;
