@@ -145,6 +145,9 @@ int main(int argc, char *argv[])
     const QCommandLineOption withQuick(
         QStringLiteral("with-quick"),
         QStringLiteral("Open the quick settings before capturing."));
+    const QCommandLineOption stateOption(
+        QStringLiteral("state"),
+        QStringLiteral("Print what the running shell is showing, then exit."));
     const QCommandLineOption commandOption(
         QStringLiteral("command"),
         QStringLiteral("Ask the running shell to run one shortcut id, then exit."),
@@ -169,6 +172,7 @@ int main(int argc, char *argv[])
     parser.addOption(toggleMenu);
     parser.addOption(launchDryRun);
     parser.addOption(commandOption);
+    parser.addOption(stateOption);
     parser.addOption(shortcutsDump);
     parser.addOption(launchOption);
     parser.addOption(toggleQuick);
@@ -217,6 +221,16 @@ int main(int argc, char *argv[])
                 << shortcut.owner << '\t' << shortcut.state << '\t' << command << '\t'
                 << targetState << Qt::endl;
         }
+        return 0;
+    }
+
+    if (parser.isSet(stateOption)) {
+        QString state;
+        if (!ShellIpc::queryState(&state)) {
+            qWarning("sakhr-shell: no running shell answered; is the session up?");
+            return 1;
+        }
+        QTextStream(stdout) << state << Qt::endl;
         return 0;
     }
 
@@ -322,6 +336,12 @@ int main(int argc, char *argv[])
             qWarning("sakhr-shell: no action for shortcut %s", qUtf8Printable(id));
         }
     };
+
+    ipc.setStateProvider([&menu, &quick]() {
+        return QStringLiteral("menu=%1 quick=%2")
+            .arg(menu.isVisible() ? 1 : 0)
+            .arg(quick.isVisible() ? 1 : 0);
+    });
 
     QObject::connect(&ipc, &ShellIpc::commandReceived, &menu, [&](const QString &command) {
         if (command.startsWith(QLatin1String("shortcut:")))

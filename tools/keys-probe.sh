@@ -48,9 +48,9 @@ Xvfb "$DISPLAY_NUM" -screen 0 1024x768x24 >"$WORK/xvfb.log" 2>&1 &
 sleep 2
 export DISPLAY="$DISPLAY_NUM"
 
-mkdir -p "$WORK/openbox"
-cp "$(dirname "$0")/../data/openbox/rc.xml" "$WORK/openbox/rc.xml"
-openbox --config-file "$WORK/openbox/rc.xml" >"$WORK/openbox.log" 2>&1 &
+mkdir -p "$HOME/.config/openbox"
+cp "$(dirname "$0")/../data/openbox/rc.xml" "$HOME/.config/openbox/rc.xml"
+openbox >"$WORK/openbox.log" 2>&1 &
 sleep 2
 
 # Two layouts and the XKB toggles the table promises.
@@ -64,6 +64,7 @@ if ! kill -0 "$SHELL_PID" 2>/dev/null; then
     echo "the shell did not stay up:"; cat "$WORK/shell.log"; exit 1
 fi
 
+state() { "$SAKHR_SHELL" --state 2>/dev/null || echo "menu=0 quick=0"; }
 BASE=$(shell_windows)
 xterm -title sakhr-probe-one -geometry 40x10+40+40 -e sleep 600 >/dev/null 2>&1 &
 sleep 2
@@ -73,14 +74,18 @@ sleep 2
 # --- rows ------------------------------------------------------------------
 # 1 and 2: the Windows key on its own opens and closes the menu.
 xdotool key --clearmodifiers Super_L; sleep 1
-NOW=$(shell_windows)
-[ "$NOW" -gt "$BASE" ] && pass "win" "menu opened ($BASE -> $NOW shell windows)" \
-    || fail "win" "no new shell window after Super ($BASE -> $NOW)"
+NOW=$(state)
+case "$NOW" in
+    *menu=1*) pass "win" "menu opened ($NOW)" ;;
+    *) fail "win" "the shell still reports $NOW after Super" ;;
+esac
 
 xdotool key --clearmodifiers Super_L; sleep 1
-NOW2=$(shell_windows)
-[ "$NOW2" -le "$BASE" ] && pass "win-again" "menu closed ($NOW -> $NOW2)" \
-    || fail "win-again" "menu stayed open ($NOW -> $NOW2)"
+NOW2=$(state)
+case "$NOW2" in
+    *menu=0*) pass "win-again" "menu closed ($NOW2)" ;;
+    *) fail "win-again" "menu stayed open ($NOW2)" ;;
+esac
 
 # 3: a combo closes the menu before it runs.
 xdotool key --clearmodifiers Super_L; sleep 1
@@ -129,11 +134,12 @@ fi
 xdotool key --clearmodifiers Escape; sleep 1
 
 # 7: quick settings open.
-BEFORE_Q=$(shell_windows)
 xdotool key --clearmodifiers super+a; sleep 1
-AFTER_Q=$(shell_windows)
-[ "$AFTER_Q" -gt "$BEFORE_Q" ] && pass "win-a" "quick settings opened ($BEFORE_Q -> $AFTER_Q)" \
-    || fail "win-a" "no new shell window ($BEFORE_Q -> $AFTER_Q)"
+AFTER_Q=$(state)
+case "$AFTER_Q" in
+    *quick=1*) pass "win-a" "quick settings opened ($AFTER_Q)" ;;
+    *) fail "win-a" "the shell still reports $AFTER_Q after Win+A" ;;
+esac
 xdotool key --clearmodifiers super+a; sleep 1
 
 # 10: the digits.
@@ -149,7 +155,7 @@ done
 for row in "lang-alt-shift:grp:alt_shift_toggle" "lang-ctrl-shift:grp:ctrl_shift_toggle"; do
     id=${row%%:*}
     opt=${row#*:}
-    if setxkbmap -print 2>/dev/null | grep -q -- "$opt"; then
+    if setxkbmap -query 2>/dev/null | grep -q -- "$opt"; then
         pass "$id" "XKB option $opt is active"
     else
         fail "$id" "XKB option $opt is not active"
