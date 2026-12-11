@@ -281,7 +281,7 @@ jobs:
       - name: Install and run
         run: |
           set -x
-          apk add --no-cache font-noto
+          apk add --no-cache font-noto python3
           # download-artifact keeps the uploaded layout, so the .apk sits at the
           # root of the download directory.
           find /tmp/apk -name '*.apk' -print
