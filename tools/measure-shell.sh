@@ -51,13 +51,19 @@ ticks() { awk '{print $14 + $15}' "/proc/$1/stat"; }
 pss_kb() { awk '/^Pss:/ {print $2}' "/proc/$1/smaps_rollup" 2>/dev/null || echo 0; }
 rss_kb() { awk '/^VmRSS:/ {print $2}' "/proc/$1/status" 2>/dev/null || echo 0; }
 
+# A 30 second window, not 10: one tick in ten seconds would read as a whole
+# percent, and the answer here is a fraction of one.
+WINDOW=30
 measure() {
     label="$1"
     before=$(ticks "$SHELL_PID")
-    sleep 10
+    sleep "$WINDOW"
     after=$(ticks "$SHELL_PID")
     hz=$(getconf CLK_TCK 2>/dev/null || echo 100)
-    cpu=$(awk -v d="$((after - before))" -v h="$hz" 'BEGIN { printf "%.2f", (d / h) / 10 * 100 }')
+    # The raw tick count rides along: a 0.00 that cannot be checked is a number
+    # nobody should quote.
+    echo "shell_${label}_ticks=$((after - before)) window_s=$WINDOW hz=$hz"
+    cpu=$(awk -v d="$((after - before))" -v h="$hz" -v w="$WINDOW" 'BEGIN { printf "%.3f", (d / h) / w * 100 }')
     pss=$(pss_kb "$SHELL_PID")
     rss=$(rss_kb "$SHELL_PID")
     echo "shell_${label}_idle_cpu_pct=$cpu"

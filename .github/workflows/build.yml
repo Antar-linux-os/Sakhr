@@ -474,9 +474,30 @@ jobs:
             SH=$!
             sleep 4
             # A task button or two: two windows on the bar, not an empty strip.
-            DISPLAY="$D" xterm -title 'الطرفية — صخر' -geometry 40x9+60+80 -e sleep 120 >/dev/null 2>&1 &
-            DISPLAY="$D" xterm -title 'ثانية' -geometry 40x9+300+220 -e sleep 120 >/dev/null 2>&1 &
-            sleep 4
+            # Their output is kept: an xterm that dies on a missing font has to
+            # say so instead of leaving a bar that looks honestly empty.
+            DISPLAY="$D" xterm -title 'الطرفية — صخر' -geometry 40x9+60+80 -e sleep 120 \
+              > "$SMALL/xterm1-$SIZE.log" 2>&1 &
+            DISPLAY="$D" xterm -title 'ثانية' -geometry 40x9+300+220 -e sleep 120 \
+              > "$SMALL/xterm2-$SIZE.log" 2>&1 &
+            sleep 5
+            windows=$(DISPLAY="$D" xwininfo -root -tree | grep -c 'XTerm' || true)
+            echo "xterm windows at $SIZE: $windows"
+            if [ "$windows" -lt 2 ]; then
+              echo "the two windows the frames are meant to show are not there"
+              cat "$SMALL/xterm1-$SIZE.log" "$SMALL/xterm2-$SIZE.log" || true
+              exit 1
+            fi
+            sleep 2
+            # The bar has to have taken them in, or the frames would be honest
+            # about an empty bar and useless as a check of the task area.
+            tasks=$(HOME="$SMALL/home" DISPLAY="$D" ./build/src/sakhr-shell --state \
+              | tr ' ' '\n' | grep '^tasks=' | cut -d= -f2)
+            echo "task buttons at $SIZE: ${tasks:-none}"
+            if [ "${tasks:-0}" -lt 2 ]; then
+              echo "the bar did not take in the two windows at $SIZE"
+              exit 1
+            fi
             DISPLAY="$D" import -window root "shot-$SIZE-desktop.png"
             for POPUP in menu quick calendar; do
               HOME="$SMALL/home" DISPLAY="$D" ./build/src/sakhr-shell "--toggle-$POPUP"
