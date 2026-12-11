@@ -52,3 +52,33 @@ jobs:
           grep -q "the installed list really has it afterwards" "$RUNNER_TEMP/selftest.log"
           grep -q "the installed list really has it gone" "$RUNNER_TEMP/selftest.log"
           grep -q "the plan says it touches more than was asked for" "$RUNNER_TEMP/selftest.log"
+
+      - name: Frames, against a stand-in apk
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          sh tools/store-frames.sh ./build/src/apps/store/sakhr-store "$RUNNER_TEMP/frames"
+          mkdir -p docs/screenshots
+          cp "$RUNNER_TEMP"/frames/store-0*.png docs/screenshots/
+
+      - name: Every frame is a 1024x768 PNG, and not an empty one
+        run: |
+          python3 - <<'PY'
+          import struct
+          names = ["store-01-search", "store-02-category", "store-03-empty"]
+          for name in names:
+              path = "docs/screenshots/" + name + ".png"
+              with open(path, "rb") as fh:
+                  data = fh.read()
+              assert data[:8] == b"\x89PNG\r\n\x1a\n", path + " is not a PNG"
+              width, height = struct.unpack(">II", data[16:24])
+              assert (width, height) == (1024, 768), (path, width, height)
+              assert len(data) > 12000, path + " looks empty (" + str(len(data)) + " bytes)"
+              print(name + ": 1024x768, " + str(len(data)) + " bytes")
+          PY
+
+      - name: Upload the binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: sakhr-store-linux-x86_64
+          path: build/src/apps/store/sakhr-store

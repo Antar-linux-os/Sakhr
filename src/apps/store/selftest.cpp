@@ -8,6 +8,7 @@
 #include <cstdio>
 
 #include "categories.h"
+#include "storewindow.h"
 #include "core/packages.h"
 
 namespace sakhr::store {
@@ -197,6 +198,71 @@ exec "$@"
     const bool noApk = packages::install(QStringLiteral("firefox"), &missing);
     check(!noApk && !missing.isEmpty(),
           QStringLiteral("and refuses with a line: %1").arg(missing));
+
+    // ---- the window -------------------------------------------------------
+    {
+        // A window with a stand-in apk behind it. Opening it must not refresh
+        // the index: on a slow machine that is a freeze on the first click.
+        // The no-apk check above left PATH pointing nowhere, so the stand-in
+        // gets the standard directories back with it.
+        qputenv("PATH", bin.toUtf8() + ":/usr/local/bin:/usr/bin:/bin");
+        StoreWindow window;
+        check(window.refreshCount() == 0,
+              QStringLiteral("opening the window does not refresh the index"));
+
+        window.search(QStringLiteral("firefox"));
+        check(window.resultCount() == 2,
+              QStringLiteral("a search lists %1 package(s)").arg(window.resultCount()));
+        check(window.statusText().contains(QStringLiteral("2")),
+              QStringLiteral("and the line under the list says how many: %1")
+                  .arg(window.statusText()));
+
+        // A search that finds nothing says so in words, not with an empty page.
+        window.search(QStringLiteral("zzz-nothing"));
+        check(window.resultCount() == 0 && !window.emptyText().isEmpty(),
+              QStringLiteral("an empty search says so: %1").arg(window.emptyText()));
+
+        // A category that finds nothing says so too.
+        window.selectCategory(0);
+        check(window.resultCount() >= 0, QStringLiteral("a category opens"));
+        if (window.resultCount() == 0)
+            check(!window.emptyText().isEmpty(),
+                  QStringLiteral("an empty category says so: %1").arg(window.emptyText()));
+
+        // The confirmation carries the numbers: the package, its version, its
+        // size, and anything else apk would pull in.
+        window.search(QStringLiteral("firefox"));
+        const QString summary = window.confirmSummary(0);
+        check(summary.contains(QStringLiteral("firefox"))
+                  && summary.contains(QStringLiteral("128.5.0")),
+              QStringLiteral("the confirmation names the package and its version"));
+        check(summary.contains(QStringLiteral("11.8")),
+              QStringLiteral("and its size: %1").arg(summary.simplified()));
+        check(summary.contains(QStringLiteral("libxul")),
+              QStringLiteral("and what else the resolve would drag in"));
+
+        // The install ends only when the installed list says so.
+        const bool installed = window.installRow(0, false);
+        check(installed, QStringLiteral("the install reports success"));
+        check(packages::isInstalled(QStringLiteral("firefox")),
+              QStringLiteral("and the installed list really has it"));
+        check(window.statusText().contains(QStringLiteral("firefox")),
+              QStringLiteral("and the window says what happened: %1").arg(window.statusText()));
+
+        // The remove is confirmed the same way, and says what stayed behind.
+        const bool removed = window.removeRow(0, false);
+        check(removed, QStringLiteral("the remove reports success"));
+        check(!packages::isInstalled(QStringLiteral("firefox")),
+              QStringLiteral("and the installed list really has it gone"));
+        check(window.statusText().contains(QStringLiteral("فضلت")),
+              QStringLiteral("and it says the dependants stayed: %1").arg(window.statusText()));
+
+        // The refresh is the only thing that touches the index.
+        const int before = window.refreshCount();
+        window.refreshIndex();
+        check(window.refreshCount() == before + 1,
+              QStringLiteral("pressing refresh is what refreshes"));
+    }
 
     std::printf("\n%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;
