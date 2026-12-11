@@ -74,6 +74,15 @@ mkdir -p "$PROBE_HOME/.local/share/applications" \
          "$PROBE_HOME/.local/share/icons/hicolor/scalable/apps"
 printf '[Desktop Entry]\nType=Application\nName=Sakhr probe mark\nExec=%s/marker.sh\nIcon=sakhr-panel-test\n' \
     "$WORK" > "$PROBE_HOME/.local/share/applications/sakhr-panel-test.desktop"
+# The file manager's own entry and icon, the ones the tree ships, installed the
+# way an install puts them: this is the two applications meeting on an icon, so
+# the probe uses the real entry rather than a copy of its shape.
+DATA_DIR="$(dirname "$0")/../data"
+if [ -f "$DATA_DIR/sakhr-filemanager.desktop" ]; then
+    cp "$DATA_DIR/sakhr-filemanager.desktop" "$PROBE_HOME/.local/share/applications/"
+    mkdir -p "$PROBE_HOME/.local/share/icons"
+    cp -r "$DATA_DIR/icons/hicolor" "$PROBE_HOME/.local/share/icons/" 2>/dev/null || true
+fi
 # The recent files row reads the machine's own recently-used list. Two bookmarks:
 # one file that is there, one that is gone. Only the one that exists may be
 # offered, and the row only exists when something is in it.
@@ -175,6 +184,29 @@ else
 fi
 "$SAKHR_SHELL" --toggle-menu 2>/dev/null
 sleep 1
+
+# The second pinned button is the file manager, pinned by the command its own
+# entry runs. Its mark has to be that entry's file, whichever extension the theme
+# gives back: an image without the SVG plugin resolves the PNG, and that is the
+# right answer, not a failure.
+if [ -f "$PROBE_HOME/.local/share/applications/sakhr-filemanager.desktop" ]; then
+    "$SAKHR_SETTINGS" --home "$PROBE_HOME" --set-pinned "1=sakhr-filemanager" >/dev/null 2>&1 \
+      || printf '[panel]\npinned0=%s/marker.sh\npinned1=sakhr-filemanager\n' "$WORK" \
+           > "$PROBE_HOME/.config/sakhr/settings.conf"
+    sleep 2
+    FM_ICON=$(field "$(state)" pinned-icons | cut -d'|' -f2)
+    case "$FM_ICON" in
+        sakhr-filemanager@*"/icons/"*"/apps/sakhr-filemanager."*)
+            pass "filemanager-icon" "the file manager's button wears its own entry's mark ($FM_ICON)";;
+        *)
+            fail "filemanager-icon" "the file manager's button resolved to '$FM_ICON', expected its entry's own file";;
+    esac
+    # Put the probe's own command back: the checks below are about that button.
+    "$SAKHR_SETTINGS" --home "$PROBE_HOME" --set-pinned "1=" >/dev/null 2>&1 \
+      || printf '[panel]\npinned0=%s/marker.sh\npinned1=\n' "$WORK" \
+           > "$PROBE_HOME/.config/sakhr/settings.conf"
+    sleep 1
+fi
 
 # The panel says where its pinned buttons are and what the store told it, so the
 # click lands on the button rather than on the probe's arithmetic.

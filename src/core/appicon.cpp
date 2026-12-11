@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QSettings>
+#include <QImageReader>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -45,13 +46,20 @@ QStringList iconRoots()
 }
 
 // Scalable first, then the sized directories from the largest down. This is the
-// theme's own preference order for a fixed pixel size, not a hardcoded path.
-QString resolveFile(const QString &name)
+// theme's own preference order for a fixed pixel size, not a hardcoded path. The
+// order is a list of candidates, because a file the machine cannot decode is not
+// a mark: a scalable SVG without the image plugin has to give way to the PNG the
+// same theme ships.
+QStringList candidatesFor(const QString &name)
 {
+    QStringList found;
     if (name.isEmpty())
-        return QString();
-    if (QFileInfo(name).isAbsolute())
-        return QFileInfo::exists(name) ? name : QString();
+        return found;
+    if (QFileInfo(name).isAbsolute()) {
+        if (QFileInfo::exists(name))
+            found.append(name);
+        return found;
+    }
 
     const QStringList suffixes = {QStringLiteral(".svg"), QStringLiteral(".png"), QStringLiteral(".xpm")};
     for (const QString &root : iconRoots()) {
@@ -59,7 +67,7 @@ QString resolveFile(const QString &name)
             for (const QString &suffix : suffixes) {
                 const QString candidate = root + QLatin1Char('/') + name + suffix;
                 if (QFileInfo::exists(candidate))
-                    return candidate;
+                    found.append(candidate);
             }
             continue;
         }
@@ -70,7 +78,7 @@ QString resolveFile(const QString &name)
             const QString scalable =
                 themeDir.filePath(QStringLiteral("scalable/apps/") + name + QStringLiteral(".svg"));
             if (QFileInfo::exists(scalable))
-                return scalable;
+                found.append(scalable);
             QStringList sizes = themeDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
             sizes.sort(Qt::CaseSensitive);
             std::reverse(sizes.begin(), sizes.end());
@@ -79,10 +87,22 @@ QString resolveFile(const QString &name)
                     const QString candidate =
                         themeDir.filePath(size + QStringLiteral("/apps/") + name + suffix);
                     if (QFileInfo::exists(candidate))
-                        return candidate;
+                        found.append(candidate);
                 }
             }
         }
+    }
+    return found;
+}
+
+// The first candidate this machine can actually decode. Without the SVG image
+// plugin a scalable file answers no and the PNG beside it answers yes.
+QString resolveFile(const QString &name)
+{
+    for (const QString &candidate : candidatesFor(name)) {
+        QImageReader reader(candidate);
+        if (reader.canRead())
+            return candidate;
     }
     return QString();
 }
