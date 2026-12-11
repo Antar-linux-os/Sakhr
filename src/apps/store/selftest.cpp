@@ -201,6 +201,19 @@ exec "$@"
     check(!packages::isInstalled(QStringLiteral("firefox")),
           QStringLiteral("and the installed list really has it gone"));
 
+    // ---- apk's no-network words, as apk really prints them -----------------
+    {
+        const QString realOffline = QStringLiteral(
+            "fetch https://dl-cdn.alpinelinux.org/alpine/v3.20/main/x86_64/APKINDEX.tar.gz "
+            "WARNING: updating https://dl-cdn.alpinelinux.org/alpine/v3.20/main: could not "
+            "connect to server (check repositories file)");
+        const QString said = plainApkError(realOffline);
+        check(said.contains(QStringLiteral("مفيش نت")),
+              QStringLiteral("apk's real no-network line becomes one sentence: %1").arg(said));
+        check(!said.contains(QStringLiteral("APKINDEX")),
+              QStringLiteral("and none of apk's text leaks through with it"));
+    }
+
     // ---- a refusal is reported, never swallowed ---------------------------
     QString refusal;
     const bool bad = packages::install(QStringLiteral("badpkg"), &refusal);
