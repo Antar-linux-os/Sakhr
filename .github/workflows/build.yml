@@ -141,7 +141,10 @@ jobs:
 
           DISPLAY=:99 ./build/src/sakhr-shell --launch /tmp/launcher-test.desktop
           sleep 5
+          echo "--- processes after the launch ---"
+          pgrep -af 'xterm|sleep 300' || true
           echo "--- windows after the launch ---"
+          DISPLAY=:99 xwininfo -root -tree | head -40
           DISPLAY=:99 xwininfo -root -tree | grep 'من القائمة' || { echo "the launched window is not on screen"; exit 1; }
           DISPLAY=:99 import -window root shot-launch.png
           test -s shot-launch.png
