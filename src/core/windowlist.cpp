@@ -74,13 +74,28 @@ QString titleOf(Window window)
             return title;
     }
 
-    // WM_NAME is Latin-1 by definition, so it is decoded as such: the UTF-8
-    // reading of an Arabic name produced a row of replacement characters.
-    char *name = nullptr;
-    if (XFetchName(display(), window, &name) && name) {
-        const QString title = QString::fromLatin1(name);
-        XFree(name);
-        return title;
+    // The old title property, in whatever encoding the application chose:
+    // Latin-1, COMPOUND_TEXT or UTF-8, and an Arabic title is almost always one
+    // of the last two. Xutf8TextPropertyToTextList is the only reading that
+    // handles all three, so it is asked first and the raw bytes are the last
+    // resort.
+    XTextProperty property;
+    if (XGetWMName(display(), window, &property) && property.value && property.nitems > 0) {
+        char **list = nullptr;
+        int count = 0;
+        const int converted = Xutf8TextPropertyToTextList(display(), &property, &list, &count);
+        if ((converted == Success || converted >= 0) && list && count > 0) {
+            const QString title = QString::fromUtf8(list[0]);
+            XFreeStringList(list);
+            XFree(property.value);
+            if (!title.isEmpty())
+                return title;
+        }
+        const QString raw = QString::fromLatin1(reinterpret_cast<const char *>(property.value),
+                                                int(property.nitems));
+        XFree(property.value);
+        if (!raw.isEmpty())
+            return raw;
     }
     return QString();
 }
