@@ -1,0 +1,62 @@
+#pragma once
+
+#include <QVector>
+#include <QWidget>
+
+#include "startmenu/appcatalog.h"
+
+class QLineEdit;
+class QListWidget;
+class QVBoxLayout;
+
+namespace sakhr {
+
+class SettingsStore;
+
+enum class PowerAction {
+    Shutdown,
+    Reboot,
+    Lock,
+};
+
+// The start menu: the search box, "all applications", the recent files and the
+// tools rows, and the three session buttons. It is a popup above the panel, so
+// clicking anywhere else closes it without the panel having to watch for it.
+class StartMenu : public QWidget
+{
+    Q_OBJECT
+
+public:
+    explicit StartMenu(SettingsStore *settings, QWidget *parent = nullptr);
+
+    // Places the menu above the panel's start button and shows it. `rightEdge`
+    // is the furthest right the menu may reach, in global coordinates: the
+    // caller passes the icon column's left edge so the menu never covers it.
+    void popUp(const QRect &panelGeometry, int rightEdge, bool animated = true);
+
+    // Capture mode keeps the menu out of the popup grab, so a screenshot can
+    // hold it open while the shell composes the frame.
+    void setCaptureMode(bool on);
+
+    void focusSearch();
+
+signals:
+    void powerActionRequested(PowerAction action);
+    void appActivated(const QString &id);
+
+private:
+    void buildUi();
+    void refreshStyle();
+    void applyFilter(const QString &text);
+    void showAllApps();
+    void setRowsVisible(bool visible);
+
+    SettingsStore *m_settings = nullptr;
+    QWidget *m_body = nullptr;
+    QLineEdit *m_search = nullptr;
+    QListWidget *m_results = nullptr;
+    QVBoxLayout *m_rowsLayout = nullptr;
+    QVector<AppEntry> m_apps;
+};
+
+} // namespace sakhr

@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<!--
+  The Sakhr openbox session (X11). `sakhr-session` starts openbox with this
+  file, so the decoration theme and the Super key are the session's, not the
+  user's own config.
+
+  Same theme as the Wayland session: share/themes/Sakhr/openbox-3.
+-->
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <theme>
+    <name>Sakhr</name>
+    <titleLayout>NMCL</titleLayout>
+    <keepBorder>yes</keepBorder>
+    <animateIconify>no</animateIconify>
+    <font place="ActiveWindow">
+      <name>Noto Sans Arabic</name>
+      <size>10</size>
+      <weight>normal</weight>
+      <slant>normal</slant>
+    </font>
+    <font place="InactiveWindow">
+      <name>Noto Sans Arabic</name>
+      <size>10</size>
+      <weight>normal</weight>
+      <slant>normal</slant>
+    </font>
+    <font place="MenuItem">
+      <name>Noto Sans Arabic</name>
+      <size>10</size>
+      <weight>normal</weight>
+      <slant>normal</slant>
+    </font>
+  </theme>
+
+  <keyboard>
+    <keybind key="Super_L">
+      <action name="Execute">
+        <command>sakhr-shell --toggle-menu</command>
+      </action>
+    </keybind>
+  </keyboard>
+</openbox_config>

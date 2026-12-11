@@ -1,0 +1,67 @@
+#include "core/shellipc.h"
+
+#include <QDir>
+#include <QFile>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QStandardPaths>
+
+namespace sakhr {
+namespace {
+
+constexpr auto kSocketName = "sakhr-shell";
+
+} // namespace
+
+QString ShellIpc::socketPath()
+{
+    QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (runtime.isEmpty())
+        runtime = QDir::tempPath();
+    return runtime + QStringLiteral("/") + QString::fromLatin1(kSocketName);
+}
+
+ShellIpc::ShellIpc(QObject *parent)
+    : QObject(parent)
+{
+}
+
+bool ShellIpc::listen()
+{
+    QLocalServer::removeServer(QString::fromLatin1(kSocketName));
+
+    m_server = new QLocalServer(this);
+    m_server->setSocketOptions(QLocalServer::UserAccessOption);
+    if (!m_server->listen(QString::fromLatin1(kSocketName)))
+        return false;
+
+    connect(m_server, &QLocalServer::newConnection, this, [this]() {
+        while (QLocalSocket *socket = m_server->nextPendingConnection()) {
+            connect(socket, &QLocalSocket::disconnected, socket, &QLocalSocket::deleteLater);
+            connect(socket, &QLocalSocket::readyRead, this, [this, socket]() {
+                const QString command = QString::fromUtf8(socket->readAll()).trimmed();
+                if (!command.isEmpty())
+                    emit commandReceived(command);
+                socket->write("ok");
+                socket->flush();
+                socket->disconnectFromServer();
+            });
+        }
+    });
+    return true;
+}
+
+bool ShellIpc::sendCommand(const QString &command, int timeoutMs)
+{
+    QLocalSocket socket;
+    socket.connectToServer(QString::fromLatin1(kSocketName));
+    if (!socket.waitForConnected(timeoutMs))
+        return false;
+    socket.write(command.toUtf8());
+    socket.flush();
+    socket.waitForBytesWritten(timeoutMs);
+    socket.disconnectFromServer();
+    return true;
+}
+
+} // namespace sakhr

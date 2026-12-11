@@ -1,0 +1,4 @@
+add_library(sakhr_panel STATIC panel.cpp panel.h)
+
+target_include_directories(sakhr_panel PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
+target_link_libraries(sakhr_panel PUBLIC sakhr_core Qt6::Widgets)

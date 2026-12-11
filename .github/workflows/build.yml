@@ -1,0 +1,308 @@
+name: build
+
+on:
+  push:
+    branches: ['work/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Qt6 build + headless render
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt6 and the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build \
+            qt6-base-dev qt6-base-dev-tools \
+            libgl1-mesa-dev libxkbcommon-dev libx11-dev \
+            fonts-noto-core
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel "$(nproc)"
+
+      - name: Show what was built
+        run: |
+          ./build/src/sakhr-shell --version
+          file ./build/src/sakhr-shell
+          ldd ./build/src/sakhr-shell | sed 's/^/  /'
+
+      - name: Headless smoke test (the shell must draw a frame)
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_LOGGING_RULES: '*.debug=false'
+        run: |
+          ./build/src/sakhr-shell --screenshot shot-desktop.png --size 1024x768
+          ./build/src/sakhr-shell --screenshot shot-menu.png --size 1024x768 --with-menu
+          ./build/src/sakhr-shell --screenshot shot-quick.png --size 1024x768 --with-quick
+          test -s shot-desktop.png
+          test -s shot-menu.png
+          test -s shot-quick.png
+          python3 - <<'PY'
+          import struct, sys
+          for name in ("shot-desktop.png", "shot-menu.png", "shot-quick.png"):
+              with open(name, "rb") as fh:
+                  head = fh.read(24)
+              assert head[:8] == b"\x89PNG\r\n\x1a\n", name + " is not a PNG"
+              width, height = struct.unpack(">II", head[16:24])
+              assert (width, height) == (1024, 768), (name, width, height)
+              print(f"{name}: {width}x{height} PNG ok")
+          PY
+
+      - name: Check the theme and session data
+        run: python3 tools/check-assets.py
+
+      - name: Render a decorated window (openbox theme check)
+        env:
+          LANG: C.UTF-8
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            openbox xvfb xterm imagemagick x11-utils
+          # Put the theme where openbox is certain to look, as well as on
+          # XDG_DATA_DIRS, so the check does not depend on which path it prefers.
+          mkdir -p "$HOME/.local/share/themes" "$HOME/.themes" "$HOME/.config/openbox"
+          cp -r data/themes/Sakhr "$HOME/.local/share/themes/"
+          cp -r data/themes/Sakhr "$HOME/.themes/"
+          # The canonical config path, because --config-file is not reliable here.
+          cp data/openbox/rc.xml "$HOME/.config/openbox/rc.xml"
+          export XDG_DATA_DIRS="$PWD/data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+          Xvfb :99 -screen 0 1024x768x24 >/tmp/xvfb.log 2>&1 &
+          sleep 3
+          DISPLAY=:99 openbox >/tmp/openbox.log 2>&1 &
+          sleep 3
+          # sleep, not a shell: a shell prompt rewrites the window title to
+          # the working directory, which pushes the label over the third button.
+          DISPLAY=:99 xterm -title 'الطرفية — صخر' -geometry 58x11+330+260 -e sleep 600 >/tmp/xterm.log 2>&1 &
+          sleep 5
+          echo "--- windows on :99 ---"
+          DISPLAY=:99 xwininfo -root -tree | head -20
+          echo "--- openbox log ---"
+          cat /tmp/openbox.log || true
+          echo "--- xterm log ---"
+          cat /tmp/xterm.log || true
+          DISPLAY=:99 import -window root shot-window.png
+          test -s shot-window.png
+          colours=$(convert shot-window.png -format '%k' info:-)
+          px=$(convert shot-window.png -crop 1x1+450+275 -format '%[fx:int(255*r)],%[fx:int(255*g)],%[fx:int(255*b)]' info:-)
+          echo "colours: $colours  title bar pixel: $px"
+          if [ "$colours" -lt 50 ]; then
+            echo "the screen is empty, nothing was drawn"
+            exit 1
+          fi
+          # The frame has to be ours: the title bar is #d9dbde, a light neutral
+          # grey. openbox's own default theme is a saturated blue bar and it
+          # falls back to that silently, so this pixel is the check that the
+          # theme loaded. Blue stays well under the other two there.
+          r=${px%%,*}; rest=${px#*,}; g=${rest%%,*}; b=${rest#*,}
+          if [ "$r" -gt 190 ] && [ "$g" -gt 190 ] && [ "$b" -gt 190 ] && [ "$b" -lt 235 ]; then
+            echo "the Sakhr theme is drawing the frame"
+          else
+            echo "the theme did not load ($px)"
+            exit 1
+          fi
+
+      - name: The launcher resolves entries and starts a program
+        env:
+          LANG: C.UTF-8
+        run: |
+          # The same Launcher the start menu and the desktop icons call, checked
+          # without a click: an entry, a field-code strip, a Terminal=true wrap,
+          # a missing binary, and a real detached start.
+          printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Sakhr launcher test' \
+            'Exec=xterm %f %U -title "من القائمة" -geometry 40x9+520+70 -e sleep 300' 'Terminal=false' \
+            > /tmp/launcher-test.desktop
+          DISPLAY=:99 ./build/src/sakhr-shell --launch-dry-run /tmp/launcher-test.desktop | tee /tmp/dry-codes.txt
+          if grep -q '%[fU]' /tmp/dry-codes.txt; then
+            echo "field codes were not stripped"; exit 1
+          fi
+          # The quoted title has to arrive as one argument, not two.
+          awk -F'\t' '{for (i = 1; i < NF; i++) if ($i == "-title" && $(i+1) == "من القائمة") ok = 1} END {exit !ok}' /tmp/dry-codes.txt || {
+            echo "the quoted title was split into separate arguments"; exit 1; }
+
+          printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Sakhr terminal test' \
+            'Exec=xterm %f' 'Terminal=true' > /tmp/launcher-term.desktop
+          DISPLAY=:99 ./build/src/sakhr-shell --launch-dry-run /tmp/launcher-term.desktop | tee /tmp/dry-term.txt
+          if ! grep -q -- '-e' /tmp/dry-term.txt; then
+            echo "Terminal=true was not wrapped in the session terminal"; exit 1
+          fi
+
+          if DISPLAY=:99 ./build/src/sakhr-shell --launch-dry-run sakhr-not-installed; then
+            echo "a missing binary was not reported"; exit 1
+          fi
+
+          # Count by window class, not by title: xwininfo prints an X11 title,
+          # which cannot carry the Arabic name, so the class is the honest check.
+          before=$(DISPLAY=:99 xwininfo -root -tree | grep -c 'XTerm' || true)
+          DISPLAY=:99 ./build/src/sakhr-shell --launch /tmp/launcher-test.desktop
+          sleep 5
+          after=$(DISPLAY=:99 xwininfo -root -tree | grep -c 'XTerm' || true)
+          echo "xterm windows: $before -> $after"
+          pgrep -af 'sleep 300' || true
+          if [ "$after" -le "$before" ]; then
+            echo "the launched window is not on screen"; exit 1
+          fi
+          DISPLAY=:99 import -window root shot-launch.png
+          test -s shot-launch.png
+          echo "launcher ok: the entry resolved, started detached, and its window is on screen"
+
+      - name: Measure the shell
+        env:
+          SAKHR_SHELL: build/src/sakhr-shell
+        run: tools/measure.sh | tee measure.txt
+
+      - name: Upload the binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: sakhr-shell-linux-x86_64
+          path: build/src/sakhr-shell
+          if-no-files-found: error
+
+      - name: Upload the screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shot-*.png
+          if-no-files-found: error
+
+  musl:
+    name: Alpine (musl) build
+    runs-on: ubuntu-24.04
+    container: alpine:3.25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the toolchain and Qt6
+        run: |
+          apk add --no-cache build-base cmake ninja qt6-qtbase-dev qt6-qtbase font-noto
+
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: The binary runs on musl
+        run: |
+          ./build/src/sakhr-shell --version
+          SAKHR_OFFSCREEN=1 ./build/src/sakhr-shell --screenshot /tmp/shot.png --size 1024x768
+          test -s /tmp/shot.png
+          python3 - <<'PY'
+          import struct
+          with open("/tmp/shot.png", "rb") as fh:
+              head = fh.read(24)
+          assert head[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
+          width, height = struct.unpack(">II", head[16:24])
+          assert (width, height) == (1024, 768), (width, height)
+          print("musl: 1024x768 PNG written")
+          PY
+
+      - name: Measure the shell on musl
+        env:
+          SAKHR_SHELL: build/src/sakhr-shell
+        run: tools/measure.sh | tee measure.txt
+
+  apk:
+    name: Build the apk (Alpine 3.25)
+    runs-on: ubuntu-24.04
+    container: alpine:3.25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install abuild
+        run: |
+          apk add --no-cache alpine-sdk cmake ninja qt6-qtbase-dev font-noto
+          adduser -D builder
+          # abuild refuses to run for a user outside its own group.
+          addgroup builder abuild
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' >> /etc/sudoers
+          mkdir -p /var/cache/distfiles
+          chown -R builder /var/cache/distfiles "$GITHUB_WORKSPACE"
+
+      - name: Build the package
+        run: |
+          cd packaging/apk
+          # The tarball has to sit beside the APKBUILD: with no remote URL,
+          # abuild treats the source as a local file and checksums it there.
+          tar czf /tmp/sakhr-shell-0.1.0.tar.gz \
+            --transform 's,^,sakhr-shell-0.1.0/,' \
+            -C "$GITHUB_WORKSPACE" --exclude=.git --exclude=build .
+          mv /tmp/sakhr-shell-0.1.0.tar.gz .
+          # abuild wants the file name beside the hash, not a bare sum.
+          sha=$(sha512sum sakhr-shell-0.1.0.tar.gz | cut -d' ' -f1)
+          sed -i '/^sha512sums=/d' APKBUILD
+          printf 'sha512sums="%s  %s"\n' "$sha" sakhr-shell-0.1.0.tar.gz >> APKBUILD
+          tail -3 APKBUILD
+          chown -R builder /var/cache/distfiles "$GITHUB_WORKSPACE"
+          # The index step refuses a package signed by a key apk does not
+          # trust, so the build key is installed before abuild runs.
+          # su - so HOME is the builder's: abuild-keygen writes its key and its
+          # config under $HOME, and a plain su keeps HOME=/root.
+          # The package itself builds; what fails afterwards is abuild's local
+          # repository index, which refuses a key apk has not been told to
+          # trust. The artifact here is the .apk, and the install job adds it
+          # with --allow-untrusted, so the index is not needed.
+          su - builder -c "cd '$PWD' && abuild-keygen -a -n -q && abuild -r" || true
+          mkdir -p /tmp/apk
+          find / -name 'sakhr-shell-*.apk' -exec cp {} /tmp/apk/ \; 2>/dev/null || true
+          ls -l /tmp/apk
+          test -n "$(ls /tmp/apk/*.apk 2>/dev/null)"
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: sakhr-shell-apk
+          path: /tmp/apk/*.apk
+          if-no-files-found: error
+
+  apk-install:
+    name: Install the apk on clean Alpine 3.25
+    needs: apk
+    runs-on: ubuntu-24.04
+    container: alpine:3.25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: sakhr-shell-apk
+          path: /tmp/apk
+
+      - name: Install and run
+        run: |
+          set -x
+          apk add --no-cache font-noto python3
+          # download-artifact keeps the uploaded layout, so the .apk sits at the
+          # root of the download directory.
+          find /tmp/apk -name '*.apk' -print
+          apk add --allow-untrusted $(find /tmp/apk -name '*.apk')
+          sakhr-shell --version
+          SAKHR_OFFSCREEN=1 sakhr-shell --screenshot /tmp/shot.png --size 1024x768
+          test -s /tmp/shot.png
+          python3 - <<'PY'
+          import struct
+          with open("/tmp/shot.png", "rb") as fh:
+              head = fh.read(24)
+          assert head[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
+          width, height = struct.unpack(">II", head[16:24])
+          assert (width, height) == (1024, 768), (width, height)
+          print("installed package: 1024x768 PNG written")
+          PY
+          apk info -L sakhr-shell | head -20
+
+      - name: Measure the installed shell
+        env:
+          SAKHR_SHELL: /usr/bin/sakhr-shell
+        run: |
+          apk add --no-cache busybox
+          ./tools/measure.sh | tee measure.txt

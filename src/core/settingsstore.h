@@ -1,0 +1,54 @@
+#pragma once
+
+#include <QObject>
+#include <QSettings>
+#include <QString>
+
+namespace sakhr {
+
+// The one place the shell keeps its state.
+//
+// Everything lives in $XDG_CONFIG_HOME/sakhr/settings.conf (plain INI), so the
+// same values can be shipped pre-set inside an ISO and changed without a GUI,
+// as the plan asks. Every surface reads and writes through this class, so the
+// panel, the start menu, the quick settings and the Settings app that joins
+// later never disagree about what is on.
+class SettingsStore : public QObject
+{
+    Q_OBJECT
+
+public:
+    explicit SettingsStore(QObject *parent = nullptr);
+
+    static QString configFilePath();
+
+    // Animation: menu fades, panel slide, notification entry. Off in weak mode.
+    bool effectsEnabled() const;
+    void setEffectsEnabled(bool enabled);
+
+    // 0 = solid, 100 = the panel and menus are nearly see-through.
+    int transparencyPercent() const;
+    void setTransparencyPercent(int percent);
+
+    // Weak-device mode: no animation, no transparency, smaller caches.
+    bool weakMode() const;
+    void setWeakMode(bool enabled);
+
+    int panelHeight() const;
+    void setPanelHeight(int height);
+
+    // Switches weak mode on the first time the shell runs on a machine with one
+    // CPU or under 2 GB of RAM, and never again: after that the user owns it.
+    void applyFirstRunDefaults();
+    static bool detectWeakDevice();
+
+signals:
+    void effectsEnabledChanged(bool enabled);
+    void transparencyPercentChanged(int percent);
+    void weakModeChanged(bool enabled);
+
+private:
+    QSettings m_settings;
+};
+
+} // namespace sakhr

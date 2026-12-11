@@ -1,0 +1,30 @@
+# Maintainer: AntarLinuxOS <o01501518426o@gmail.com>
+pkgname=sakhr-shell
+pkgver=0.1.0
+pkgrel=0
+pkgdesc="Sakhr - the desktop shell for AntarLinuxOS"
+url="https://github.com/Antar-linux-os/Sakhr"
+arch="all"
+license="GPL-3.0-or-later"
+makedepends="cmake ninja qt6-qtbase-dev"
+depends="qt6-qtbase font-noto"
+subpackages=""
+source="$pkgname-$pkgver.tar.gz"
+sha512sums="" # filled in by the CI job from the tarball it builds
+
+build() {
+	cmake -S "$builddir" -B build -G Ninja \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_INSTALL_PREFIX=/usr
+	cmake --build build
+}
+
+check() {
+	SAKHR_OFFSCREEN=1 ./build/src/sakhr-shell --version
+	SAKHR_OFFSCREEN=1 ./build/src/sakhr-shell --screenshot "$builddir/frame.png" --size 1024x768
+	test -s "$builddir/frame.png"
+}
+
+package() {
+	DESTDIR="$pkgdir" cmake --install build
+}
