@@ -198,9 +198,11 @@ fi
 # gives back: an image without the SVG plugin resolves the PNG, and that is the
 # right answer, not a failure.
 if [ -f "$PROBE_HOME/.local/share/applications/sakhr-filemanager.desktop" ]; then
-    "$SAKHR_SETTINGS" --home "$PROBE_HOME" --set-pinned "1=sakhr-filemanager" >/dev/null 2>&1 \
-      || printf '[panel]\npinned0=%s/marker.sh\npinned1=sakhr-filemanager\n' "$WORK" \
-           > "$PROBE_HOME/.config/sakhr/settings.conf"
+    # Written straight into the store on purpose: this check is about the panel
+    # resolving the entry's icon, and the Settings app's own writer is checked
+    # further down. Going through it here made a failure look like an icon bug.
+    printf '[panel]\npinned0=%s/marker.sh\npinned1=sakhr-filemanager\n' "$WORK" \
+        > "$PROBE_HOME/.config/sakhr/settings.conf"
     sleep 2
     FM_ICON=$(field "$(state)" pinned-icons | cut -d'|' -f2)
     case "$FM_ICON" in
@@ -210,9 +212,8 @@ if [ -f "$PROBE_HOME/.local/share/applications/sakhr-filemanager.desktop" ]; the
             fail "filemanager-icon" "the file manager's button resolved to '$FM_ICON', expected its entry's own file";;
     esac
     # Put the probe's own command back: the checks below are about that button.
-    "$SAKHR_SETTINGS" --home "$PROBE_HOME" --set-pinned "1=" >/dev/null 2>&1 \
-      || printf '[panel]\npinned0=%s/marker.sh\npinned1=\n' "$WORK" \
-           > "$PROBE_HOME/.config/sakhr/settings.conf"
+    printf '[panel]\npinned0=%s/marker.sh\npinned1=\n' "$WORK" \
+        > "$PROBE_HOME/.config/sakhr/settings.conf"
     sleep 1
 fi
 
