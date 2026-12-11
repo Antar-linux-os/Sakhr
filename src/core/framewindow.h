@@ -3,6 +3,8 @@
 #include <QPoint>
 #include <QWidget>
 
+class QMouseEvent;
+
 namespace sakhr {
 
 // Our own window frame, for our own applications only.
@@ -35,6 +37,7 @@ signals:
     void closeRequested();
 
 protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
@@ -45,11 +48,22 @@ private:
     void toggleMaximised();
     void placeChildren();
 
+    // Resizing: all eight edges and corners, with the pointer changing over
+    // each one. The content widget covers the window up to its border, so the
+    // edges are found by filtering the content's own mouse events.
+    Qt::Edges edgesAt(const QPoint &pos) const;
+    void updateResizeCursor(const QPoint &pos);
+    bool handleResizeEvent(QMouseEvent *event, const QPoint &pos);
+
     QWidget *m_bar = nullptr;
     QString m_titleText;
     QWidget *m_content = nullptr;
     QPoint m_dragOffset;
     bool m_dragging = false;
+    Qt::Edges m_resizeEdges;
+    bool m_resizing = false;
+    QPoint m_resizeStart;
+    QRect m_resizeGeometry;
 };
 
 } // namespace sakhr
