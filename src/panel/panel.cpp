@@ -1,5 +1,6 @@
 #include "panel/panel.h"
 
+#include <QColor>
 #include <QDate>
 #include <QFont>
 #include <QLocale>
@@ -42,9 +43,7 @@ Panel::Panel(SettingsStore *settings, QWidget *parent)
     setCursor(Qt::ArrowCursor);
 
     // panel-start-emblem: 26 x 26 inside the 44x34 start button.
-    const assets::Image picture = assets::wallpaper();
-    if (!picture.isNull())
-        m_emblem = picture.pixmap.scaled(26, 26, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    m_emblem = assets::emblemTinted(26, QColor(0xcd, 0xd1, 0xd6));
 
     m_clockTimer = new QTimer(this);
     connect(m_clockTimer, &QTimer::timeout, this, qOverload<>(&QWidget::update));

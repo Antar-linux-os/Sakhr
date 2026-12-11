@@ -57,9 +57,9 @@ void DesktopWindow::reloadWallpaper()
         m_wallpaperBackground = theme::background();
         return;
     }
-    // The emblem sits centred, a little over two thirds of the screen tall: a
-    // mark on the desktop, not a picture stretched to fill it.
-    const int side = qRound(height() * 0.72);
+    // Tokens: wallpaper-emblem-size 700x700, one copy, centred, full opacity,
+    // the artwork's own grey on its own black field.
+    const int side = 700;
     m_wallpaper = picture.pixmap.scaled(side, side, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     m_wallpaperBackground = picture.background;
 }

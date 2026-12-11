@@ -16,7 +16,8 @@ QColor hex(int rgb)
 
 } // namespace
 
-QColor background() { return hex(0x1c1d20); }
+// Tokens: background and screen flat #000000, no gradient, no vignette.
+QColor background() { return QColor(0, 0, 0); }
 
 QColor panelBg() { return hex(0x1c1e20); }
 QColor panelBorderTop() { return hex(0x34373b); }

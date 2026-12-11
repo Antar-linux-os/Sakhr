@@ -3,11 +3,9 @@
 # units: CSS px on a 1600x900 design screen. The delivered PNG was rendered at 1.5x (2400x1350), so image px = CSS px x 1.5
 
 [COLORS - desktop]
-bg-body                  #222427
-screen-grad-stop-1       #2e3033   (radial 105% 80% at 34% 30%)
-screen-grad-stop-2       #27292c   (at 44%)
-screen-grad-stop-3       #1c1d20   (at 100%)
-vignette                 rgba(0,0,0,.40)  inset 0 0 200px 30px
+bg-body                  #000000
+screen-bg                #000000  flat, no gradient
+vignette                 rgba(0,0,0,.40)  inset 0 0 200px 30px  (invisible on black, harmless)
 
 [COLORS - bottom panel]
 panel-bg                 #1c1e20
@@ -96,7 +94,8 @@ note-text                #4a4f55
 
 [EMBLEM]
 artwork                  his supplied mark: palm + waves inside a ring, grey on black (source file image-5c517d20.jpg)
-emblem-tint              #cdd1d6
+emblem-grey-wallpaper    #949494  (the grey in his own file; wallpaper shows the artwork unchanged)
+emblem-grey-start-btn    #cdd1d6  (same shape, lifted for the 26px button so it stays legible on #2c2f32)
 emblem-alpha             taken from the artwork's own luminance (black -> transparent), so it drops onto any dark surface
 panel-start-emblem       26 x 26 px inside the 44x34 start button
 menu-header-emblem       26 x 26 px (still the bare palm crop from concept v3, unchanged)
@@ -259,8 +258,8 @@ color                    currentColor (inherits each element's color token above
 
 [WALLPAPER]
 wallpaper-emblem-size    700 x 700 px
-wallpaper-emblem-opacity .55
-wallpaper-emblem-color   #cdd1d6 flat tint, no gradient
+wallpaper-emblem-opacity 1   (full strength, exactly as his file)
+wallpaper-emblem-color   his own grey #949494 on his own black field; no tint, no gradient
 wallpaper-emblem-pos     centred on the 1600x900 screen (flex centre, both axes)
 wallpaper-emblem-z       behind everything: first painted layer of the screen, under windows, menus and panel
 wallpaper-emblem-count   exactly one

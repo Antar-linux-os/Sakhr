@@ -54,4 +54,23 @@ Image wallpaper()
     return image;
 }
 
+QPixmap emblemTinted(int size, const QColor &color)
+{
+    const Image picture = wallpaper();
+    if (picture.isNull())
+        return QPixmap();
+
+    const QImage source = picture.pixmap.toImage().convertToFormat(QImage::Format_ARGB32);
+    QImage out(source.size(), QImage::Format_ARGB32_Premultiplied);
+    out.fill(Qt::transparent);
+    for (int y = 0; y < source.height(); ++y) {
+        for (int x = 0; x < source.width(); ++x) {
+            const QRgb pixel = source.pixel(x, y);
+            const int alpha = qMax(qMax(qRed(pixel), qGreen(pixel)), qBlue(pixel));
+            out.setPixel(x, y, qRgba(color.red(), color.green(), color.blue(), alpha));
+        }
+    }
+    return QPixmap::fromImage(out.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+}
+
 } // namespace sakhr::assets
