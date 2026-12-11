@@ -161,7 +161,7 @@ void QuickSettings::refreshStyle()
         "QCheckBox::indicator { width: 42px; height: 22px; border-radius: 11px;"
         "                       background: #b3b8be; }"
         "QCheckBox::indicator:checked { background: #4a4f55; }"
-        "QCheckBox::indicator:disabled { background: #2b2e32; }");
+        "QCheckBox::indicator:disabled { background: #2b2e32; }"));
 }
 
 void QuickSettings::syncFromSettings()
