@@ -32,9 +32,9 @@
 
 ### الأسبوع ٢ — 21–27 ديسمبر: الاختصارات اللي في إيدنا، والكومبوزيتور
 
-**اللي بيطلع:** سلوك زرار ويندوز على الضغط نفسه (يفتح، وبضغطة تانية يقفل، ويلغي لو جه معاه حرف)، وWin+E وWin+S وWin+I وWin+A وWin+X وWin+1..9 وWin+L، وتبديل اللغة على Alt+Shift وCtrl+Shift وWin+Space، وربط Alt+Tab وAlt+F4 وWin+الأسهم وWin+D في `data/labwc/rc.xml` و`data/openbox/rc.xml`، وأداة `tools/keys-probe.sh` بتطبع جدول الحالة.
+**اللي بيطلع:** سلوك زرار ويندوز على الضغط نفسه (يفتح، وبضغطة تانية يقفل، ويلغي لو جه معاه حرف)، وWin+E وWin+S وWin+I وWin+A وWin+X وWin+1..9 وWin+L، وتبديل اللغة على Alt+Shift وCtrl+Shift وWin+Space، وربط Alt+Tab وAlt+F4 وWin+الأسهم وWin+D في `data/labwc/rc.xml` و`data/openbox/rc.xml`، وأداة `tools/keys-probe.sh` بتطبع جدول الحالة، والجدول الحيّ في `docs/shortcuts.md` بعمود حالة جنب كل اختصار.
 
-**فين:** `src/core/superkeygrab.cpp` · `src/core/shellipc.cpp` · `data/labwc/` · `data/openbox/` · `tools/keys-probe.sh`
+**فين:** `src/core/superkeygrab.cpp` · `src/core/shellipc.cpp` · `data/labwc/` · `data/openbox/` · `tools/keys-probe.sh` · `docs/shortcuts.md`
 
 **اختبار أي حد يشغّله:** `tools/keys-probe.sh` بيطبع 20 صف وبيخرج بصفر بس لما كلهم PASS، وبيعرض مدة فتح القائمة (المتوسط لازم أقل من 50 مللي). ولقطة للجدول في `docs/screenshots/`.
 
@@ -62,7 +62,7 @@
 
 | الشرط | إيه اللي بيتقاس | الحد |
 | --- | --- | --- |
-| تكافؤ اختصارات ويندوز ١٠ | كل صف مكتوب عليه «مضمون» في القسم ٥ من [PLAN.md](PLAN.md) بيعدّي في `tools/keys-probe.sh`، وصفوف الكومبوزيتور (Alt+Tab، الأسهم، عرض سطح المكتب) بتتحقق بإجراء مكتوب في نفس الملف | 100% من الصفوف المضمونة PASS، وصفر اختصار مربوط بصفر |
+| تكافؤ اختصارات ويندوز ١٠ | الجدول الحيّ في `docs/shortcuts.md` (بيتعمل في الأسبوع ٢ بعمود حالة)، و`tools/keys-probe.sh` هو اللي بيقرر كل صف؛ والمواصفة نفسها في القسم ٥ من [PLAN.md](PLAN.md) | كل صف في الجدول حالته PASS، وأي صف بيفشل في الـ probe معناه الشرط أحمر، وصفر اختصار مربوط بصفر |
 | تكافؤ الإعدادات | الأبواب الـ11 بترتيب ويندوز موجودة، وكل باب إما شغال أو مكتوب عليه «مش في النسخة الأولى» | 11/11 موجود، صفر لينك ميت، وصفر صفحة فاضية |
 | مفيش أثر LXQt أو openbox | جولة `docs/walkthrough.md`: شريط النافذة، الأشرطة العلوية، السايدبار، التبويبات، الإعدادات، «عن صخر»، القوائم، المؤشر | كل سطح متصوّر، صفر شعار، صفر ثيم أيقونات افتراضي، صفر حوار جاي من بره التصميم |
 | عربي وRTL في كل حاجة | نفس الجولة، زايد فحص النصوص: كل نص ظاهر مترجم، ومفيش نص مقصوص عند 1024×768 | صفر نص إنجليزي جاي من upstream، صفر نص مقصوص |
@@ -107,9 +107,9 @@ The goal is not to finish Windows parity in four weeks, which is impossible. The
 
 ### Week 2 — 21-27 December: the shortcuts we own, and the compositor
 
-**Ships:** the Windows key acting on the press itself (opens, second press closes, a combo cancels it); Win+E, Win+S, Win+I, Win+A, Win+X, Win+1..9 and Win+L; language switching on Alt+Shift, Ctrl+Shift and Win+Space; Alt+Tab, Alt+F4, Win+arrows and Win+D bound in `data/labwc/rc.xml` and `data/openbox/rc.xml`; and `tools/keys-probe.sh` printing the state table.
+**Ships:** the Windows key acting on the press itself (opens, second press closes, a combo cancels it); Win+E, Win+S, Win+I, Win+A, Win+X, Win+1..9 and Win+L; language switching on Alt+Shift, Ctrl+Shift and Win+Space; Alt+Tab, Alt+F4, Win+arrows and Win+D bound in `data/labwc/rc.xml` and `data/openbox/rc.xml`; `tools/keys-probe.sh` printing the state table; and the living table in `docs/shortcuts.md` with a status column beside every shortcut.
 
-**Where:** `src/core/superkeygrab.cpp` · `src/core/shellipc.cpp` · `data/labwc/` · `data/openbox/` · `tools/keys-probe.sh`
+**Where:** `src/core/superkeygrab.cpp` · `src/core/shellipc.cpp` · `data/labwc/` · `data/openbox/` · `tools/keys-probe.sh` · `docs/shortcuts.md`
 
 **Stranger test:** `tools/keys-probe.sh` prints 20 rows and exits 0 only when every row is PASS, and reports menu-open latency (median under 50 ms). A screenshot of the table goes to `docs/screenshots/`.
 
@@ -137,7 +137,7 @@ This is the bar the Home edition waits for. Not an opinion: six conditions, each
 
 | Condition | What is measured | The bar |
 | --- | --- | --- |
-| Windows 10 shortcut parity | every row marked "guaranteed" in [PLAN.md](PLAN.md) section 5 passes in `tools/keys-probe.sh`, and the compositor rows (Alt+Tab, arrows, show desktop) are checked by a written procedure in the same file | 100% of guaranteed rows PASS, zero unbound shortcuts |
+| Windows 10 shortcut parity | the living table in `docs/shortcuts.md` (created in week 2 with a status column), with `tools/keys-probe.sh` deciding each row; the specification itself is section 5 of [PLAN.md](PLAN.md) | every row PASS, any row the probe fails turns the bar red, and zero unbound shortcuts |
 | Settings parity | the eleven categories exist in Windows' order, and each is either live or marked "not in v1" | 11/11 present, zero dead links, zero blank pages |
 | No recognisable LXQt or openbox chrome | the `docs/walkthrough.md` tour: window chrome, toolbars, sidebar, tabs, settings pages, About box, menus, cursor | every surface screenshotted, zero logos, zero default icon theme, zero dialog that came from outside the design |
 | Arabic and RTL everywhere | the same tour plus a string check: every visible string translated, nothing clipped at 1024×768 | zero upstream English strings, zero clipped strings |
