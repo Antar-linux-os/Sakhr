@@ -50,7 +50,10 @@ QColor powerLabel();
 // Right icon column
 QColor tileIcon();
 QColor tileLabel();
+QColor tileBg();
+QColor tileHoverBg();
 QColor tileSelectedBg();
+QColor tileBorder();
 
 // Windows, light grey
 QColor windowTitlebar();

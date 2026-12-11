@@ -110,6 +110,43 @@ jobs:
             exit 1
           fi
 
+      - name: The launcher resolves entries and starts a program
+        env:
+          LANG: C.UTF-8
+        run: |
+          # The same Launcher the start menu and the desktop icons call, checked
+          # without a click: an entry, a field-code strip, a Terminal=true wrap,
+          # a missing binary, and a real detached start.
+          DISPLAY=:99 ./build/src/sakhr-shell --launch-dry-run /usr/share/applications/xterm.desktop | tee /tmp/dry-entry.txt
+          grep -q xterm /tmp/dry-entry.txt
+
+          printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Sakhr launcher test' \
+            'Exec=xterm %f %U -title "من القائمة" -geometry 40x9+520+70' 'Terminal=false' \
+            > /tmp/launcher-test.desktop
+          DISPLAY=:99 ./build/src/sakhr-shell --launch-dry-run /tmp/launcher-test.desktop | tee /tmp/dry-codes.txt
+          if grep -q '%[fU]' /tmp/dry-codes.txt; then
+            echo "field codes were not stripped"; exit 1
+          fi
+
+          printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Sakhr terminal test' \
+            'Exec=xterm %f' 'Terminal=true' > /tmp/launcher-term.desktop
+          DISPLAY=:99 ./build/src/sakhr-shell --launch-dry-run /tmp/launcher-term.desktop | tee /tmp/dry-term.txt
+          if ! grep -q -- '-e' /tmp/dry-term.txt; then
+            echo "Terminal=true was not wrapped in the session terminal"; exit 1
+          fi
+
+          if DISPLAY=:99 ./build/src/sakhr-shell --launch-dry-run sakhr-not-installed; then
+            echo "a missing binary was not reported"; exit 1
+          fi
+
+          DISPLAY=:99 ./build/src/sakhr-shell --launch /tmp/launcher-test.desktop
+          sleep 5
+          echo "--- windows after the launch ---"
+          DISPLAY=:99 xwininfo -root -tree | grep 'من القائمة' || { echo "the launched window is not on screen"; exit 1; }
+          DISPLAY=:99 import -window root shot-launch.png
+          test -s shot-launch.png
+          echo "launcher ok: the entry resolved, started detached, and its window is on screen"
+
       - name: Upload the binary
         uses: actions/upload-artifact@v4
         with:

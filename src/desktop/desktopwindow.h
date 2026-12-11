@@ -22,7 +22,7 @@ public:
     QRect iconColumnRect() const;
 
 signals:
-    void iconActivated(const QString &label);
+    void iconActivated(const QString &label, const QString &command);
 
 protected:
     void paintEvent(QPaintEvent *event) override;

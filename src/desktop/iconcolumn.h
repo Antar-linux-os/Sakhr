@@ -14,9 +14,12 @@ class IconTile : public QWidget
     Q_OBJECT
 
 public:
-    IconTile(const QString &label, Glyph glyph, QWidget *parent = nullptr);
+    IconTile(const QString &label, Glyph glyph, const QString &command,
+             QWidget *parent = nullptr);
 
     QString label() const { return m_label; }
+    // What the tile starts: a .desktop id, or a command line.
+    QString command() const { return m_command; }
     void setSelected(bool selected);
 
 signals:
@@ -30,6 +33,7 @@ protected:
 
 private:
     QString m_label;
+    QString m_command;
     Glyph m_glyph;
     bool m_selected = false;
     bool m_hover = false;
@@ -44,7 +48,8 @@ public:
     explicit IconColumn(QWidget *parent = nullptr);
 
 signals:
-    void iconActivated(const QString &label);
+    // The label is what the user reads; the command is what gets started.
+    void iconActivated(const QString &label, const QString &command);
 
 private:
     QVector<IconTile *> m_tiles;

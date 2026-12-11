@@ -91,3 +91,24 @@ Stubbed, deliberately:
 - the panel is an ordinary frameless window, not yet a `wlr-layer-shell`
   surface: that arrives with the session work, and it is why the panel is drawn
   with `BypassWindowManagerHint`.
+
+## Starting applications
+
+`src/core/launcher.cpp` is the only place that turns a request into a process.
+The start menu emits an entry id, the desktop icons emit a command, and both go
+through `Launcher::launchApplication`:
+
+- a `.desktop` id is resolved in the XDG application directories and its `Exec`
+  is read; anything else is treated as a command line;
+- the field codes (`%f %F %u %U %i %c %k` and the deprecated `%d %D %n %N %v %m`)
+  are dropped, because the shell passes no files;
+- `Terminal=true` runs the command inside the session's terminal
+  (`SAKHR_TERMINAL`, else `sakhr-terminal`, `qterminal`, `foot`, `xterm`, ...);
+- the program is resolved to an absolute path first, so a missing binary is a
+  logged failure and never a crash;
+- the process is started detached, so the application outlives the shell and
+  closing the shell does not close the applications.
+
+`--launch-dry-run` prints the resolution without starting anything and
+`--launch` starts it; the build checks both, and they call the same code the
+menu and the icons call.

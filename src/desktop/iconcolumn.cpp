@@ -20,22 +20,27 @@ struct TileSpec
 {
     const char *label;
     Glyph glyph;
+    // The six tiles are shortcuts, so they carry a command rather than a
+    // .desktop id: "sakhr-terminal" is whatever terminal the session ships.
+    const char *command;
 };
 
 const TileSpec kTiles[] = {
-    {"الملفات", Glyph::Files},
-    {"المتصفح", Glyph::Browser},
-    {"الموسيقى", Glyph::Music},
-    {"الطرفية", Glyph::Terminal},
-    {"الإعدادات", Glyph::Settings},
-    {"المتجر", Glyph::Store},
+    {"الملفات", Glyph::Files, "sakhr-filemanager"},
+    {"المتصفح", Glyph::Browser, "firefox"},
+    {"الموسيقى", Glyph::Music, "audacious"},
+    {"الطرفية", Glyph::Terminal, "sakhr-terminal"},
+    {"الإعدادات", Glyph::Settings, "sakhr-settings"},
+    {"المتجر", Glyph::Store, "antarlinux-store"},
 };
 
 } // namespace
 
-IconTile::IconTile(const QString &label, Glyph glyph, QWidget *parent)
+IconTile::IconTile(const QString &label, Glyph glyph, const QString &command,
+                   QWidget *parent)
     : QWidget(parent)
     , m_label(label)
+    , m_command(command)
     , m_glyph(glyph)
 {
     setFixedSize(kTileWidth, kTileHeight);
@@ -60,8 +65,12 @@ void IconTile::paintEvent(QPaintEvent *)
     const QRectF tile((kTileWidth - kTileBox) / 2.0, 0, kTileBox, kTileBox);
     painter.setPen(Qt::NoPen);
     painter.setBrush(m_selected ? theme::tileSelectedBg()
-                                : (m_hover ? theme::rowSelected() : QColor(0, 0, 0, 0)));
+                                : (m_hover ? theme::tileHoverBg() : theme::tileBg()));
     painter.drawRoundedRect(tile, 8, 8);
+    // A hairline keeps the tile's edge visible where the wallpaper is black.
+    painter.setBrush(Qt::NoBrush);
+    painter.setPen(QPen(theme::tileBorder(), 1));
+    painter.drawRoundedRect(tile.adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
 
     paintGlyph(painter, m_glyph,
                QRectF(tile.center().x() - kGlyphSize / 2.0, tile.center().y() - kGlyphSize / 2.0,
@@ -102,11 +111,12 @@ IconColumn::IconColumn(QWidget *parent)
     column->setSpacing(8); // tile-gap
 
     for (const TileSpec &spec : kTiles) {
-        auto *tile = new IconTile(QString::fromUtf8(spec.label), spec.glyph, this);
+        auto *tile = new IconTile(QString::fromUtf8(spec.label), spec.glyph,
+                                  QString::fromUtf8(spec.command), this);
         connect(tile, &IconTile::activated, this, [this, tile]() {
             for (IconTile *other : m_tiles)
                 other->setSelected(other == tile);
-            emit iconActivated(tile->label());
+            emit iconActivated(tile->label(), tile->command());
         });
         column->addWidget(tile);
         m_tiles.append(tile);

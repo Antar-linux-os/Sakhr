@@ -6,8 +6,10 @@
 #include <QImage>
 #include <QPainter>
 #include <QScreen>
+#include <QTextStream>
 #include <QVector>
 
+#include "core/launcher.h"
 #include "core/settingsstore.h"
 #include "core/shellipc.h"
 #include "core/superkeygrab.h"
@@ -102,6 +104,14 @@ int main(int argc, char *argv[])
     const QCommandLineOption withQuick(
         QStringLiteral("with-quick"),
         QStringLiteral("Open the quick settings before capturing."));
+    const QCommandLineOption launchDryRun(
+        QStringLiteral("launch-dry-run"),
+        QStringLiteral("Print the command an application resolves to and exit. The build uses it."),
+        QStringLiteral("entry"));
+    const QCommandLineOption launchOption(
+        QStringLiteral("launch"),
+        QStringLiteral("Start an application from a .desktop entry or a command line, then exit."),
+        QStringLiteral("entry"));
     const QCommandLineOption sizeOption(
         QStringLiteral("size"),
         QStringLiteral("Capture size, WxH."),
@@ -109,12 +119,39 @@ int main(int argc, char *argv[])
         QStringLiteral("1024x768"));
 
     parser.addOption(toggleMenu);
+    parser.addOption(launchDryRun);
+    parser.addOption(launchOption);
     parser.addOption(toggleQuick);
     parser.addOption(screenshot);
     parser.addOption(withMenu);
     parser.addOption(withQuick);
     parser.addOption(sizeOption);
     parser.process(app);
+
+    // Both of these resolve through the same Launcher the menu and the icons
+    // use, so what the build checks is what a click does.
+    if (parser.isSet(launchDryRun)) {
+        const LaunchResult result = Launcher::preview(parser.value(launchDryRun));
+        QTextStream out(stdout);
+        if (!result.ok) {
+            out << "error\t" << result.error << Qt::endl;
+            return 1;
+        }
+        out << result.program;
+        for (const QString &argument : result.arguments)
+            out << '\t' << argument;
+        out << Qt::endl;
+        return 0;
+    }
+
+    if (parser.isSet(launchOption)) {
+        const LaunchResult result = Launcher::launchApplication(parser.value(launchOption));
+        if (!result.ok) {
+            QTextStream(stderr) << "sakhr-shell: " << result.error << Qt::endl;
+            return 1;
+        }
+        return 0;
+    }
 
     if (parser.isSet(toggleMenu) || parser.isSet(toggleQuick)) {
         const QString command = parser.isSet(toggleMenu) ? QStringLiteral("toggle-menu")
@@ -181,8 +218,18 @@ int main(int argc, char *argv[])
         qInfo("sakhr-shell: session action %d requested, not wired to logind yet",
               static_cast<int>(action));
     });
-    QObject::connect(&desktop, &DesktopWindow::iconActivated, &app, [](const QString &label) {
-        qInfo("sakhr-shell: desktop icon %s has no handler yet", qUtf8Printable(label));
+    QObject::connect(&menu, &StartMenu::appActivated, &app, [](const QString &id) {
+        const LaunchResult result = Launcher::launchApplication(id);
+        if (!result.ok)
+            qWarning("sakhr-shell: %s did not start: %s", qUtf8Printable(id),
+                     qUtf8Printable(result.error));
+    });
+    QObject::connect(&desktop, &DesktopWindow::iconActivated, &app,
+                     [](const QString &label, const QString &command) {
+        const LaunchResult result = Launcher::launchApplication(command);
+        if (!result.ok)
+            qWarning("sakhr-shell: %s did not start: %s", qUtf8Printable(label),
+                     qUtf8Printable(result.error));
     });
 
     SuperKeyGrab superKey;
