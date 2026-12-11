@@ -107,7 +107,9 @@ constexpr int gridGapH = 24;              // grid-columns 3 equal, gap 24 12
 constexpr int gridGapV = 12;
 constexpr int cellGap = 6;                // cell-gap
 constexpr int cellIcon = 42;              // cell-folder-icon 42 x 42
-constexpr int cellRowHeight = 93;         // the concept's four rows in 378px of body
+// The concept's four rows fill the body: 378 of body, 16 of padding top and
+// bottom, three 12 gaps between four rows, so a row is (346 - 36) / 4 = 77.5.
+constexpr int cellRowHeight = 78;
 
 // The concept's grid is three equal columns at 780px wide. Any other width gets
 // the same cell proportion, with a floor so cells never get narrower than the

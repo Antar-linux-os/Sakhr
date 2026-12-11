@@ -1,0 +1,89 @@
+name: filemanager
+
+# The file manager is our window on libfm-qt, which is a Qt 6 library that only
+# recent distributions ship: Ubuntu 24.04 (the runner's own image) still has the
+# Qt 5 one, so this job runs inside Debian trixie, where libfm-qt 2.1.0 is built
+# against Qt 6.8.
+#
+# The job is deliberately a separate workflow from build.yml: the shell builds on
+# the runner's own image with nothing extra, and this target needs the engine.
+
+on:
+  push:
+    branches: ['work/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  filemanager:
+    name: file manager build + behaviour check + frames
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+
+    steps:
+      - name: Install the toolchain and the engine
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build git ca-certificates python3 \
+            qt6-base-dev qt6-base-dev-tools libgl1-mesa-dev libxkbcommon-dev libx11-dev \
+            libfm-qt-dev libglib2.0-dev fonts-noto-core
+
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSAKHR_FILEMANAGER=ON
+
+      - name: Build
+        run: cmake --build build --parallel "$(nproc)"
+
+      - name: The file manager must exist, and it must be the engine's
+        run: |
+          test -x build/src/apps/filemanager/sakhr-filemanager
+          ./build/src/apps/filemanager/sakhr-filemanager --version
+          ldd build/src/apps/filemanager/sakhr-filemanager | grep -E 'libfm-qt|Qt6Widgets'
+
+      - name: Behaviour check, with real key presses
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ./build/src/apps/filemanager/sakhr-filemanager --selftest "$RUNNER_TEMP/fm-check"
+
+      - name: Frames
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          sh tools/filemanager-frames.sh \
+            ./build/src/apps/filemanager/sakhr-filemanager "$RUNNER_TEMP/frames"
+          mkdir -p docs/screenshots
+          cp "$RUNNER_TEMP"/frames/fm-0*.png docs/screenshots/
+
+      - name: Every frame is a 1024x768 PNG, and not an empty one
+        run: |
+          python3 - <<'PY'
+          import struct, sys, zlib
+          names = ["fm-01-home", "fm-02-wide", "fm-03-search", "fm-04-delete"]
+          for name in names:
+              path = "docs/screenshots/" + name + ".png"
+              with open(path, "rb") as fh:
+                  data = fh.read()
+              assert data[:8] == b"\x89PNG\r\n\x1a\n", path + " is not a PNG"
+              width, height = struct.unpack(">II", data[16:24])
+              assert (width, height) == (1024, 768), (path, width, height)
+              assert len(data) > 12000, path + " looks empty (" + str(len(data)) + " bytes)"
+              print(name + ": 1024x768, " + str(len(data)) + " bytes")
+          PY
+
+      - name: Upload the binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: sakhr-filemanager-linux-x86_64
+          path: build/src/apps/filemanager/sakhr-filemanager
+          if-no-files-found: error
+
+      - name: Upload the frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: filemanager-frames
+          path: docs/screenshots/fm-0*.png
+          if-no-files-found: error

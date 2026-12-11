@@ -34,13 +34,17 @@ QString optionValue(int argc, char *argv[], const QString &name)
     return QString();
 }
 
-// The widget's own painting, with the corners it leaves alone left alone.
-QPixmap grabWidget(QWidget *widget)
+// The widget's own painting. The window's rounded corners must stay
+// transparent, so its background is left out; a dialog is a plain rectangle and
+// wants its palette background drawn, or the grid shows through it.
+QPixmap grabWidget(QWidget *widget, bool withBackground = false)
 {
     QImage image(widget->size(), QImage::Format_ARGB32_Premultiplied);
     image.fill(Qt::transparent);
     QPainter painter(&image);
-    widget->render(&painter, QPoint(), QRegion(), QWidget::DrawChildren);
+    widget->render(&painter, QPoint(), QRegion(),
+                   withBackground ? (QWidget::DrawWindowBackground | QWidget::DrawChildren)
+                                  : QWidget::DrawChildren);
     painter.end();
     return QPixmap::fromImage(image);
 }
@@ -149,7 +153,7 @@ int captureFrame(const FrameOptions &options)
         QRect boxGeometry(QPoint(0, 0), box->size());
         boxGeometry.moveCenter(geometry.center());
         drawWindowShadow(painter, boxGeometry, sakhr::fm::tokens::radiusWindow);
-        painter.drawPixmap(boxGeometry.topLeft(), grabWidget(box));
+        painter.drawPixmap(boxGeometry.topLeft(), grabWidget(box, true));
         box->hide();
         delete box;
     }
@@ -172,6 +176,18 @@ int main(int argc, char *argv[])
     // The self-test owns a sandbox home, so the places, the trash and the MIME
     // config all live inside the test's own directory. This has to happen
     // before QApplication, because Qt caches the standard paths.
+    // A frame can be taken against a stand-in home, so the shot shows a folder
+    // with something in it instead of the build machine's empty one.
+    const QString standInHome = optionValue(argc, argv, QStringLiteral("--home"));
+    if (!standInHome.isEmpty()) {
+        const QByteArray home = standInHome.toUtf8();
+        qputenv("HOME", home);
+        qputenv("XDG_CONFIG_HOME", home + "/.config");
+        qputenv("XDG_DATA_HOME", home + "/.local/share");
+        qputenv("XDG_CACHE_HOME", home + "/.cache");
+        QDir().mkpath(standInHome + QStringLiteral("/.config"));
+    }
+
     const QString selftestRoot = optionValue(argc, argv, QStringLiteral("--selftest"));
     if (!selftestRoot.isEmpty()) {
         const QByteArray home = (selftestRoot + QStringLiteral("/home")).toUtf8();
@@ -223,6 +239,10 @@ int main(int argc, char *argv[])
     const QCommandLineOption deleteOption(
         QStringLiteral("with-delete-dialog"),
         QStringLiteral("Draw the permanent-delete confirmation over the window."));
+    const QCommandLineOption homeOption(
+        QStringLiteral("home"),
+        QStringLiteral("Use this directory as HOME (for a frame with files in it)."),
+        QStringLiteral("dir"));
     const QCommandLineOption selftestOption(
         QStringLiteral("selftest"), QStringLiteral("Run the headless behaviour check in this dir."),
         QStringLiteral("dir"));
@@ -234,6 +254,7 @@ int main(int argc, char *argv[])
     parser.addOption(selectOption);
     parser.addOption(searchOption);
     parser.addOption(deleteOption);
+    parser.addOption(homeOption);
     parser.addOption(selftestOption);
     parser.process(app);
 
