@@ -103,14 +103,57 @@
 
 الخطر الحقيقي إن مدير الملفات هو أكتر حاجة بتستعمل، وأي غلطة فيه بتضيّع ملفات. عشان كده: كل كتابة بتم على ملف مؤقت وبعدها rename، والحذف بيروح السلة افتراضياً، ومفيش استبدال من غير تأكيد واضح، والاختبار على نسخ من مجلدات حقيقية مش مجلدات فاضية.
 
-## ٥. الحركة والشفافية
+## ٥. اختصارات ويندوز ١٠
+
+المطلوب: نفس الاختصارات ونفس الحركة اللي في ويندوز ١٠، من زرار ويندوز نفسه لحد نسخ ولصق وديليت.
+
+**مين بيملك كل طبقة:**
+
+- **libinput وXKB:** مفاتيح الكيبورد نفسها وتبديل اللغة.
+- **الكومبوزيتور (labwc على Wayland، openbox على X11):** الاختصارات العامة، تبديل النوافذ، قفل النافذة، تثبيت النوافذ، مساحات العمل.
+- **صخر:** قائمة ابدأ، البانل، سطح المكتب، الإعدادات السريعة، وكل تطبيق بتاعنا (مدير الملفات، مدير المهام، أداة التصوير).
+- **تطبيقات غيرنا:** اختصاراتها جوّاها هي، ومش في إيدنا.
+
+| الاختصار | في ويندوز ١٠ | مين بيملكه | اللي بنضمنه |
+| --- | --- | --- | --- |
+| Win لوحده | يفتح قائمة ابدأ، وبضغطة تانية يقفلها | صخر + الكومبوزيتور | مضمون: بتفتح على الضغط نفسه. لو دوسنا معاه حرف تاني، القائمة بتقفل في نفس اللحظة والأمر بيتنفذ. (ويندوز نفسه بيفتحها على الإفلات عشان كده بالظبط، فممكن تلمح وميض خفيف في تركيبات زي Win+E.) |
+| Win+E | مستكشف الملفات | صخر | مضمون: بيفتح مدير الملفات بتاعنا. |
+| Win+D | عرض سطح المكتب | صخر + الكومبوزيتور | مضمون لو labwc عنده عرض سطح المكتب؛ لو لأ، بنعملها بأداة بتصغّر كل النوافذ. بنتأكد في التجربة الأولى. |
+| Win+L | قفل الجهاز | الكومبوزيتور + برنامج القفل | مضمون: بنشحن قافل (swaylock على Wayland، i3lock على X11) وبنربطه. |
+| Win+S | البحث | صخر | مضمون: بيفتح بحث قائمة ابدأ. |
+| Win+I | الإعدادات | صخر | مضمون. |
+| Win+A | مركز الإجراءات | صخر | مضمون: الإعدادات السريعة (صوت، شبكة، إضاءة، بلوتوث). |
+| Win+X | قائمة النظام | صخر | مضمون: طرفية، إعدادات، مدير المهام، إعادة تشغيل، إطفاء. |
+| Win+1..9 | يفتح التطبيق المثبّت في المكان ده في شريط المهام | صخر | مضمون. |
+| Win+الأسهم | تثبيت النافذة على نص أو ربع الشاشة | الكومبوزيتور | مضمون لو labwc بيدعمها بالكيبورد؛ لو لأ، بنعملها بأداة بتحجّم النافذة النشطة. بنتأكد في التجربة الأولى. |
+| Alt+Tab | تبديل النوافذ | الكومبوزيتور | مضمون من labwc، وبنظبط الترتيب والاتجاه للعربي. |
+| Win+Tab | عرض كل النوافذ (Task View) | الكومبوزيتور | **مش في النسخة الأولى**: محتاج عرض من الكومبوزيتور نفسه، وlabwc ملوش overview جاهز. البديل Alt+Tab، ونقرر بعد التجربة لو نضيفه في v2. |
+| Alt+F4 | قفل النافذة | الكومبوزيتور | مضمون. |
+| Ctrl+Shift+Esc | مدير المهام | صخر | مضمون: مدير مهام صغير بتاعنا (عمليات، معالج، رام، إنهاء عملية)، لأن التوزيعة ممكن يكون فيها واحد أو لأ. |
+| PrintScreen | تصوير الشاشة | صخر + أداة التصوير | مضمون: بيفتح أداة التصوير اللي في التوزيعة، وأداتنا في v2. الحفظ على طول بـ Win+PrintScreen في v2. |
+| Alt+Shift و Ctrl+Shift | تبديل لغة الكيبورد | XKB في الكومبوزيتور | مضمون: بنحط `grp:alt_shift_toggle` و`grp:ctrl_shift_toggle` في إعداد الكيبورد، وبنشحن تخطيط `ara`. |
+| Win+Space | تبديل اللغة | صخر + XKB | مضمون: بنربطها على نفس تبديل المجموعة. |
+| Ctrl+C / X / V / A / Z | نسخ، قص، لصق، تحديد الكل، تراجع | التطبيق | مضمون في تطبيقاتنا (Qt بيديهم جاهزين)، وفي غيرنا بيعتمد على التطبيق: أغلب تطبيقات Qt وGTK بتستخدم نفس الاختصارات. |
+| Delete | حذف لسلة المحذوفات | التطبيق | مضمون في مدير الملفات بتاعنا، وغيرنا بيعتمد على التطبيق. |
+| Shift+Delete | حذف نهائي بتأكيد | التطبيق | مضمون عندنا. |
+| F2 | إعادة تسمية | التطبيق | مضمون عندنا. |
+| Ctrl+Shift+N | مجلد جديد | التطبيق | مضمون عندنا. |
+| Alt+Enter | خصائص | التطبيق | مضمون عندنا. |
+| F5 | تحديث | التطبيق | مضمون عندنا. |
+| Ctrl+F | بحث | التطبيق | مضمون عندنا. |
+
+**اللي مش بنقدر نضمنه:** أي اختصار جوّه تطبيق مش بتاعنا. لو المستخدم فتح Firefox أو LibreOffice، الاختصارات هناك بتاعة التطبيق. اللي بنعمله إننا نختار تطبيقات بتستخدم اختصارات ويندوز (Firefox وLibreOffice بيعملوا كده)، ونكتب في الدليل اللي بيختلف.
+
+**التكلفة:** حوالي 1–2 أسبوع زيادة على ميزانية الواجهة: إعداد الكومبوزيتور، ومساعد صغير لزرار ويندوز، والقافل، ومدير المهام الصغير، وربط التصوير واللغة. أما اختصارات مدير الملفات فهي جوّه الـ10–14 أسبوع بتوعه.
+
+## ٦. الحركة والشفافية
 
 - **مفتاح "المؤثرات":** شغال أو مقفول. لما يشتغل: قائمة ابدأ تفتح بـ fade + حركة قصيرة (150–200 مللي)، البانل يختفي ويظهر بنعومة، الإشعارات تدخل من اليمين، وصفحات الإعدادات تتبدّل بحركة.
 - **"الشفافية":** سلايدر من 0 لـ 100% على البانل والقوائم، لأن صخر هو اللي بيرسمها. شفافية نوافذ البرامج نفسها مش في النسخة الأولى، لأنها محتاجة كومبوزيتور تقيل (blur وتأثيرات) وده يضرب الجهاز القديم.
 - **"وضع الأجهزة الضعيفة":** بيقفل الحركة والشفافية، يحوّل الألوان لصلبة، ويصغّر كاش الأيقونات والخطوط. بيتفعّل لوحده أول تشغيل لو الرام أقل من 2 جيجا أو المعالج نواة واحدة، والمستخدم يقدر يغيّره من الإعدادات.
 - **كل الإعدادات في `~/.config/sakhr/settings.conf` كمان**، عشان تتظبط من غير واجهة، وتتوزّع جاهزة مع الـ ISO.
 
-## ٦. بره النطاق في النسخة الأولى
+## ٧. بره النطاق في النسخة الأولى
 
 - مفيش كومبوزيتور ولا مدير نوافذ من عندنا (بنستخدم اللي في التوزيعة).
 - مفيش متصفح ولا محرك ويب جوه الواجهة.
@@ -120,7 +163,7 @@
 - أكتر من شاشة: النسخة الأولى بتفتح بانل واحد على الشاشة الأساسية.
 - مفيش تحديث تلقائي للواجهة؛ التحديث بييجي مع حزم التوزيعة.
 
-## ٧. الخطوات
+## ٨. الخطوات
 
 1. القياس اللي فوق، وتقرير مكتوب هنا في المستودع.
 2. البانل + قائمة ابدأ + الإعدادات، بالعربي الأول، وبناء واحد على ألباين.
@@ -224,14 +267,57 @@ What we gain: the weight, Arabic and the look on our own terms, and a file manag
 
 The real risk is that the file manager is the most used app on the machine, and one mistake loses files. So every write goes to a temporary file and then a rename, deletes go to the trash by default, nothing is replaced without an explicit confirmation, and testing runs on copies of real folders, not empty ones.
 
-## 5. Animation and transparency
+## 5. Windows 10 shortcuts
+
+The requirement: the same shortcuts and the same behaviour as Windows 10, from the Windows key itself through copy, paste and delete.
+
+**Who owns each layer:**
+
+- **libinput and XKB:** the keys themselves, and keyboard layout switching.
+- **The compositor (labwc on Wayland, openbox on X11):** global binds, window switching, closing windows, snapping, workspaces.
+- **Sakhr:** start menu, panel, desktop, quick settings, and every app of ours (file manager, task manager, screenshot).
+- **Other people's apps:** their shortcuts live inside them and are not ours to promise.
+
+| Shortcut | Windows 10 | Owner | What we guarantee |
+| --- | --- | --- | --- |
+| Win alone | Opens Start, pressing again closes it | Sakhr + compositor | Guaranteed, and it opens on the press itself. If another key joins the gesture the menu closes the same moment and the action runs. (Windows opens on release for exactly this reason, so a Win+E style combo may show a brief flash.) |
+| Win+E | File Explorer | Sakhr | Guaranteed: opens our file manager. |
+| Win+D | Show desktop | Sakhr + compositor | Guaranteed if labwc has a show-desktop action; otherwise a small helper iconifies every window. Confirmed in the first spike. |
+| Win+L | Lock | Compositor + locker | Guaranteed: we ship a locker (swaylock on Wayland, i3lock on X11) and bind it. |
+| Win+S | Search | Sakhr | Guaranteed: opens start-menu search. |
+| Win+I | Settings | Sakhr | Guaranteed. |
+| Win+A | Action centre | Sakhr | Guaranteed: quick settings (sound, network, brightness, Bluetooth). |
+| Win+X | Power menu | Sakhr | Guaranteed: terminal, settings, task manager, restart, shut down. |
+| Win+1..9 | Launch the app pinned in that taskbar slot | Sakhr | Guaranteed. |
+| Win+arrows | Snap to half or quarter | Compositor | Guaranteed if labwc snaps from the keyboard; otherwise a helper resizes the active window. Confirmed in the first spike. |
+| Alt+Tab | Switch windows | Compositor | Guaranteed by labwc, with the ordering and direction set for Arabic. |
+| Win+Tab | Task view | Compositor | **Not in v1**: an overview needs the compositor to draw it and labwc has none ready. Alt+Tab is the substitute; we decide after the spike whether v2 adds it. |
+| Alt+F4 | Close window | Compositor | Guaranteed. |
+| Ctrl+Shift+Esc | Task manager | Sakhr | Guaranteed: a small task manager of ours (processes, CPU, RAM, kill), because the distro may or may not ship one. |
+| PrintScreen | Screenshot | Sakhr + screenshot tool | Guaranteed: opens the distro's screenshot tool; ours lands in v2, and Win+PrintScreen saving straight to a file is v2 too. |
+| Alt+Shift and Ctrl+Shift | Switch keyboard language | XKB in the compositor | Guaranteed: `grp:alt_shift_toggle` and `grp:ctrl_shift_toggle` in the keyboard config, with the `ara` layout shipped. |
+| Win+Space | Switch language | Sakhr + XKB | Guaranteed: bound to the same group switch. |
+| Ctrl+C / X / V / A / Z | Copy, cut, paste, select all, undo | The app | Guaranteed in our apps (Qt provides them), and up to the app elsewhere: most Qt and GTK apps use the same keys. |
+| Delete | Move to trash | The app | Guaranteed in our file manager, up to the app elsewhere. |
+| Shift+Delete | Delete for good, with confirmation | The app | Guaranteed in ours. |
+| F2 | Rename | The app | Guaranteed in ours. |
+| Ctrl+Shift+N | New folder | The app | Guaranteed in ours. |
+| Alt+Enter | Properties | The app | Guaranteed in ours. |
+| F5 | Refresh | The app | Guaranteed in ours. |
+| Ctrl+F | Search | The app | Guaranteed in ours. |
+
+**What we cannot promise:** any shortcut inside an app that is not ours. Once someone opens Firefox or LibreOffice, those shortcuts belong to that app. What we do is choose apps that already follow Windows keys (Firefox and LibreOffice do) and list the differences in the guide.
+
+**Cost:** about 1-2 extra weeks on the shell budget: the compositor config, a small helper for the Windows key, the locker, the small task manager, and wiring the screenshot and language switching. The file manager's own shortcuts are inside its 10-14 weeks.
+
+## 6. Animation and transparency
 
 - **Effects switch:** on or off. When on: the start menu fades and slides in over 150–200 ms, the panel hides and returns smoothly, notifications slide in from the right, settings pages animate.
 - **Transparency:** a slider from 0 to 100% on the panel and menus, because Sakhr draws those itself. Transparency of other apps' windows is not in v1; it needs a heavy compositor with blur, which is the wrong trade on old hardware.
 - **Weak-device mode:** turns off animation and transparency, switches to solid colours, and shrinks the icon and font caches. It switches itself on at first run when RAM is under 2 GB or the CPU has one core, and the user can change it.
 - **Everything is also in `~/.config/sakhr/settings.conf`**, so it can be set without the GUI and shipped pre-set in the ISO.
 
-## 6. Out of scope for v1
+## 7. Out of scope for v1
 
 - No compositor or window manager of our own; we use the distro's.
 - No browser or web engine inside the shell.
@@ -241,7 +327,7 @@ The real risk is that the file manager is the most used app on the machine, and 
 - Multi-monitor: v1 puts one panel on the primary screen.
 - No self-updater; updates arrive with the distro's packages.
 
-## 7. Next steps
+## 8. Next steps
 
 1. The measurement above, with the report committed here.
 2. Panel + start menu + settings, Arabic first, one build on Alpine.
