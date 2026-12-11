@@ -61,7 +61,9 @@ QPixmap emblemTinted(int size, const QColor &color)
         return QPixmap();
 
     const QImage source = picture.pixmap.toImage().convertToFormat(QImage::Format_ARGB32);
-    QImage out(source.size(), QImage::Format_ARGB32_Premultiplied);
+    // Straight alpha while the pixels are written, premultiplied only at the end:
+    // setPixel takes the format's own byte order, and qRgba is straight.
+    QImage out(source.size(), QImage::Format_ARGB32);
     out.fill(Qt::transparent);
     for (int y = 0; y < source.height(); ++y) {
         for (int x = 0; x < source.width(); ++x) {
@@ -70,7 +72,9 @@ QPixmap emblemTinted(int size, const QColor &color)
             out.setPixel(x, y, qRgba(color.red(), color.green(), color.blue(), alpha));
         }
     }
-    return QPixmap::fromImage(out.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    return QPixmap::fromImage(
+        out.convertToFormat(QImage::Format_ARGB32_Premultiplied)
+            .scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation));
 }
 
 } // namespace sakhr::assets
