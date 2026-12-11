@@ -40,6 +40,10 @@ public:
 
     void focusSearch();
 
+    // How many rows the search is showing: the state query reports it so the
+    // probe can tell "filtered" from "still showing everything".
+    int resultCount() const;
+
 signals:
     void powerActionRequested(PowerAction action);
     void appActivated(const QString &id);

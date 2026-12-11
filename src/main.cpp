@@ -18,8 +18,10 @@
 #include "core/superkeygrab.h"
 #include "core/theme.h"
 #include "desktop/desktopwindow.h"
+#include "panel/calendar.h"
 #include "panel/panel.h"
 #include "quicksettings/quicksettings.h"
+#include "startmenu/appcatalog.h"
 #include "startmenu/startmenu.h"
 
 using namespace sakhr;
@@ -99,7 +101,7 @@ bool worksWithoutDisplay(int argc, char *argv[])
         const QLatin1String arg(argv[i]);
         if (arg == QLatin1String("--version") || arg == QLatin1String("-v")
             || arg == QLatin1String("--help") || arg == QLatin1String("-h")
-            || arg == QLatin1String("--screenshot"))
+            || arg == QLatin1String("--screenshot") || arg == QLatin1String("--apps-dump"))
             return true;
     }
     return false;
@@ -142,6 +144,12 @@ int main(int argc, char *argv[])
     const QCommandLineOption withMenu(
         QStringLiteral("with-menu"),
         QStringLiteral("Open the start menu before capturing."));
+    const QCommandLineOption toggleCalendar(
+        QStringLiteral("toggle-calendar"),
+        QStringLiteral("Open or close the calendar of the running shell."));
+    const QCommandLineOption withCalendar(
+        QStringLiteral("with-calendar"),
+        QStringLiteral("Open the calendar before capturing."));
     const QCommandLineOption withQuick(
         QStringLiteral("with-quick"),
         QStringLiteral("Open the quick settings before capturing."));
@@ -155,6 +163,9 @@ int main(int argc, char *argv[])
     const QCommandLineOption shortcutsDump(
         QStringLiteral("shortcuts-dump"),
         QStringLiteral("Print the shortcut table as TSV, with the resolved action, and exit."));
+    const QCommandLineOption appsDump(
+        QStringLiteral("apps-dump"),
+        QStringLiteral("Print the applications the start menu lists as TSV, and exit."));
     const QCommandLineOption launchDryRun(
         QStringLiteral("launch-dry-run"),
         QStringLiteral("Print the command an application resolves to and exit. The build uses it."),
@@ -171,6 +182,7 @@ int main(int argc, char *argv[])
 
     parser.addOption(toggleMenu);
     parser.addOption(launchDryRun);
+    parser.addOption(appsDump);
     parser.addOption(commandOption);
     parser.addOption(stateOption);
     parser.addOption(shortcutsDump);
@@ -179,6 +191,8 @@ int main(int argc, char *argv[])
     parser.addOption(screenshot);
     parser.addOption(withMenu);
     parser.addOption(withQuick);
+    parser.addOption(toggleCalendar);
+    parser.addOption(withCalendar);
     parser.addOption(sizeOption);
     parser.process(app);
 
@@ -195,6 +209,16 @@ int main(int argc, char *argv[])
         for (const QString &argument : result.arguments)
             out << '\t' << argument;
         out << Qt::endl;
+        return 0;
+    }
+
+    if (parser.isSet(appsDump)) {
+        QVector<AppEntry> apps = AppCatalog::load();
+        if (apps.isEmpty())
+            apps = AppCatalog::fallback();
+        QTextStream out(stdout);
+        for (const AppEntry &entry : apps)
+            out << entry.id << '\t' << entry.name << '\t' << entry.exec << Qt::endl;
         return 0;
     }
 
@@ -243,9 +267,10 @@ int main(int argc, char *argv[])
         return 0;
     }
 
-    if (parser.isSet(toggleMenu) || parser.isSet(toggleQuick)) {
-        const QString command = parser.isSet(toggleMenu) ? QStringLiteral("toggle-menu")
-                                                         : QStringLiteral("toggle-quick");
+    if (parser.isSet(toggleMenu) || parser.isSet(toggleQuick) || parser.isSet(toggleCalendar)) {
+        const QString command = parser.isSet(toggleMenu)     ? QStringLiteral("toggle-menu")
+            : parser.isSet(toggleQuick)                      ? QStringLiteral("toggle-quick")
+                                                             : QStringLiteral("toggle-calendar");
         if (!ShellIpc::sendCommand(command)) {
             qWarning("sakhr-shell: no running shell answered; is the session up?");
             return 1;
@@ -274,8 +299,10 @@ int main(int argc, char *argv[])
     Panel panel(&settings);
     StartMenu menu(&settings);
     QuickSettings quick(&settings);
+    CalendarPopup calendar;
     menu.setCaptureMode(capture);
     quick.setCaptureMode(capture);
+    calendar.setCaptureMode(capture);
 
     desktop.setGeometry(0, 0, size.width(), size.height());
     panel.setGeometry(0, size.height() - settings.panelHeight(), size.width(), settings.panelHeight());
@@ -294,9 +321,16 @@ int main(int argc, char *argv[])
         else
             quick.popUp(panel.geometry());
     };
+    auto toggleCalendarPopup = [&calendar, &panel]() {
+        if (calendar.isVisible())
+            calendar.hide();
+        else
+            calendar.popUp(panel.geometry());
+    };
 
     QObject::connect(&panel, &Panel::startButtonClicked, &menu, toggleMenuPopup);
     QObject::connect(&panel, &Panel::quickSettingsRequested, &quick, toggleQuickPopup);
+    QObject::connect(&panel, &Panel::calendarRequested, &calendar, toggleCalendarPopup);
     // One place turns a shortcut id into an action: the Super grab, the IPC
     // command the compositor calls, and the probe all land here.
     auto runShortcut = [&](const QString &id) {
@@ -312,6 +346,8 @@ int main(int argc, char *argv[])
             toggleMenuPopup();
         } else if (command == QLatin1String("toggle-quick")) {
             toggleQuickPopup();
+        } else if (command == QLatin1String("toggle-calendar")) {
+            toggleCalendarPopup();
         } else if (command == QLatin1String("focus-search")) {
             if (!menu.isVisible())
                 menu.popUp(panel.geometry(), menuRightEdge);
@@ -337,10 +373,13 @@ int main(int argc, char *argv[])
         }
     };
 
-    ipc.setStateProvider([&menu, &quick, &panel]() {
-        return QStringLiteral("menu=%1 quick=%2 %3")
+    ipc.setStateProvider([&menu, &quick, &panel, &calendar]() {
+        return QStringLiteral("menu=%1 quick=%2 calendar=%3 month=%4 results=%5 %6")
             .arg(menu.isVisible() ? 1 : 0)
             .arg(quick.isVisible() ? 1 : 0)
+            .arg(calendar.isVisible() ? 1 : 0)
+            .arg(calendar.describe())
+            .arg(menu.resultCount())
             .arg(panel.describe());
     });
 
@@ -351,6 +390,8 @@ int main(int argc, char *argv[])
             toggleMenuPopup();
         else if (command == QLatin1String("toggle-quick"))
             toggleQuickPopup();
+        else if (command == QLatin1String("toggle-calendar"))
+            toggleCalendarPopup();
         else
             qWarning("sakhr-shell: unknown command %s", qUtf8Printable(command));
     });
@@ -404,9 +445,11 @@ int main(int argc, char *argv[])
             menu.popUp(panel.geometry(), menuRightEdge, false);
         if (parser.isSet(withQuick))
             quick.popUp(panel.geometry(), false);
+        if (parser.isSet(withCalendar))
+            calendar.popUp(panel.geometry(), false);
         QCoreApplication::processEvents();
 
-        const QImage frame = composeFrame(size, desktop, panel, {&menu, &quick});
+        const QImage frame = composeFrame(size, desktop, panel, {&menu, &quick, &calendar});
         const QString path = parser.value(screenshot);
         if (!frame.save(path)) {
             qWarning("sakhr-shell: could not write %s", qUtf8Printable(path));

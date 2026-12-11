@@ -149,6 +149,15 @@ void StartMenu::buildUi()
     m_search->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     m_search->setLayoutDirection(Qt::RightToLeft);
     connect(m_search, &QLineEdit::textChanged, this, &StartMenu::applyFilter);
+    // Enter starts what the search found first, the way Windows does: the list
+    // is already ordered the way it is shown, so the first row is the answer.
+    connect(m_search, &QLineEdit::returnPressed, this, [this]() {
+        if (m_results->count() == 0)
+            return;
+        const QString id = m_results->item(0)->data(Qt::UserRole).toString();
+        hide();
+        emit appActivated(id);
+    });
     column->addWidget(m_search);
 
     m_results = new QListWidget(m_body);
@@ -265,6 +274,11 @@ void StartMenu::focusSearch()
     m_search->setFocus(Qt::PopupFocusReason);
 }
 
+int StartMenu::resultCount() const
+{
+    return m_results->isVisible() ? int(m_results->count()) : 0;
+}
+
 void StartMenu::setRowsVisible(bool visible)
 {
     for (int i = 0; i < m_rowsLayout->count(); ++i) {
@@ -298,12 +312,17 @@ void StartMenu::applyFilter(const QString &text)
     m_results->clear();
     m_results->show();
     for (const AppEntry &app : m_apps) {
-        if (!app.name.contains(query, Qt::CaseInsensitive))
+        // Name first, then the command it runs: someone who knows the program
+        // by its executable name finds it too.
+        if (!app.name.contains(query, Qt::CaseInsensitive)
+            && !app.exec.contains(query, Qt::CaseInsensitive))
             continue;
         auto *item = new QListWidgetItem(app.name, m_results);
         item->setData(Qt::UserRole, app.id);
         item->setFont(theme::arabicFont(13));
     }
+    if (m_results->count() > 0)
+        m_results->setCurrentRow(0);
 }
 
 } // namespace sakhr

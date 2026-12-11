@@ -6,6 +6,7 @@
 #include <QVector>
 #include <QWidget>
 
+#include "core/systemstate.h"
 #include "core/windowlist.h"
 
 class QTimer;
@@ -33,6 +34,7 @@ public:
 signals:
     void startButtonClicked();
     void quickSettingsRequested();
+    void calendarRequested();
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -46,10 +48,18 @@ private:
     QVector<QRectF> taskRects() const;
     void refreshWindows();
 
+    // The tray: two marks, the clock's neighbour. Their rects are kept in one
+    // place so the paint and the click agree.
+    QVector<QRectF> trayRects() const;
+    void refreshTray();
+
     SettingsStore *m_settings = nullptr;
     QTimer *m_clockTimer = nullptr;
     QTimer *m_windowTimer = nullptr;
+    QTimer *m_trayTimer = nullptr;
     QVector<WindowInfo> m_windows;
+    bool m_windowsAvailable = false;
+    TrayState m_tray;
     QPixmap m_emblem;
 };
 

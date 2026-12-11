@@ -1,7 +1,7 @@
 #!/bin/sh
-# The panel's task area, checked on a real X session: one button per open
-# window, a click raises, a second click minimises, and the active one is
-# marked as active.
+# The panel on a real X session: one task button per open window that raises and
+# minimises, the tray marks reading the machine, the clock opening a calendar,
+# and the start menu's search launching what it found first.
 #
 #   tools/panel-probe.sh
 #   SAKHR_SHELL=build/src/sakhr-shell tools/panel-probe.sh
@@ -12,7 +12,9 @@ DISPLAY_NUM="${SAKHR_PROBE_DISPLAY:-:96}"
 WORK="${TMPDIR:-/tmp}/sakhr-panel-$$"
 FAILS=0
 SCREEN_H=768
-PANEL_H=46
+PANEL_Y=$((768 - 46 + 23))
+CLOCK_X=70
+TRAY_X=$((118 + 10 + 7))
 
 case "$SAKHR_SHELL" in
     */*) PATH="$(cd "$(dirname "$SAKHR_SHELL")" && pwd):$PATH"; export PATH ;;
@@ -30,8 +32,10 @@ trap cleanup EXIT INT TERM
 
 pass() { echo "PASS  $1  $2"; }
 fail() { echo "FAIL  $1  $2"; FAILS=$((FAILS + 1)); }
-state() { "$SAKHR_SHELL" --state 2>/dev/null || echo "menu=0 quick=0 tasks=0 active=-1"; }
+skip() { echo "SKIP  $1  $2"; }
+state() { "$SAKHR_SHELL" --state 2>/dev/null || echo "menu=0 quick=0 calendar=0 tasks=0 active=-1"; }
 field() { echo "$1" | tr ' ' '\n' | grep "^$2=" | cut -d= -f2; }
+click() { timeout 5 xdotool mousemove "$1" "$2" click 1 2>/dev/null; sleep 1; }
 
 Xvfb "$DISPLAY_NUM" -screen 0 1024x${SCREEN_H}x24 >"$WORK/xvfb.log" 2>&1 &
 sleep 2
@@ -50,7 +54,6 @@ if ! kill -0 "$SHELL_PID" 2>/dev/null; then
     echo "the shell did not stay up:"; cat "$WORK/shell.log"; exit 1
 fi
 
-timeout 5 xdotool search --class XTerm 2>/dev/null | wc -l >"$WORK/before.txt"
 xterm -title sakhr-panel-one -geometry 40x10+40+40 -e sleep 600 >/dev/null 2>&1 &
 sleep 2
 xterm -title sakhr-panel-two -geometry 40x10+400+40 -e sleep 600 >/dev/null 2>&1 &
@@ -77,10 +80,8 @@ fi
 RECTS=$(field "$S" rects)
 FIRST=$(echo "$RECTS" | cut -d';' -f1)
 X=$(( ${FIRST%,*} + ${FIRST#*,} / 2 ))
-Y=$(( SCREEN_H - PANEL_H + PANEL_H / 2 ))
 BEFORE=$(field "$(state)" active)
-timeout 5 xdotool mousemove "$X" "$Y" click 1 2>/dev/null
-sleep 1
+click "$X" "$PANEL_Y"
 AFTER=$(field "$(state)" active)
 if [ "$AFTER" = "0" ] && [ "$AFTER" != "$BEFORE" ]; then
     pass "click-raises" "clicking the first button made window 0 active (was $BEFORE)"
@@ -91,13 +92,107 @@ else
 fi
 
 # 4. A second click minimises it.
-timeout 5 xdotool mousemove "$X" "$Y" click 1 2>/dev/null
-sleep 1
+click "$X" "$PANEL_Y"
 AFTER2=$(field "$(state)" active)
 if [ "$AFTER2" = "-1" ]; then
     pass "click-minimises" "the second click minimised it (active=-1)"
 else
     fail "click-minimises" "the second click left active=$AFTER2"
+fi
+
+# 5. The tray reads the machine, and says so.
+S=$(state)
+NET=$(field "$S" net)
+VOL=$(field "$S" vol)
+if [ -n "$NET" ] && [ -n "$VOL" ]; then
+    pass "tray-state" "network=$NET bars=$(field "$S" bars) volume=$VOL muted=$(field "$S" mute)"
+else
+    fail "tray-state" "the tray reports no state ($S)"
+fi
+
+# 6. Clicking a tray mark opens the quick settings, and the same click closes them.
+click "$TRAY_X" "$PANEL_Y"
+QUICK=$(field "$(state)" quick)
+if [ "$QUICK" = "1" ]; then
+    pass "tray-opens-quick" "the tray click opened the quick settings"
+else
+    fail "tray-opens-quick" "the tray click left quick=$QUICK"
+fi
+click "$TRAY_X" "$PANEL_Y"
+QUICK=$(field "$(state)" quick)
+if [ "$QUICK" = "0" ]; then
+    pass "tray-closes-quick" "the second click closed them"
+else
+    fail "tray-closes-quick" "the quick settings stayed open (quick=$QUICK)"
+fi
+
+# 7. The clock opens the calendar, today's month, and closes again.
+click "$CLOCK_X" "$PANEL_Y"
+S=$(state)
+CAL=$(field "$S" calendar)
+MONTH=$(field "$S" month)
+EXPECTED=$(date +%Y-%m)
+if [ "$CAL" = "1" ] && [ "$MONTH" = "$EXPECTED" ]; then
+    pass "clock-calendar" "the clock opened the calendar on $MONTH"
+else
+    fail "clock-calendar" "expected the calendar on $EXPECTED, the shell reports calendar=$CAL month=$MONTH"
+fi
+click "$CLOCK_X" "$PANEL_Y"
+if [ "$(field "$(state)" calendar)" = "0" ]; then
+    pass "calendar-closes" "the second click closed the calendar"
+else
+    fail "calendar-closes" "the calendar stayed open"
+fi
+
+# 8. The search finds, filters, and Enter starts the first result.
+"$SAKHR_SHELL" --apps-dump >"$WORK/apps.tsv" 2>/dev/null
+TOTAL=$(wc -l <"$WORK/apps.tsv" | tr -d ' ')
+# Prefer a terminal, then any entry whose name is plain ASCII, so xdotool can
+# type its first letters on a Latin keyboard.
+ENTRY=$(awk -F'\t' 'tolower($2) ~ /xterm/ { print; exit }' "$WORK/apps.tsv")
+[ -n "$ENTRY" ] || ENTRY=$(awk -F'\t' 'length($2) > 3 && $2 ~ /^[ -~]+$/ { print; exit }' "$WORK/apps.tsv")
+if [ -z "$ENTRY" ] || [ "${TOTAL:-0}" -lt 2 ]; then
+    skip "search" "the machine lists no ASCII-named application to search for ($TOTAL entries)"
+else
+    NAME=$(echo "$ENTRY" | cut -f2)
+    EXEC=$(echo "$ENTRY" | cut -f3 | awk '{ print $1 }')
+    BASE=$(basename "$EXEC")
+    QUERY=$(echo "$NAME" | cut -c1-3)
+    BEFORE_COUNT=$(pgrep -fc "$BASE" 2>/dev/null || echo 0)
+
+    "$SAKHR_SHELL" --toggle-menu >/dev/null 2>&1
+    sleep 1
+    timeout 5 xdotool type --delay 80 "$QUERY" 2>/dev/null
+    sleep 1
+    FOUND=$(field "$(state)" results)
+    if [ "${FOUND:-0}" -ge 1 ]; then
+        pass "search-finds" "\"$QUERY\" found $FOUND of $TOTAL applications"
+    else
+        fail "search-finds" "\"$QUERY\" found nothing of $TOTAL applications"
+    fi
+
+    timeout 5 xdotool key --clearmodifiers ctrl+a 2>/dev/null
+    timeout 5 xdotool type --delay 80 "zzqqxx" 2>/dev/null
+    sleep 1
+    NONE=$(field "$(state)" results)
+    if [ "${NONE:-1}" = "0" ]; then
+        pass "search-filters" "a query that matches nothing shows nothing"
+    else
+        fail "search-filters" "a query that matches nothing still shows $NONE rows"
+    fi
+
+    timeout 5 xdotool key --clearmodifiers ctrl+a 2>/dev/null
+    timeout 5 xdotool type --delay 80 "$QUERY" 2>/dev/null
+    sleep 1
+    timeout 5 xdotool key Return 2>/dev/null
+    sleep 3
+    AFTER_COUNT=$(pgrep -fc "$BASE" 2>/dev/null || echo 0)
+    if [ "${AFTER_COUNT:-0}" -gt "${BEFORE_COUNT:-0}" ]; then
+        pass "search-launch" "Enter started $BASE ($BEFORE_COUNT -> $AFTER_COUNT)"
+    else
+        fail "search-launch" "Enter did not start $BASE ($BEFORE_COUNT -> $AFTER_COUNT)"
+    fi
+    "$SAKHR_SHELL" --toggle-menu >/dev/null 2>&1
 fi
 
 echo
