@@ -186,8 +186,12 @@ else
         fi
     fi
 fi
-"$SAKHR_SHELL" --toggle-menu 2>/dev/null
-sleep 1
+# Picking a file closes the menu. If it is still open, close it before the next
+# click: a click meant for the bar would land on the menu instead.
+if [ "$(field "$(state)" menu)" = "1" ]; then
+    "$SAKHR_SHELL" --toggle-menu 2>/dev/null
+    sleep 1
+fi
 
 # The second pinned button is the file manager, pinned by the command its own
 # entry runs. Its mark has to be that entry's file, whichever extension the theme
