@@ -66,28 +66,37 @@ jobs:
           LANG: C.UTF-8
         run: |
           sudo apt-get install -y --no-install-recommends \
-            openbox xvfb xterm imagemagick
+            openbox xvfb xterm imagemagick x11-utils
           # Put the theme where openbox is certain to look, as well as on
           # XDG_DATA_DIRS, so the check does not depend on which path it prefers.
           mkdir -p "$HOME/.local/share/themes" "$HOME/.themes"
           cp -r data/themes/Sakhr "$HOME/.local/share/themes/"
           cp -r data/themes/Sakhr "$HOME/.themes/"
           export XDG_DATA_DIRS="$PWD/data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-          Xvfb :99 -screen 0 1024x768x24 >/dev/null 2>&1 &
-          sleep 2
+          Xvfb :99 -screen 0 1024x768x24 >/tmp/xvfb.log 2>&1 &
+          sleep 3
           DISPLAY=:99 openbox --config-file data/openbox/rc.xml >/tmp/openbox.log 2>&1 &
-          sleep 2
-          DISPLAY=:99 xterm -title 'الطرفية — صخر' -geometry 58x11+330+260 >/dev/null 2>&1 &
-          sleep 4
-          DISPLAY=:99 import -window root shot-window.png
-          test -s shot-window.png
+          sleep 3
+          DISPLAY=:99 xterm -title 'الطرفية — صخر' -geometry 58x11+330+260 >/tmp/xterm.log 2>&1 &
+          sleep 5
+          echo "--- windows on :99 ---"
+          DISPLAY=:99 xwininfo -root -tree | head -20
           echo "--- openbox log ---"
           cat /tmp/openbox.log || true
-          # The frame has to be ours: the title bar is #25272a, so it is dark.
-          # openbox's own default theme is a light blue bar, and it falls back
-          # to that silently, so the pixel is the check that the theme loaded.
+          echo "--- xterm log ---"
+          cat /tmp/xterm.log || true
+          DISPLAY=:99 import -window root shot-window.png
+          test -s shot-window.png
+          colours=$(convert shot-window.png -format '%k' info:-)
           px=$(convert shot-window.png -crop 1x1+450+275 -format '%[fx:int(255*r)],%[fx:int(255*g)],%[fx:int(255*b)]' info:-)
-          echo "title bar pixel: $px"
+          echo "colours: $colours  title bar pixel: $px"
+          if [ "$colours" -lt 50 ]; then
+            echo "the screen is empty, nothing was drawn"
+            exit 1
+          fi
+          # The frame has to be ours: the title bar is #25272a, so it is dark.
+          # openbox's own default theme is a light blue bar and it falls back to
+          # that silently, so this pixel is the check that the theme loaded.
           r=${px%%,*}; rest=${px#*,}; g=${rest%%,*}; b=${rest#*,}
           if [ "$r" -lt 60 ] && [ "$g" -lt 60 ] && [ "$b" -lt 60 ]; then
             echo "the Sakhr theme is drawing the frame"
