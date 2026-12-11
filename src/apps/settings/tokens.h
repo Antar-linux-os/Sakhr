@@ -45,10 +45,11 @@ inline const QColor noteBg{0xe6, 0xe8, 0xea};            // note-bg
 inline const QColor noteBorder{0xcf, 0xd3, 0xd8};        // note-border
 inline const QColor noteText{0x4a, 0x4f, 0x55};          // note-text
 
-// The concept draws a switch in two states with the same track colour and the
-// knob on the right when it is off; on, the track takes the slider's fill so the
-// state reads without a colour the design does not have.
-inline const QColor toggleTrackOn{0x8d, 0x93, 0x9a};
+// The concept draws the switch only in its off state: light track, knob at the
+// right. On, the track takes a full step darker (the slider's fill) and the knob
+// goes left, so the two states read at a glance at 1:1 instead of relying on two
+// greys a shade apart.
+inline const QColor toggleTrackOn{0x6f, 0x75, 0x7d};
 
 // ---- window ----------------------------------------------------------------
 constexpr int windowWidth = 470;          // size 470 x 330

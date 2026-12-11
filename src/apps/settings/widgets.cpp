@@ -160,8 +160,10 @@ void TokenSlider::paintEvent(QPaintEvent *)
     const qreal usable = width() - knob;
     const qreal x = knob / 2.0 + (1.0 - value_ / 100.0) * usable;
 
+    // Zero is at the right, so the filled part runs from the right end to the
+    // knob: no fill at بدون, the whole rail at عالية.
     painter.setBrush(tokens::sliderFill);
-    const QRectF filled(rail.left(), rail.top(), x - rail.left(), rail.height());
+    const QRectF filled(x, rail.top(), rail.right() - x, rail.height());
     painter.drawRoundedRect(filled, tokens::sliderRailHeight / 2.0, tokens::sliderRailHeight / 2.0);
 
     painter.setBrush(tokens::sliderKnob);
