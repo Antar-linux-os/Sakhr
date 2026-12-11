@@ -12,3 +12,6 @@ if(SAKHR_FILEMANAGER_ENABLED)
 endif()
 
 add_subdirectory(settings)
+
+# المتجر: a thin window over apk.
+add_subdirectory(store)

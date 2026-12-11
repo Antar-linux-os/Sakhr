@@ -143,6 +143,92 @@ QVector<Package> installed(QString *error)
     return parseInstalled(out);
 }
 
+Plan plan(const QString &name, QString *error)
+{
+    Plan result;
+    if (!available()) {
+        if (error)
+            *error = QStringLiteral("مفيش apk على الجهاز ده.");
+        return result;
+    }
+    QString out;
+    QString message;
+    if (!runTool(tool(), {QStringLiteral("add"), QStringLiteral("--simulate"), name}, &out,
+                 &message)) {
+        if (error)
+            *error = message;
+        return result;
+    }
+    // Every non-empty line that is not a progress or summary line names a
+    // package: apk prints them one per line, name-version.
+    const QStringList lines = out.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (const QString &raw : lines) {
+        const QString line = raw.trimmed();
+        if (line.isEmpty())
+            continue;
+        if (line.startsWith(QLatin1Char('(')) || line.startsWith(QLatin1String("OK:"))
+            || line.startsWith(QLatin1String("Need to ")) || line.contains(QLatin1Char(' ')))
+            continue;   // a progress or summary line, not a package
+        result.packages.append(line);
+    }
+    return result;
+}
+
+bool isInstalled(const QString &name, QString *error)
+{
+    QString message;
+    const QVector<Package> list = installed(&message);
+    if (!message.isEmpty() && list.isEmpty()) {
+        if (error)
+            *error = message;
+        return false;
+    }
+    for (const Package &package : list) {
+        if (package.name == name)
+            return true;
+    }
+    return false;
+}
+
+qint64 installedSize(const QString &name, QString *error)
+{
+    if (!available()) {
+        if (error)
+            *error = QStringLiteral("مفيش apk على الجهاز ده.");
+        return -1;
+    }
+    QString out;
+    QString message;
+    if (!runTool(tool(), {QStringLiteral("info"), QStringLiteral("-s"), name}, &out, &message)) {
+        if (error)
+            *error = message;
+        return -1;
+    }
+    // apk info -s prints "<bytes> <package>". Take the first number on the line.
+    const QStringList lines = out.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (const QString &line : lines) {
+        const QStringList fields = line.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        for (const QString &field : fields) {
+            bool ok = false;
+            const qint64 value = field.toLongLong(&ok);
+            if (ok && value > 0)
+                return value;
+        }
+    }
+    return -1;
+}
+
+QString humanSize(qint64 bytes)
+{
+    if (bytes < 0)
+        return QString();
+    if (bytes < 1024)
+        return QStringLiteral("%1 بايت").arg(bytes);
+    if (bytes < 1024 * 1024)
+        return QStringLiteral("%1 ك.ب").arg(qRound(bytes / 1024.0));
+    return QStringLiteral("%1 م.ب").arg(QString::number(bytes / (1024.0 * 1024.0), 'f', 1));
+}
+
 QString elevator()
 {
     for (const char *program : {"pkexec", "doas", "sudo"}) {
