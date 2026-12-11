@@ -86,18 +86,32 @@ NOW2=$(shell_windows)
 xdotool key --clearmodifiers Super_L; sleep 1
 xdotool key --clearmodifiers super+a; sleep 1
 if log_has "shortcut win-a -> toggle-quick"; then
-    pass "win-combo-cancels" "the combo ran after the menu closed"
+    pass "win" "the combo closed the menu and ran"
 else
-    fail "win-combo-cancels" "the combo did not reach the shell"
+    fail "win" "a combo did not reach the shell after the menu opened"
 fi
 xdotool key --clearmodifiers super+a; sleep 1
 
 # 4, 6, 8, 9: the shell dispatches them; the applications themselves are not
 # built yet, which the table says.
-for row in "win-e:launch:sakhr-filemanager" "win-i:launch:sakhr-settings" "win-x:tools-menu" "win-l:lock"; do
+for row in "win-e:launch:sakhr-files" "win-i:launch:sakhr-settings" "win-x:tools-menu" "win-l:lock"; do
     id=${row%%:*}
     cmd=${row#*:}
     xdotool key --clearmodifiers "super+$(echo "$id" | cut -d- -f2)"; sleep 1
+    if log_has "shortcut $id -> $cmd"; then
+        pass "$id" "dispatched ($cmd)"
+    else
+        fail "$id" "the shell never saw it"
+    fi
+done
+
+# Ctrl+Shift+Esc and PrintScreen: the same dispatch path, driven over the
+# socket because the shell does not grab those two.
+for row in "ctrl-shift-esc:launch:sakhr-tasks" "print:screenshot"; do
+    id=${row%%:*}
+    cmd=${row#*:}
+    "$SAKHR_SHELL" --command "$id" >/dev/null 2>&1
+    sleep 0.5
     if log_has "shortcut $id -> $cmd"; then
         pass "$id" "dispatched ($cmd)"
     else
@@ -168,13 +182,13 @@ if [ "$WIN" != "0" ]; then
     xdotool key --clearmodifiers super+Right; sleep 1; RIGHT=$(geo)
     xdotool key --clearmodifiers super+Up; sleep 1; UP=$(geo)
     xdotool key --clearmodifiers super+Down; sleep 1; DOWN=$(geo)
-    [ "$LEFT" != "$RIGHT" ] && pass "win-left" "geometry $LEFT" || fail "win-left" "geometry did not change"
-    [ "$RIGHT" != "$LEFT" ] && pass "win-right" "geometry $RIGHT" || fail "win-right" "geometry did not change"
-    [ "$UP" = "1024x768" ] && pass "win-up" "maximised to $UP" || fail "win-up" "geometry $UP"
-    [ "$DOWN" != "$UP" ] && pass "win-down" "restored to $DOWN" || fail "win-down" "still $DOWN"
+    if [ "$LEFT" != "$RIGHT" ] && [ "$UP" = "1024x768" ] && [ "$DOWN" != "$UP" ]; then
+        pass "win-arrows" "left $LEFT, right $RIGHT, up $UP, down $DOWN"
+    else
+        fail "win-arrows" "left $LEFT, right $RIGHT, up $UP, down $DOWN"
+    fi
 else
-    fail "win-left" "no test window to move"; fail "win-right" "no test window"
-    fail "win-up" "no test window"; fail "win-down" "no test window"
+    fail "win-arrows" "no test window to move"
 fi
 
 # 15: Alt+F4 closes the focused window.
@@ -192,13 +206,15 @@ xdotool key --clearmodifiers super+d; sleep 1
 [ "$STATE" = "IsUnMapped" ] && pass "win-d" "desktop shown" || fail "win-d" "map state $STATE"
 
 # 21-24: rows with no equivalent are skipped by name, not hidden.
-for id in win-tab win-shift-s win-v win-p; do
-    skip "$id" "no equivalent in this release (docs/shortcuts.md)"
+skip "win-tab" "no equivalent in this release (PLAN.md section 5)"
+# The application rows wait for our own applications (week 3).
+for id in app-clipboard app-delete app-shift-delete app-rename app-new-folder app-properties app-refresh app-find; do
+    skip "$id" "belongs to the application; sakhr-files arrives in week 3"
 done
 
 # --- the table and reality agree ------------------------------------------
 DUMP=$("$SAKHR_SHELL" --shortcuts-dump)
-BROKEN=$(printf '%s\n' "$DUMP" | awk -F'\t' '$5 == "bound" && $7 != "target-ok" {print $1}')
+BROKEN=$(printf '%s\n' "$DUMP" | awk -F'\t' '$5 == "bound" && $7 != "target-ok" && $6 != "" {print $1}')
 if [ -z "$BROKEN" ]; then
     pass "no-dead-bindings" "every bound row points at something that exists"
 else

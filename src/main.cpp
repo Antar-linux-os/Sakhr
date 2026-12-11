@@ -314,6 +314,8 @@ int main(int argc, char *argv[])
             qInfo("sakhr-shell: pinned task %s has no entry yet", qUtf8Printable(command.mid(5)));
         } else if (command == QLatin1String("lock")) {
             qInfo("sakhr-shell: lock is not wired to logind yet");
+        } else if (command == QLatin1String("screenshot")) {
+            qInfo("sakhr-shell: the screenshot tool is not built yet");
         } else if (command == QLatin1String("tools-menu")) {
             qInfo("sakhr-shell: the tools menu is not built yet");
         } else {
