@@ -96,11 +96,12 @@ jobs:
             echo "the screen is empty, nothing was drawn"
             exit 1
           fi
-          # The frame has to be ours: the title bar is #25272a, so it is dark.
-          # openbox's own default theme is a light blue bar and it falls back to
-          # that silently, so this pixel is the check that the theme loaded.
+          # The frame has to be ours: the title bar is #d9dbde, a light neutral
+          # grey. openbox's own default theme is a saturated blue bar and it
+          # falls back to that silently, so this pixel is the check that the
+          # theme loaded. Blue stays well under the other two there.
           r=${px%%,*}; rest=${px#*,}; g=${rest%%,*}; b=${rest#*,}
-          if [ "$r" -lt 60 ] && [ "$g" -lt 60 ] && [ "$b" -lt 60 ]; then
+          if [ "$r" -gt 190 ] && [ "$g" -gt 190 ] && [ "$b" -gt 190 ] && [ "$b" -lt 235 ]; then
             echo "the Sakhr theme is drawing the frame"
           else
             echo "the theme did not load ($px)"

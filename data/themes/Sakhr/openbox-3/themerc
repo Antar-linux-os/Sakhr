@@ -1,83 +1,84 @@
 # Sakhr - the decoration theme for windows that are not ours.
 #
 # One openbox-3 theme, read by both labwc (Wayland) and openbox (X11), so a
-# window wears the same frame on either session. The controls are the concept's
-# three dots at the left end of the title bar, drawn as identical 12x12 rounded
-# square masks (close.xbm, max.xbm, max_toggled.xbm, iconify.xbm) and coloured
-# per state from here. Left to right they are minimise, maximise, close.
+# window wears the same frame on either session. The controls are the mockup's
+# three dots at the left end of the title bar, drawn as identical 9x9 rounded
+# square masks (radius 2, gap 5) and coloured per state from here. Left to right
+# they are minimise, maximise, close. Values are the window tokens in
+# docs/design-tokens.md: titlebar #d9dbde, title #3a3d41, dots #a8adb3.
 #
 # Grey palette, matching the shell: surface #1e1f21, border #34383d,
 # text #e6e6e6, muted #8d949b.
 
 border.width: 1
-padding.width: 4
-padding.height: 4
+padding.width: 3
+padding.height: 3
 window.handle.width: 0
 window.client.padding.width: 0
 window.client.padding.height: 0
 
 window.active.title.bg: flat solid
-window.active.title.bg.color: #25272a
-window.active.title.separator.color: #34383d
+window.active.title.bg.color: #d9dbde
+window.active.title.separator.color: #b8bcc1
 window.active.label.bg: parentrelative
-window.active.label.text.color: #b4b9bf
+window.active.label.text.color: #3a3d41
 window.active.label.text.justify: right
-window.active.border.color: #34383d
+window.active.border.color: #9ea3a9
 window.active.handle.bg: flat solid
-window.active.handle.bg.color: #25272a
+window.active.handle.bg.color: #d9dbde
 window.active.grip.bg: flat solid
-window.active.grip.bg.color: #1e1f21
+window.active.grip.bg.color: #d9dbde
 
 window.inactive.title.bg: flat solid
-window.inactive.title.bg.color: #202225
-window.inactive.title.separator.color: #2a2d31
+window.inactive.title.bg.color: #cfd1d4
+window.inactive.title.separator.color: #b4b8bd
 window.inactive.label.bg: parentrelative
-window.inactive.label.text.color: #8d949b
+window.inactive.label.text.color: #6f757d
 window.inactive.label.text.justify: right
-window.inactive.border.color: #2a2d31
+window.inactive.border.color: #b4b8bd
 window.inactive.handle.bg: flat solid
-window.inactive.handle.bg.color: #202225
+window.inactive.handle.bg.color: #cfd1d4
 window.inactive.grip.bg: flat solid
-window.inactive.grip.bg.color: #191a1c
+window.inactive.grip.bg.color: #cfd1d4
 
 window.active.button.unpressed.bg: flat solid
-window.active.button.unpressed.bg.color: #25272a
-window.active.button.unpressed.image.color: #555b62
+window.active.button.unpressed.bg.color: #d9dbde
+window.active.button.unpressed.image.color: #a8adb3
 window.active.button.hover.bg: flat solid
-window.active.button.hover.bg.color: #34383d
-window.active.button.hover.image.color: #6a7178
+window.active.button.hover.bg.color: #cfd3d8
+window.active.button.hover.image.color: #8d939a
 window.active.button.pressed.bg: flat solid
-window.active.button.pressed.bg.color: #3d444b
-window.active.button.pressed.image.color: #7c838a
+window.active.button.pressed.bg.color: #c2c6cb
+window.active.button.pressed.image.color: #7c828a
 window.active.icon.bg: flat solid
-window.active.icon.bg.color: #25272a
-window.active.icon.color: #25272a
+window.active.icon.bg.color: #d9dbde
+window.active.icon.color: #d9dbde
 window.inactive.icon.bg: flat solid
-window.inactive.icon.bg.color: #202225
-window.inactive.icon.color: #202225
+window.inactive.icon.bg.color: #cfd1d4
+window.inactive.icon.color: #cfd1d4
 
 window.active.button.disabled.bg: flat solid
-window.active.button.disabled.bg.color: #1e1f21
-window.active.button.disabled.image.color: #34383c
+window.active.button.disabled.bg.color: #d9dbde
+window.active.button.disabled.image.color: #c2c6cb
 window.active.button.toggled.bg: flat solid
-window.active.button.toggled.bg.color: #1e1f21
-window.active.button.toggled.image.color: #555b62
+window.active.button.toggled.bg.color: #d9dbde
+window.active.button.toggled.image.color: #a8adb3
 
 window.inactive.button.unpressed.bg: flat solid
-window.inactive.button.unpressed.bg.color: #202225
-window.inactive.button.unpressed.image.color: #4a5057
+window.inactive.button.unpressed.bg.color: #cfd1d4
+window.inactive.button.unpressed.image.color: #b4b8bd
 window.inactive.button.hover.bg: flat solid
-window.inactive.button.hover.bg.color: #2a2d31
-window.inactive.button.hover.image.color: #5a6067
+window.inactive.button.hover.bg.color: #c2c6cb
+window.inactive.button.hover.image.color: #9aa0a6
 window.inactive.button.pressed.bg: flat solid
-window.inactive.button.pressed.bg.color: #34383d
-window.inactive.button.pressed.image.color: #5a6067
+window.inactive.button.pressed.bg.color: #b8bcc1
+window.inactive.button.pressed.image.color: #8d939a
 window.inactive.button.disabled.bg: flat solid
-window.inactive.button.disabled.bg.color: #191a1c
-window.inactive.button.disabled.image.color: #2d3134
+window.inactive.button.disabled.bg.color: #cfd1d4
+window.inactive.button.disabled.image.color: #b8bcc1
 window.inactive.button.toggled.bg: flat solid
-window.inactive.button.toggled.bg.color: #191a1c
-window.inactive.button.toggled.image.color: #4a5057
+window.inactive.button.toggled.bg.color: #cfd1d4
+window.inactive.button.toggled.image.color: #b4b8bd
 
 menu.border.color: #34383d
 menu.items.bg: flat solid

@@ -10,10 +10,11 @@
 namespace sakhr {
 namespace {
 
-constexpr int kTileWidth = 58;
+constexpr int kTileWidth = 92;
 // Tall enough for the Arabic descenders (الموسيقى, المتجر) under the label.
-constexpr int kTileHeight = 84;
-constexpr int kGlyphInset = 13;
+constexpr int kTileHeight = 66;
+constexpr int kTileBox = 44;
+constexpr int kGlyphSize = 24;
 
 struct TileSpec
 {
@@ -56,28 +57,20 @@ void IconTile::paintEvent(QPaintEvent *)
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
 
-    const QRectF tile(2, 2, kTileWidth - 4, kTileWidth - 4);
-    if (m_selected) {
-        painter.setPen(QPen(QColor(88, 94, 101), 1));
-        painter.setBrush(theme::tileSelected());
-    } else if (m_hover) {
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(theme::tileHover());
-    } else {
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(QColor(31, 33, 36));
-    }
-    painter.drawRoundedRect(tile, 12, 12);
+    const QRectF tile((kTileWidth - kTileBox) / 2.0, 0, kTileBox, kTileBox);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(m_selected ? theme::tileSelectedBg()
+                                : (m_hover ? theme::rowSelected() : QColor(0, 0, 0, 0)));
+    painter.drawRoundedRect(tile, 8, 8);
 
-    paintGlyph(painter,
-               m_glyph,
-               QRectF(tile.x() + kGlyphInset, tile.y() + kGlyphInset,
-                      tile.width() - 2 * kGlyphInset, tile.height() - 2 * kGlyphInset),
-               m_selected ? theme::text() : QColor(214, 217, 220));
+    paintGlyph(painter, m_glyph,
+               QRectF(tile.center().x() - kGlyphSize / 2.0, tile.center().y() - kGlyphSize / 2.0,
+                      kGlyphSize, kGlyphSize),
+               theme::tileIcon());
 
-    painter.setPen(QPen(m_selected ? theme::text() : theme::textMuted()));
+    painter.setPen(QPen(theme::tileLabel()));
     painter.setFont(theme::arabicFont(11));
-    painter.drawText(QRectF(0, kTileWidth + 4, kTileWidth, kTileHeight - kTileWidth - 4),
+    painter.drawText(QRectF(0, kTileBox + 4, kTileWidth, kTileHeight - kTileBox - 4),
                      Qt::AlignHCenter | Qt::AlignTop, m_label);
 }
 
@@ -106,7 +99,7 @@ IconColumn::IconColumn(QWidget *parent)
     setLayoutDirection(Qt::RightToLeft);
     auto *column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
-    column->setSpacing(4);
+    column->setSpacing(8); // tile-gap
 
     for (const TileSpec &spec : kTiles) {
         auto *tile = new IconTile(QString::fromUtf8(spec.label), spec.glyph, this);

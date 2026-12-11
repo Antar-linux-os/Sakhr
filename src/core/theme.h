@@ -8,25 +8,61 @@ class QWidget;
 
 namespace sakhr::theme {
 
-// The grey palette from the mockups, in one place. Weak-device mode does not
-// change the hues, only how much of them is drawn: it drops transparency and
-// animation, so the surfaces come out solid.
-QColor background();
-QColor panelSurface(int transparencyPercent);
-QColor menuSurface(int transparencyPercent);
-QColor tile();
-QColor tileHover();
-QColor tileSelected();
-QColor text();
-QColor textMuted();
-QColor line();
+// Every value here is a token from docs/design-tokens.md. Nothing is invented:
+// where the mockup has no value, the surface keeps the plain default and the
+// gap is listed in the report instead of being filled in.
 
+// The desktop is the wallpaper's own field; see assets::wallpaper().
+QColor background();
+
+// Bottom panel
+QColor panelBg();
+QColor panelBorderTop();
+QColor startButtonBg();
+QColor startButtonBorder();
+QColor pinnedIcon();
+QColor taskBg();
+QColor taskBorder();
+QColor taskIcon();
+QColor taskLabel();
+QColor clockTime();
+QColor clockDate();
+QColor trayIcon();
+
+// Start menu
+QColor menuBg();
+QColor menuBorder();
+QColor menuName();
+QColor menuVersion();
+QColor searchBg();
+QColor searchBorder();
+QColor searchPlaceholder();
+QColor rowIcon();
+QColor rowLabel();
+QColor rowChevron();
+QColor rowSelected();
+QColor menuSeparator();
+QColor powerBtnBg();
+QColor powerBtnBorder();
+QColor powerIcon();
+QColor powerLabel();
+
+// Right icon column
+QColor tileIcon();
+QColor tileLabel();
+QColor tileSelectedBg();
+
+// Windows, light grey
+QColor windowTitlebar();
+QColor windowTitlebarTitle();
+QColor windowTitlebarDot();
+QColor windowBorder();
+
+// Surfaces keep a flat fill; the mockup has no transparency anywhere on them.
 QColor withTransparency(const QColor &solid, int transparencyPercent);
 
-// Arabic first. Falls back through the families a distro is likely to carry.
 QFont arabicFont(int pixelSize, int weight = QFont::Normal);
 
-// RTL from the first element to the last, and the font every surface shares.
 void applyApplicationDefaults(QApplication &app);
 void applyLayoutDirection(QWidget *widget);
 

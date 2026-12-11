@@ -9,73 +9,67 @@
 namespace sakhr::theme {
 namespace {
 
-QColor color(int r, int g, int b, int a = 255)
+QColor hex(int rgb)
 {
-    return QColor(r, g, b, a);
+    return QColor((rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff);
 }
 
 } // namespace
 
-QColor background()
-{
-    return color(23, 24, 26);
-}
+QColor background() { return hex(0x1c1d20); }
+
+QColor panelBg() { return hex(0x1c1e20); }
+QColor panelBorderTop() { return hex(0x34373b); }
+QColor startButtonBg() { return hex(0x2c2f32); }
+QColor startButtonBorder() { return hex(0x3d4146); }
+QColor pinnedIcon() { return hex(0xb4b9bf); }
+QColor taskBg() { return hex(0x2a2d31); }
+QColor taskBorder() { return hex(0x3a3e43); }
+QColor taskIcon() { return hex(0xb9bec4); }
+QColor taskLabel() { return hex(0xc6cbd1); }
+QColor clockTime() { return hex(0xe3e6e9); }
+QColor clockDate() { return hex(0x8f959b); }
+QColor trayIcon() { return hex(0x9aa0a6); }
+
+QColor menuBg() { return hex(0x232528); }
+QColor menuBorder() { return hex(0x373a3f); }
+QColor menuName() { return hex(0xe7eaed); }
+QColor menuVersion() { return hex(0x7f858b); }
+QColor searchBg() { return hex(0x2a2d31); }
+QColor searchBorder() { return hex(0x3b3f44); }
+QColor searchPlaceholder() { return hex(0x868c93); }
+QColor rowIcon() { return hex(0xb6bbc1); }
+QColor rowLabel() { return hex(0xd3d7db); }
+QColor rowChevron() { return hex(0x767c83); }
+QColor rowSelected() { return QColor(255, 255, 255, 15); } // rgba(255,255,255,.06)
+QColor menuSeparator() { return hex(0x33363a); }
+QColor powerBtnBg() { return hex(0x2a2d31); }
+QColor powerBtnBorder() { return hex(0x363940); }
+QColor powerIcon() { return hex(0xb9bec4); }
+QColor powerLabel() { return hex(0xa9aeb4); }
+
+QColor tileIcon() { return hex(0xc6cbd1); }
+QColor tileLabel() { return hex(0xc9ced4); }
+QColor tileSelectedBg() { return QColor(255, 255, 255, 14); } // rgba(255,255,255,.055)
+
+QColor windowTitlebar() { return hex(0xd9dbde); }
+QColor windowTitlebarTitle() { return hex(0x3a3d41); }
+QColor windowTitlebarDot() { return hex(0xa8adb3); }
+QColor windowBorder() { return hex(0x9ea3a9); }
 
 QColor withTransparency(const QColor &solid, int transparencyPercent)
 {
     QColor out = solid;
     const int clamped = qBound(0, transparencyPercent, 100);
-    // 100% stays readable: the panel never goes below a quarter opaque.
-    const int alpha = 255 - (clamped * 3) / 4;
-    out.setAlpha(alpha);
+    out.setAlpha(255 - (clamped * 3) / 4);
     return out;
-}
-
-QColor panelSurface(int transparencyPercent)
-{
-    return withTransparency(color(25, 26, 28), transparencyPercent);
-}
-
-QColor menuSurface(int transparencyPercent)
-{
-    return withTransparency(color(30, 31, 33), transparencyPercent);
-}
-
-QColor tile()
-{
-    return color(37, 39, 42);
-}
-
-QColor tileHover()
-{
-    return color(45, 48, 52);
-}
-
-QColor tileSelected()
-{
-    return color(48, 52, 57);
-}
-
-QColor text()
-{
-    return color(230, 230, 230);
-}
-
-QColor textMuted()
-{
-    return color(154, 160, 166);
-}
-
-QColor line()
-{
-    return color(52, 56, 61);
 }
 
 QFont arabicFont(int pixelSize, int weight)
 {
     QFont font;
-    font.setFamilies(QStringList{QStringLiteral("Noto Sans Arabic"),
-                                 QStringLiteral("Noto Naskh Arabic"),
+    font.setFamilies(QStringList{QStringLiteral("Noto Sans Arabic UI"),
+                                 QStringLiteral("Noto Sans Arabic"),
                                  QStringLiteral("DejaVu Sans")});
     font.setPixelSize(pixelSize);
     font.setWeight(static_cast<QFont::Weight>(weight));
@@ -85,17 +79,17 @@ QFont arabicFont(int pixelSize, int weight)
 void applyApplicationDefaults(QApplication &app)
 {
     app.setLayoutDirection(Qt::RightToLeft);
-    app.setFont(arabicFont(14));
+    app.setFont(arabicFont(12));
 
     QPalette palette = app.palette();
     palette.setColor(QPalette::Window, background());
-    palette.setColor(QPalette::WindowText, text());
-    palette.setColor(QPalette::Base, menuSurface(0));
-    palette.setColor(QPalette::Text, text());
-    palette.setColor(QPalette::Button, tile());
-    palette.setColor(QPalette::ButtonText, text());
-    palette.setColor(QPalette::Highlight, tileSelected());
-    palette.setColor(QPalette::HighlightedText, text());
+    palette.setColor(QPalette::WindowText, rowLabel());
+    palette.setColor(QPalette::Base, menuBg());
+    palette.setColor(QPalette::Text, rowLabel());
+    palette.setColor(QPalette::Button, searchBg());
+    palette.setColor(QPalette::ButtonText, rowLabel());
+    palette.setColor(QPalette::Highlight, rowSelected());
+    palette.setColor(QPalette::HighlightedText, rowLabel());
     app.setPalette(palette);
 }
 

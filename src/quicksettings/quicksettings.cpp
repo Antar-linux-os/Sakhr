@@ -124,7 +124,7 @@ void QuickSettings::buildUi()
 
     auto *volumeRow = new QHBoxLayout();
     auto *volumeIcon = new QLabel(m_body);
-    volumeIcon->setPixmap(makeGlyphIcon(Glyph::Volume, 18, theme::textMuted()).pixmap(18, 18));
+    volumeIcon->setPixmap(makeGlyphIcon(Glyph::Volume, 18, theme::trayIcon()).pixmap(18, 18));
     auto *volume = new MirroredSlider(m_body);
     volume->setRange(0, 100);
     volume->setValue(40);
@@ -154,16 +154,14 @@ void QuickSettings::buildUi()
 
 void QuickSettings::refreshStyle()
 {
-    const int alpha = theme::menuSurface(m_settings->transparencyPercent()).alpha();
     m_body->setStyleSheet(QStringLiteral(
-        "#qs { background: rgba(30,31,33,%1); border: 1px solid #34383d; border-radius: 14px; }"
-        "QLabel { color: #e6e6e6; }"
-        "QCheckBox { color: #e6e6e6; spacing: 8px; }"
-        "QCheckBox::indicator { width: 34px; height: 18px; border-radius: 9px;"
-        "                       background: #3a3e44; border: 1px solid #4a4f55; }"
-        "QCheckBox::indicator:checked { background: #a8b0b8; border: 1px solid #bcc4cb; }"
-        "QCheckBox::indicator:disabled { background: #2b2e32; border: 1px solid #3a3e44; }")
-                              .arg(alpha));
+        "#qs { background: #232528; border: 1px solid #373a3f; border-radius: 8px; }"
+        "QLabel { color: #d3d7db; }"
+        "QCheckBox { color: #d3d7db; spacing: 9px; }"
+        "QCheckBox::indicator { width: 42px; height: 22px; border-radius: 11px;"
+        "                       background: #b3b8be; }"
+        "QCheckBox::indicator:checked { background: #4a4f55; }"
+        "QCheckBox::indicator:disabled { background: #2b2e32; }");
 }
 
 void QuickSettings::syncFromSettings()

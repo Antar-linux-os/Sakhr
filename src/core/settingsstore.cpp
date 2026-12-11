@@ -16,7 +16,7 @@ constexpr auto kPanelHeight = "panel/height";
 constexpr auto kFirstRun = "general/first_run_done";
 
 constexpr int kDefaultTransparency = 35;
-constexpr int kDefaultPanelHeight = 44;
+constexpr int kDefaultPanelHeight = 46; // token: panel-height
 
 qint64 totalMemoryKb()
 {

@@ -24,8 +24,15 @@
 namespace sakhr {
 namespace {
 
-constexpr int kMenuWidth = 384;
-constexpr int kMenuHeight = 330;
+// Tokens: menu-width 392, menu-padding 14 14 10, menu radius 8 8 0 0,
+// search-height 34, row-height 40, power-btn height 46.
+constexpr int kMenuWidth = 392;
+constexpr int kMenuPaddingX = 14;
+constexpr int kMenuPaddingTop = 14;
+constexpr int kMenuPaddingBottom = 10;
+constexpr int kSearchHeight = 34;
+constexpr int kRowHeight = 40;
+constexpr int kPowerHeight = 46;
 constexpr int kEffectsDurationMs = 160;
 
 // A menu row: label, glyph, and a hover wash. A plain widget, so the shell keeps
@@ -39,7 +46,7 @@ public:
         , m_glyph(glyph)
         , m_onClick(std::move(onClick))
     {
-        setFixedHeight(34);
+        setFixedHeight(kRowHeight);
         setCursor(Qt::PointingHandCursor);
         setAttribute(Qt::WA_Hover);
     }
@@ -51,13 +58,17 @@ protected:
         painter.setRenderHint(QPainter::Antialiasing, true);
         if (m_hover) {
             painter.setPen(Qt::NoPen);
-            painter.setBrush(QColor(52, 56, 61));
-            painter.drawRoundedRect(QRectF(0, 1, width(), height() - 2), 8, 8);
+            painter.setBrush(theme::rowSelected());
+            painter.drawRoundedRect(QRectF(0, 0, width(), height()), 6, 6);
         }
-        painter.setPen(QPen(theme::text()));
+        painter.setPen(QPen(theme::rowLabel()));
+        painter.setFont(theme::arabicFont(12));
+        painter.drawText(QRectF(10, 0, width() - 10 - 10 - 17 - 11 - 13, height()),
+                         Qt::AlignRight | Qt::AlignVCenter, m_label);
+        paintGlyph(painter, m_glyph, QRectF(width() - 10 - 17, height() / 2.0 - 8.5, 17, 17), theme::rowIcon());
+        painter.setPen(QPen(theme::rowChevron()));
         painter.setFont(theme::arabicFont(13));
-        painter.drawText(QRectF(6, 0, width() - 40, height()), Qt::AlignRight | Qt::AlignVCenter, m_label);
-        paintGlyph(painter, m_glyph, QRectF(width() - 30, height() / 2.0 - 9, 18, 18), theme::textMuted());
+        painter.drawText(QRectF(width() - 10 - 13, 0, 13, height()), Qt::AlignCenter, QStringLiteral("‹"));
     }
 
     void enterEvent(QEnterEvent *) override
@@ -93,12 +104,13 @@ StartMenu::StartMenu(SettingsStore *settings, QWidget *parent)
 {
     setAttribute(Qt::WA_TranslucentBackground);
     setLayoutDirection(Qt::RightToLeft);
-    setFixedSize(kMenuWidth, kMenuHeight);
+    setFixedWidth(kMenuWidth);
     m_apps = AppCatalog::load();
     if (m_apps.isEmpty())
         m_apps = AppCatalog::fallback();
     buildUi();
     refreshStyle();
+    adjustSize();
 }
 
 void StartMenu::buildUi()
@@ -111,18 +123,18 @@ void StartMenu::buildUi()
     outer->addWidget(m_body);
 
     auto *column = new QVBoxLayout(m_body);
-    column->setContentsMargins(14, 12, 14, 12);
+    column->setContentsMargins(kMenuPaddingX, kMenuPaddingTop, kMenuPaddingX, kMenuPaddingBottom);
     column->setSpacing(8);
 
     auto *header = new QHBoxLayout();
     header->setSpacing(8);
     auto *logo = new QLabel(m_body);
-    logo->setPixmap(makeGlyphIcon(Glyph::Palm, 28, QColor(214, 217, 220)).pixmap(28, 28));
+    logo->setPixmap(makeGlyphIcon(Glyph::Palm, 26, theme::rowIcon()).pixmap(26, 26));
     auto *title = new QLabel(QStringLiteral("صخر"), m_body);
-    title->setFont(theme::arabicFont(20, QFont::DemiBold));
+    title->setFont(theme::arabicFont(14.5, QFont::DemiBold));
     auto *version = new QLabel(QCoreApplication::applicationVersion(), m_body);
-    version->setFont(theme::arabicFont(11));
-    version->setStyleSheet(QStringLiteral("color:#8d949b;"));
+    version->setFont(theme::arabicFont(9.5));
+    version->setStyleSheet(QStringLiteral("color:#7f858b;"));
     header->addWidget(logo);
     header->addWidget(title);
     header->addStretch(1);
@@ -131,13 +143,14 @@ void StartMenu::buildUi()
 
     m_search = new QLineEdit(m_body);
     m_search->setPlaceholderText(QStringLiteral("ابحث عن تطبيق"));
+    m_search->setFixedHeight(kSearchHeight);
     m_search->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     m_search->setLayoutDirection(Qt::RightToLeft);
     connect(m_search, &QLineEdit::textChanged, this, &StartMenu::applyFilter);
     column->addWidget(m_search);
 
     m_results = new QListWidget(m_body);
-    m_results->setFixedHeight(152);
+    m_results->setFixedHeight(3 * kRowHeight);
     m_results->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_results->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_results->hide();
@@ -171,7 +184,8 @@ void StartMenu::buildUi()
     for (const auto &entry : sessionButtons) {
         auto *button = new QPushButton(entry.first, m_body);
         button->setCursor(Qt::PointingHandCursor);
-        button->setFont(theme::arabicFont(11));
+        button->setFixedHeight(kPowerHeight);
+        button->setFont(theme::arabicFont(9.5));
         const PowerAction action = entry.second;
         connect(button, &QPushButton::clicked, this, [this, action]() {
             // Nothing here powers the machine down yet: that is milestone 2's
@@ -185,20 +199,18 @@ void StartMenu::buildUi()
 
 void StartMenu::refreshStyle()
 {
-    const int alpha = theme::menuSurface(m_settings->transparencyPercent()).alpha();
     m_body->setStyleSheet(QStringLiteral(
-        "#body { background: rgba(30,31,33,%1); border: 1px solid #34383d; border-radius: 14px; }"
-        "QLabel { color: #e6e6e6; }"
-        "QLineEdit { background: #2b2e33; border: none; border-radius: 10px;"
-        "            padding: 8px 12px; color: #e6e6e6; selection-background-color: #3d444b; }"
-        "QListWidget { background: transparent; border: none; color: #e6e6e6; }"
-        "QListWidget::item { padding: 4px 6px; border-radius: 8px; }"
-        "QListWidget::item:selected { background: #34383d; }"
-        "QPushButton { background: #2b2e33; border: none; border-radius: 10px;"
-        "              color: #e6e6e6; padding: 9px 6px; }"
-        "QPushButton:hover { background: #34383d; }"
-        "QPushButton:pressed { background: #3d444b; }")
-                              .arg(alpha));
+        "#body { background: #232528; border: 1px solid #373a3f;"
+        "        border-radius: 8px 8px 0 0; }"
+        "QLabel { color: #d3d7db; }"
+        "QLineEdit { background: #2a2d31; border: 1px solid #3b3f44; border-radius: 6px;"
+        "            padding: 0 10px; color: #d3d7db; selection-background-color: #3b3f44; }"
+        "QListWidget { background: transparent; border: none; color: #d3d7db; }"
+        "QListWidget::item { padding: 4px 6px; border-radius: 6px; }"
+        "QListWidget::item:selected { background: #2a2d31; }"
+        "QPushButton { background: #2a2d31; border: 1px solid #363940; border-radius: 6px;"
+        "              color: #a9aeb4; padding: 0 6px; }")
+        );
 }
 
 void StartMenu::popUp(const QRect &panelGeometry, int rightEdge, bool animated)
@@ -208,8 +220,9 @@ void StartMenu::popUp(const QRect &panelGeometry, int rightEdge, bool animated)
     setRowsVisible(true);
     m_results->hide();
 
+    // Tokens: menu-right 12, menu-bottom 46 (the menu sits on the panel).
     const int x = rightEdge - width();
-    const int y = panelGeometry.top() - height() - 6;
+    const int y = panelGeometry.top() - height();
     move(x, y);
 
     if (animated && m_settings->effectsEnabled()) {
