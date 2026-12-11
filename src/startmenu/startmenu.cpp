@@ -205,14 +205,21 @@ void StartMenu::buildUi()
     m_results->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_results->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_results->hide();
-    connect(m_results, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
+    // A single click opens what the row names. itemActivated alone is Enter or a
+    // double click, and a row that needs a second click to do anything is a row
+    // that does nothing.
+    const auto activate = [this](QListWidgetItem *item) {
+        if (!item)
+            return;
         if (m_resultsAreFiles) {
             hide();
             emit fileRequested(item->data(Qt::UserRole).toString());
             return;
         }
         emit appActivated(item->data(Qt::UserRole).toString());
-    });
+    };
+    connect(m_results, &QListWidget::itemActivated, this, activate);
+    connect(m_results, &QListWidget::itemClicked, this, activate);
     column->addWidget(m_results);
 
     m_empty = new QLabel(QStringLiteral("مفيش نتائج"), m_body);
