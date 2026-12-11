@@ -105,7 +105,14 @@ void FrameWindow::paintEvent(QPaintEvent *)
                           qMax(0, bar.width() - titleLeft - kDotLeft), bar.height());
     painter.setPen(QPen(theme::windowTitlebarTitle()));
     painter.setFont(theme::arabicFont(12));
-    painter.drawText(titleRect, Qt::AlignRight | Qt::AlignVCenter, m_titleText);
+    // Physical right, whatever the application's layout direction is: the bar
+    // is laid out left to right so the dots keep the concept's order, and the
+    // title follows the same rule.
+    painter.setLayoutDirection(Qt::LeftToRight);
+    const int textWidth = painter.fontMetrics().horizontalAdvance(m_titleText);
+    const QRect textRect(bar.right() - kDotLeft - textWidth, bar.top(),
+                         qMin(textWidth, titleRect.width()), bar.height());
+    painter.drawText(textRect, Qt::AlignRight | Qt::AlignVCenter, m_titleText);
 }
 
 void FrameWindow::mousePressEvent(QMouseEvent *event)

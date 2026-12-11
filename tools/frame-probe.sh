@@ -63,7 +63,7 @@ H=${SIZE#*x}
 echo "window: $SIZE"
 
 # 1. The window manager did not put a frame around ours.
-PARENT_LINE=$(xwininfo -id "$WIN" | grep "Parent window id")
+PARENT_LINE=$(xwininfo -id "$WIN" -tree | grep -i "parent window id")
 case "$PARENT_LINE" in
     *"the root window"*) pass "no-wm-frame" "the window is a direct child of the root" ;;
     *) fail "no-wm-frame" "the window sits inside a window manager frame: $PARENT_LINE" ;;
