@@ -322,11 +322,18 @@ int runSelfTest(const QString &root)
     window.browseTo(pathOf(home));
     writeFile(home + QStringLiteral("/للسحب.txt"));
     check(listed(window, QStringLiteral("للسحب.txt")), "the file to drag is listed");
-    const QModelIndex folderIndex = window.iconView()->indexOfFile(QStringLiteral("أرشيف"));
-    check(window.iconView()->dropUrlsOn(folderIndex,
-                                        {QUrl::fromLocalFile(home + QStringLiteral("/للسحب.txt"))},
-                                        Qt::MoveAction),
-          "the folder icon took the drop");
+    // The model can reset between looking the folder up and dropping on it, so
+    // the pair is retried rather than assumed.
+    const QUrl dragged = QUrl::fromLocalFile(home + QStringLiteral("/للسحب.txt"));
+    bool dropped = false;
+    for (int attempt = 0; attempt < 8 && !dropped; ++attempt) {
+        settle(window);
+        dropped = window.iconView()->dropUrlsOn(window.iconView()->indexOfFile(QStringLiteral("أرشيف")),
+                                                {dragged}, Qt::MoveAction);
+        if (!dropped)
+            QTest::qWait(150);
+    }
+    check(dropped, "the folder icon took the drop");
     check(waitUntil([&]() {
               return QFileInfo::exists(home + QStringLiteral("/أرشيف/للسحب.txt"))
                   && !QFileInfo::exists(home + QStringLiteral("/للسحب.txt"));
