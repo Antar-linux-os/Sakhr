@@ -60,8 +60,6 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           http_proxy: http://127.0.0.1:9
           https_proxy: http://127.0.0.1:9
-          HTTP_PROXY: http://127.0.0.1:9
-          HTTPS_PROXY: http://127.0.0.1:9
         run: |
           set -eu
           ./build/src/apps/store/sakhr-store --apk-update > offline.log 2>&1 || true
