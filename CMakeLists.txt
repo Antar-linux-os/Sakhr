@@ -29,6 +29,29 @@ option(SAKHR_BUILD_APPS "Reserve the build slot for the bundled applications" ON
 # `sakhr-shell --toggle-menu` instead (see data/labwc/rc.xml).
 find_package(X11 QUIET)
 
+# The file manager (PLAN.md section 4) is our window on the libfm-qt engine,
+# which the distro ships as a Qt 6 library with a pkg-config file and no CMake
+# package. AUTO builds it where the engine is installed and says so when it is
+# not, so a plain shell build needs nothing extra; ON makes a missing engine a
+# configure error, which is what CI wants.
+set(SAKHR_FILEMANAGER AUTO CACHE STRING "Build the file manager: AUTO, ON or OFF")
+set_property(CACHE SAKHR_FILEMANAGER PROPERTY STRINGS AUTO ON OFF)
+set(SAKHR_FILEMANAGER_ENABLED OFF)
+if(NOT SAKHR_FILEMANAGER STREQUAL "OFF")
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(FMQT6_PROBE QUIET libfm-qt6)
+    endif()
+    if(FMQT6_PROBE_FOUND)
+        set(SAKHR_FILEMANAGER_ENABLED ON)
+    elseif(SAKHR_FILEMANAGER STREQUAL "ON")
+        message(FATAL_ERROR
+            "SAKHR_FILEMANAGER=ON but libfm-qt6 was not found (pkg-config libfm-qt6).")
+    else()
+        message(STATUS "libfm-qt6 not found: the file manager is not built (SAKHR_FILEMANAGER=AUTO)")
+    endif()
+endif()
+
 include(GNUInstallDirs)
 
 add_subdirectory(src)

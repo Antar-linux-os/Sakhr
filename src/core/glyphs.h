@@ -29,6 +29,21 @@ enum class Glyph {
     Lock,
     Search,
     Dot,
+    // The file manager's own set: the same stroke, the same 24x24 box, so the
+    // window and the shell read as one hand. Added here rather than in the app
+    // so there is still one icon style in the tree.
+    Folder,
+    FilePage,
+    Home,
+    Desktop,
+    Download,
+    Documents,
+    Image,
+    Video,
+    Disk,
+    ChevronLeft,
+    ChevronRight,
+    Menu,
 };
 
 void paintGlyph(QPainter &painter, Glyph glyph, const QRectF &rect, const QColor &color);
