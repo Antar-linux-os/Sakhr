@@ -95,6 +95,13 @@ export SAKHR_NET_ROOT SAKHR_RFKILL_ROOT SAKHR_RFKILL_DEVICE
 QT_QPA_PLATFORM=offscreen
 export QT_QPA_PLATFORM
 
+# The interface's logo, the same file the panel and the start menu draw, so the
+# عن صخر row in the frame is the real mark and not the wallpaper fallback.
+if [ -z "${SAKHR_LOGO:-}" ] && [ -f data/logo.png ]; then
+    SAKHR_LOGO="$(pwd)/data/logo.png"
+    export SAKHR_LOGO
+fi
+
 # The emblem the desktop is drawn around, when the tree has it.
 if [ -z "${SAKHR_WALLPAPER:-}" ] && [ -f data/wallpaper.jpg ]; then
     SAKHR_WALLPAPER="$(pwd)/data/wallpaper.jpg"

@@ -56,6 +56,7 @@ private:
         int top = 0;
         int height = 0;
         bool separated = false;
+        bool logo = false;   // عن صخر wears the interface's own mark, not a glyph
     };
 
     int rowAt(const QPoint &pos) const;

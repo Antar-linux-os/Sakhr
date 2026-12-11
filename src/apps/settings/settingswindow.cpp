@@ -8,6 +8,7 @@
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
+#include "core/assets.h"
 #include "core/settingsstore.h"
 #include "core/theme.h"
 #include "pages.h"
@@ -33,7 +34,9 @@ const QVector<Category> &categories()
         {QStringLiteral("الحساب"), sakhr::Glyph::Person},
         // Not in the concept's five, and added for a reason the plan names: the
         // About page, which has to say which Qt and which libfm-qt are running.
-        // It sits below a hairline so the five the concept draws stay five.
+        // It sits below a hairline so the five the concept draws stay five, and
+        // it wears the interface's own logo, the same file the panel and the
+        // start menu draw, instead of a glyph.
         {QStringLiteral("عن صخر"), sakhr::Glyph::Palm},
     };
     return list;
@@ -56,7 +59,8 @@ CategoryList::CategoryList(QWidget *parent)
         Row row;
         row.label = list.at(i).label;
         row.glyph = list.at(i).glyph;
-        row.separated = (list.at(i).label == QStringLiteral("عن صخر"));
+        row.logo = (list.at(i).label == QStringLiteral("عن صخر"));
+        row.separated = row.logo;
         if (row.separated)
             y += 10;
         row.top = y;
@@ -135,7 +139,17 @@ void CategoryList::paintEvent(QPaintEvent *)
         const QRectF iconBox(item.right() - tokens::categoryItemPadding - tokens::categoryItemIcon,
                              item.top() + (item.height() - tokens::categoryItemIcon) / 2.0,
                              tokens::categoryItemIcon, tokens::categoryItemIcon);
-        paintGlyph(painter, row.glyph, iconBox, iconColour);
+        if (row.logo) {
+            // His mark, from data/logo.png, at the largest size this row can
+            // carry: its fronds close up at the icons' 14, the same reason the
+            // panel draws it at 30 where the token says 26.
+            const int side = qRound(tokens::categoryItemIcon * 1.15);
+            const QPointF corner(iconBox.center().x() - side / 2.0,
+                                 iconBox.center().y() - side / 2.0);
+            painter.drawPixmap(corner, assets::logo(side, iconColour));
+        } else {
+            paintGlyph(painter, row.glyph, iconBox, iconColour);
+        }
 
         painter.setFont(theme::arabicFont(tokens::fontRowLabel));
         painter.setPen(selected ? tokens::sidebarItemSelectedFg : tokens::sidebarItemText);
