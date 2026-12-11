@@ -9,7 +9,7 @@
 # black desktop with the emblem behind it.
 set -eu
 
-APP="${1:-build/src/apps/settings/sakhr-settings-app}"
+APP="${1:-build/src/apps/settings/sakhr-settings}"
 OUT="${2:-docs/screenshots}"
 SIZE="${SAKHR_FRAME_SIZE:-1024x768}"
 

@@ -110,7 +110,7 @@ int captureFrame(const FrameOptions &options)
 
     const bool saved = frame.save(options.output);
     if (!saved)
-        qWarning("sakhr-settings-app: could not write %s", qUtf8Printable(options.output));
+        qWarning("sakhr-settings: could not write %s", qUtf8Printable(options.output));
     else
         qInfo("frame %s: %dx%d, window %dx%d, page %s", qUtf8Printable(options.output),
               frame.width(), frame.height(), options.window.width(), options.window.height(),
@@ -153,7 +153,7 @@ int main(int argc, char *argv[])
         qputenv("QT_QPA_PLATFORM", "offscreen");
 
     QApplication app(argc, argv);
-    QApplication::setApplicationName(QStringLiteral("sakhr-settings-app"));
+    QApplication::setApplicationName(QStringLiteral("sakhr-settings"));
     QApplication::setApplicationVersion(QStringLiteral("0.1.0"));
     QApplication::setOrganizationName(QStringLiteral("Sakhr"));
     sakhr::ui::applyLightDefaults(app);
@@ -223,7 +223,7 @@ int main(int argc, char *argv[])
         options.window = parseSize(parser.value(windowOption));
         options.page = page;
         if (!options.size.isValid() || !options.window.isValid()) {
-            qWarning("sakhr-settings-app: --size and --window-size want WxH");
+            qWarning("sakhr-settings: --size and --window-size want WxH");
             return 2;
         }
         return captureFrame(options);

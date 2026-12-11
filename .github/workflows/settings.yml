@@ -43,16 +43,16 @@ jobs:
 
       - name: The Settings app must exist, and it must be a Qt 6 binary
         run: |
-          test -x build/src/apps/settings/sakhr-settings-app
-          ./build/src/apps/settings/sakhr-settings-app --version
-          ldd build/src/apps/settings/sakhr-settings-app | grep -E 'Qt6Widgets'
+          test -x build/src/apps/settings/sakhr-settings
+          ./build/src/apps/settings/sakhr-settings --version
+          ldd build/src/apps/settings/sakhr-settings | grep -E 'Qt6Widgets'
 
       - name: Behaviour check, headless in a throwaway home
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
           # qInfo writes to stderr, so both streams go into the log the greps read.
-          ./build/src/apps/settings/sakhr-settings-app --selftest "$RUNNER_TEMP/settings-check" \
+          ./build/src/apps/settings/sakhr-settings --selftest "$RUNNER_TEMP/settings-check" \
             2>&1 | tee "$RUNNER_TEMP/selftest.log"
           grep -q "0 failures" "$RUNNER_TEMP/selftest.log"
           # The About page has to name the engine it was built against, not the
@@ -64,7 +64,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: |
           sh tools/settings-frames.sh \
-            ./build/src/apps/settings/sakhr-settings-app "$RUNNER_TEMP/frames"
+            ./build/src/apps/settings/sakhr-settings "$RUNNER_TEMP/frames"
           mkdir -p docs/screenshots
           cp "$RUNNER_TEMP"/frames/settings-0*.png docs/screenshots/
 
@@ -90,7 +90,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sakhr-settings-app-linux-x86_64
-          path: build/src/apps/settings/sakhr-settings-app
+          path: build/src/apps/settings/sakhr-settings
           if-no-files-found: error
 
       - name: Upload the frames
