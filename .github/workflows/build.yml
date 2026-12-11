@@ -282,7 +282,10 @@ jobs:
         run: |
           set -x
           apk add --no-cache font-noto
-          apk add --allow-untrusted /tmp/apk/*/*.apk
+          # download-artifact keeps the uploaded layout, so the .apk sits at the
+          # root of the download directory.
+          find /tmp/apk -name '*.apk' -print
+          apk add --allow-untrusted $(find /tmp/apk -name '*.apk')
           sakhr-shell --version
           SAKHR_OFFSCREEN=1 sakhr-shell --screenshot /tmp/shot.png --size 1024x768
           test -s /tmp/shot.png
