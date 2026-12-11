@@ -49,7 +49,7 @@
 | التوزيعة | libc | Qt6 اللي فيها | الحزمة |
 | --- | --- | --- | --- |
 | AntarLinuxOS 1.x (Alpine 3.25) | musl | qt6-qtbase 6.12.1 | apk |
-| Alpine 3.25 / edge | musl | qt6-qtbase 6.12.1 | apk |
+| Alpine 3.25 | musl | qt6-qtbase 6.12.1 | apk |
 | دبيان 13 (trixie) | glibc | qt6-base 6.8.2 | deb |
 | أوبونتو 24.04 LTS | glibc | qt6-base 6.4.2 (universe) | deb |
 | أوبونتو 25.10 | glibc | qt6-base 6.9.2 | deb |
@@ -129,7 +129,7 @@ One week: a throwaway Qt6 panel on a 1.25 GB VM and on the P4 itself. Limits: sh
 | Distro | libc | Qt6 there | Package |
 | --- | --- | --- | --- |
 | AntarLinuxOS 1.x (Alpine 3.25) | musl | qt6-qtbase 6.12.1 | apk |
-| Alpine 3.25 / edge | musl | qt6-qtbase 6.12.1 | apk |
+| Alpine 3.25 | musl | qt6-qtbase 6.12.1 | apk |
 | Debian 13 (trixie) | glibc | qt6-base 6.8.2 | deb |
 | Ubuntu 24.04 LTS | glibc | qt6-base 6.4.2 (universe) | deb |
 | Ubuntu 25.10 | glibc | qt6-base 6.9.2 | deb |
