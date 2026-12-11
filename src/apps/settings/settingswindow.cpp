@@ -195,11 +195,12 @@ void CategoryList::leaveEvent(QEvent *event)
 // ---- SettingsWindow ---------------------------------------------------------
 
 SettingsWindow::SettingsWindow(QWidget *parent)
-    : QWidget(parent)
+    // The shell's own frame, the same class the panel's other windows wear: one
+    // bar implementation for the whole desktop, with its three dots, its drag
+    // and its eight resize edges. The window keeps its own size; the body goes
+    // into the frame's content area.
+    : sakhr::FrameWindow(QStringLiteral("الإعدادات — المظهر"), parent)
 {
-    setWindowTitle(QStringLiteral("الإعدادات — صخر"));
-    setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
-    setAttribute(Qt::WA_TranslucentBackground);
     setLayoutDirection(Qt::RightToLeft);
     // The window takes the focus when it opens, so no control wears a focus
     // ring until someone reaches it with the keyboard.
@@ -208,20 +209,9 @@ SettingsWindow::SettingsWindow(QWidget *parent)
 
     store_ = new sakhr::SettingsStore(this);
 
-    auto *outer = new QVBoxLayout(this);
-    outer->setContentsMargins(tokens::windowBorder, tokens::windowBorder, tokens::windowBorder,
-                              tokens::windowBorder);
+    auto *outer = new QVBoxLayout(contentArea());
+    outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
-
-    title_ = new sakhr::ui::TitleBar(QStringLiteral("الإعدادات — المظهر"), this);
-    connect(title_, &sakhr::ui::TitleBar::closeClicked, this, &QWidget::close);
-    connect(title_, &sakhr::ui::TitleBar::minimizeClicked, this, &QWidget::showMinimized);
-    connect(title_, &sakhr::ui::TitleBar::maximizeClicked, this, [this]() {
-        if (isMaximized())
-            showNormal();
-        else
-            showMaximized();
-    });
 
     categories_ = new CategoryList(this);
     pages_ = new QStackedWidget(this);
@@ -253,7 +243,6 @@ SettingsWindow::SettingsWindow(QWidget *parent)
     body->addWidget(categories_);
     body->addWidget(pages_, 1);
 
-    outer->addWidget(title_);
     outer->addLayout(body, 1);
 
     connect(categories_, &CategoryList::activated, this, &SettingsWindow::showCategory);
@@ -267,7 +256,7 @@ void SettingsWindow::showCategory(int index)
     categories_->setCurrentIndex(index);
     pages_->setCurrentIndex(index);
     pageTitle_ = categories_->label(index);
-    title_->setTitle(QStringLiteral("الإعدادات — ") + pageTitle_);
+    setTitle(QStringLiteral("الإعدادات — ") + pageTitle_);
 }
 
 int SettingsWindow::categoryCount() const
@@ -287,24 +276,12 @@ QWidget *SettingsWindow::pageAt(int index) const
 
 QString SettingsWindow::windowTitleText() const
 {
-    return title_ ? title_->title() : QString();
+    return title();
 }
 
 QString SettingsWindow::pageTitle() const
 {
     return pageTitle_;
-}
-
-void SettingsWindow::paintEvent(QPaintEvent *)
-{
-    QPainter painter(this);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    QPainterPath frame;
-    frame.addRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), tokens::radiusWindow,
-                         tokens::radiusWindow);
-    painter.fillPath(frame, tokens::winBg);
-    painter.setPen(QPen(tokens::winBorder, 1));
-    painter.drawPath(frame);
 }
 
 } // namespace sakhr::settings

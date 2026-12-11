@@ -3,6 +3,7 @@
 #include <QVector>
 #include <QWidget>
 
+#include "core/framewindow.h"
 #include "core/glyphs.h"
 
 class QStackedWidget;
@@ -66,7 +67,7 @@ private:
     int hovered_ = -1;
 };
 
-class SettingsWindow : public QWidget
+class SettingsWindow : public sakhr::FrameWindow
 {
     Q_OBJECT
 public:
@@ -91,14 +92,10 @@ public:
     NetworkPage *networkPage() const { return network_; }
     AccountPage *accountPage() const { return account_; }
 
-protected:
-    void paintEvent(QPaintEvent *event) override;
-
 private:
     void buildCategories();
 
     sakhr::SettingsStore *store_ = nullptr;
-    sakhr::ui::TitleBar *title_ = nullptr;
     CategoryList *categories_ = nullptr;
     QStackedWidget *pages_ = nullptr;
     AppearancePage *appearance_ = nullptr;
