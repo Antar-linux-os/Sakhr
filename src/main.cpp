@@ -1,5 +1,7 @@
 #include <QApplication>
 #include <QCommandLineOption>
+#include <QMessageBox>
+#include <QTimer>
 #include <QCommandLineParser>
 #include <QDebug>
 #include <QGuiApplication>
@@ -91,6 +93,28 @@ void cycleKeyboardLayout()
         return;
     }
     qInfo("sakhr-shell: keyboard layout -> %s", qUtf8Printable(next));
+}
+
+// A shell that refuses to start has to say so where the person is looking: a
+// desktop that stays empty with one line in a log is a machine that looks
+// broken. The notice stays up for twenty seconds and then the process exits
+// non-zero, so a session log still records the failure.
+void showStartupFailure(const QString &title, const QString &detail)
+{
+    QMessageBox notice;
+    notice.setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+    notice.setIcon(QMessageBox::Warning);
+    notice.setWindowTitle(QStringLiteral("صخر"));
+    notice.setText(title);
+    notice.setInformativeText(detail);
+    notice.setStyleSheet(QStringLiteral(
+        "QMessageBox { background: %1; }"
+        "QLabel { color: %2; font-size: 15px; }"
+        "QPushButton { background: %3; color: %2; border: 1px solid %4; padding: 6px 18px; }")
+        .arg(theme::background().name(), theme::clockTime().name(),
+             theme::panelBg().name(), theme::panelBorderTop().name()));
+    QTimer::singleShot(20000, &notice, &QMessageBox::close);
+    notice.exec();
 }
 
 // --version, --help and --screenshot must work with no display attached: a
@@ -291,8 +315,14 @@ int main(int argc, char *argv[])
 
     ShellIpc ipc;
     if (!capture && !ipc.listen()) {
-        qInfo("sakhr-shell: another instance already owns the panel");
-        return 0;
+        qWarning("sakhr-shell: cannot own the panel socket %s: %s",
+                 qPrintable(ShellIpc::socketPath()), qPrintable(ipc.errorString()));
+        showStartupFailure(
+            QStringLiteral("صخر لم يبدأ: هناك واجهة تعمل بالفعل في هذه الجلسة."),
+            QStringLiteral("Sakhr did not start: another shell already owns the panel in this "
+                           "session.\nSocket: %1\nReason: %2")
+                .arg(ShellIpc::socketPath(), ipc.errorString()));
+        return 1;
     }
 
     DesktopWindow desktop(size);
