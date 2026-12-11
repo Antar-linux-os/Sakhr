@@ -105,7 +105,11 @@ XBEL
 printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22">' \
     '  <rect width="22" height="22" fill="#b4b9bf"/>' '</svg>' \
     > "$PROBE_HOME/.local/share/icons/hicolor/scalable/apps/sakhr-panel-test.svg"
-printf '[panel]\npinned0=%s/marker.sh\npinned1=\n' "$WORK" > "$PROBE_HOME/.config/sakhr/settings.conf"
+# The second pinned button is the file manager, pinned by the command its own
+# entry runs, from the first frame: the two applications meet here, and the check
+# has to see what the bar was built with, not what a rewrite mid-run reached.
+printf '[panel]\npinned0=%s/marker.sh\npinned1=sakhr-filemanager\n' "$WORK" \
+    > "$PROBE_HOME/.config/sakhr/settings.conf"
 
 HOME="$PROBE_HOME" XDG_CONFIG_HOME="$PROBE_HOME/.config" "$SAKHR_SHELL" >"$WORK/shell.log" 2>&1 &
 SHELL_PID=$!
@@ -126,10 +130,10 @@ if ! echo "$S" | tr ' ' '\n' | grep -q '^pinned='; then
     sleep 1
     S=$(state)
 fi
-if [ "$(field "$S" pinned)" = "1" ]; then
-    pass "pinned-from-store" "the store's pinned0 gave the bar one button (pinned1 empty)"
+if [ "$(field "$S" pinned)" = "2" ]; then
+    pass "pinned-from-store" "the store's two keys gave the bar two buttons"
 else
-    fail "pinned-from-store" "the store had one pinned command, the bar reports pinned=$(field "$S" pinned)"
+    fail "pinned-from-store" "the store had two pinned commands, the bar reports pinned=$(field "$S" pinned)"
     # A red run has to say what the bar actually answered, not just what was
     # missing from it.
     echo "state: $S"
@@ -193,29 +197,23 @@ if [ "$(field "$(state)" menu)" = "1" ]; then
     sleep 1
 fi
 
-# The second pinned button is the file manager, pinned by the command its own
-# entry runs. Its mark has to be that entry's file, whichever extension the theme
-# gives back: an image without the SVG plugin resolves the PNG, and that is the
-# right answer, not a failure.
-if [ -f "$PROBE_HOME/.local/share/applications/sakhr-filemanager.desktop" ]; then
-    # Written straight into the store on purpose: this check is about the panel
-    # resolving the entry's icon, and the Settings app's own writer is checked
-    # further down. Going through it here made a failure look like an icon bug.
-    printf '[panel]\npinned0=%s/marker.sh\npinned1=sakhr-filemanager\n' "$WORK" \
-        > "$PROBE_HOME/.config/sakhr/settings.conf"
-    sleep 2
-    FM_ICON=$(field "$(state)" pinned-icons | cut -d'|' -f2)
-    case "$FM_ICON" in
-        sakhr-filemanager@*"/icons/"*"/apps/sakhr-filemanager."*)
-            pass "filemanager-icon" "the file manager's button wears its own entry's mark ($FM_ICON)";;
-        *)
-            fail "filemanager-icon" "the file manager's button resolved to '$FM_ICON', expected its entry's own file";;
-    esac
-    # Put the probe's own command back: the checks below are about that button.
-    printf '[panel]\npinned0=%s/marker.sh\npinned1=\n' "$WORK" \
-        > "$PROBE_HOME/.config/sakhr/settings.conf"
-    sleep 1
-fi
+
+# The second button is the file manager. Its mark has to be that entry's own
+# file, whichever extension the theme gives back: a machine without the SVG
+# plugin resolves the PNG, and that is the right answer, not a failure.
+FM_ICON=$(field "$(state)" pinned-icons | cut -d'|' -f2)
+case "$FM_ICON" in
+    sakhr-filemanager@*"/icons/"*"/apps/sakhr-filemanager."*)
+        pass "filemanager-icon" "the file manager's button wears its own entry's mark ($FM_ICON)";;
+    *)
+        fail "filemanager-icon" "the file manager's button resolved to '$FM_ICON', expected its entry's own file";;
+esac
+
+# And the key can be cleared while the shell runs: that path is checked below for
+# the first button, so this one is cleared here to leave one button to click.
+printf '[panel]\npinned0=%s/marker.sh\npinned1=\n' "$WORK" \
+    > "$PROBE_HOME/.config/sakhr/settings.conf"
+sleep 3
 
 # The panel says where its pinned buttons are and what the store told it, so the
 # click lands on the button rather than on the probe's arithmetic.
