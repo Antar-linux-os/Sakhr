@@ -1,0 +1,187 @@
+#include "core/windowlist.h"
+
+#include <QDebug>
+
+#ifdef SAKHR_HAVE_X11
+#include <X11/Xatom.h>
+#include <X11/Xlib.h>
+#endif
+
+namespace sakhr {
+namespace {
+
+#ifdef SAKHR_HAVE_X11
+
+// One connection, kept open: the panel asks for the list twice a second, and
+// opening a display that often is wasteful on the machines this is for.
+Display *display()
+{
+    static Display *cached = nullptr;
+    if (!cached)
+        cached = XOpenDisplay(nullptr);
+    return cached;
+}
+
+Atom atom(const char *name)
+{
+    return XInternAtom(display(), name, False);
+}
+
+QVector<quintptr> windowIds(Window root)
+{
+    QVector<quintptr> ids;
+    Atom type = None;
+    int format = 0;
+    unsigned long count = 0;
+    unsigned long after = 0;
+    unsigned char *data = nullptr;
+    const Atom clientList = atom("_NET_CLIENT_LIST");
+    if (XGetWindowProperty(display(), root, clientList, 0, 4096, False, XA_WINDOW, &type,
+                           &format, &count, &after, &data) == Success
+        && data) {
+        const auto *windows = reinterpret_cast<Window *>(data);
+        for (unsigned long i = 0; i < count; ++i)
+            ids.append(static_cast<quintptr>(windows[i]));
+        XFree(data);
+    }
+    return ids;
+}
+
+QString titleOf(Window window)
+{
+    Atom type = None;
+    int format = 0;
+    unsigned long count = 0;
+    unsigned long after = 0;
+    unsigned char *data = nullptr;
+
+    if (XGetWindowProperty(display(), window, atom("_NET_WM_NAME"), 0, 1024, False,
+                           atom("UTF8_STRING"), &type, &format, &count, &after, &data)
+            == Success
+        && data) {
+        const QString title = QString::fromUtf8(reinterpret_cast<char *>(data), int(count));
+        XFree(data);
+        if (!title.isEmpty())
+            return title;
+    }
+
+    char *name = nullptr;
+    if (XFetchName(display(), window, &name) && name) {
+        const QString title = QString::fromUtf8(name);
+        XFree(name);
+        return title;
+    }
+    return QString();
+}
+
+bool isHidden(Window window)
+{
+    Atom type = None;
+    int format = 0;
+    unsigned long count = 0;
+    unsigned long after = 0;
+    unsigned char *data = nullptr;
+    bool hidden = false;
+    if (XGetWindowProperty(display(), window, atom("_NET_WM_STATE"), 0, 64, False, XA_ATOM, &type,
+                           &format, &count, &after, &data)
+            == Success
+        && data) {
+        const Atom hiddenAtom = atom("_NET_WM_STATE_HIDDEN");
+        const auto *states = reinterpret_cast<Atom *>(data);
+        for (unsigned long i = 0; i < count; ++i) {
+            if (states[i] == hiddenAtom)
+                hidden = true;
+        }
+        XFree(data);
+    }
+    return hidden;
+}
+
+quintptr activeWindow()
+{
+    Atom type = None;
+    int format = 0;
+    unsigned long count = 0;
+    unsigned long after = 0;
+    unsigned char *data = nullptr;
+    quintptr active = 0;
+    if (XGetWindowProperty(display(), DefaultRootWindow(display()), atom("_NET_ACTIVE_WINDOW"), 0, 1,
+                           False, XA_WINDOW, &type, &format, &count, &after, &data)
+            == Success
+        && data) {
+        active = static_cast<quintptr>(*reinterpret_cast<Window *>(data));
+        XFree(data);
+    }
+    return active;
+}
+
+void sendRootMessage(Window window, const char *message, long data0, long data1)
+{
+    XEvent event{};
+    event.xclient.type = ClientMessage;
+    event.xclient.window = window;
+    event.xclient.message_type = atom(message);
+    event.xclient.format = 32;
+    event.xclient.data.l[0] = data0;
+    event.xclient.data.l[1] = data1;
+    event.xclient.data.l[2] = 0;
+    XSendEvent(display(), DefaultRootWindow(display()), False,
+               SubstructureRedirectMask | SubstructureNotifyMask, &event);
+    XFlush(display());
+}
+
+#endif
+
+} // namespace
+
+bool WindowList::available()
+{
+#ifdef SAKHR_HAVE_X11
+    return display() != nullptr;
+#else
+    return false;
+#endif
+}
+
+QVector<WindowInfo> WindowList::windows()
+{
+    QVector<WindowInfo> out;
+#ifdef SAKHR_HAVE_X11
+    if (!display())
+        return out;
+    const quintptr active = activeWindow();
+    for (quintptr id : windowIds(DefaultRootWindow(display()))) {
+        WindowInfo info;
+        info.id = id;
+        info.title = titleOf(static_cast<Window>(id));
+        info.active = (id == active);
+        info.hidden = isHidden(static_cast<Window>(id));
+        if (info.title.isEmpty())
+            info.title = QStringLiteral("نافذة");
+        out.append(info);
+    }
+#endif
+    return out;
+}
+
+void WindowList::activate(quintptr id)
+{
+#ifdef SAKHR_HAVE_X11
+    if (!display() || !id)
+        return;
+    // 2 is "from a pager", which is what a task button is.
+    sendRootMessage(static_cast<Window>(id), "_NET_ACTIVE_WINDOW", 2, CurrentTime);
+#endif
+}
+
+void WindowList::minimise(quintptr id)
+{
+#ifdef SAKHR_HAVE_X11
+    if (!display() || !id)
+        return;
+    XIconifyWindow(display(), static_cast<Window>(id), DefaultScreen(display()));
+    XFlush(display());
+#endif
+}
+
+} // namespace sakhr

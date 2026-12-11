@@ -48,6 +48,65 @@ Panel::Panel(SettingsStore *settings, QWidget *parent)
     m_clockTimer = new QTimer(this);
     connect(m_clockTimer, &QTimer::timeout, this, qOverload<>(&QWidget::update));
     m_clockTimer->start(20000);
+
+    // Twice a second is enough for a task list to feel alive on a machine this
+    // slow, and cheap enough not to show up in the measurement.
+    m_windowTimer = new QTimer(this);
+    connect(m_windowTimer, &QTimer::timeout, this, &Panel::refreshWindows);
+    m_windowTimer->start(500);
+    refreshWindows();
+}
+
+void Panel::refreshWindows()
+{
+    const QVector<WindowInfo> next = WindowList::windows();
+    bool changed = next.size() != m_windows.size();
+    if (!changed) {
+        for (int i = 0; i < next.size(); ++i) {
+            if (next.at(i).id != m_windows.at(i).id || next.at(i).active != m_windows.at(i).active
+                || next.at(i).hidden != m_windows.at(i).hidden
+                || next.at(i).title != m_windows.at(i).title) {
+                changed = true;
+                break;
+            }
+        }
+    }
+    if (!changed)
+        return;
+    m_windows = next;
+    update();
+}
+
+QVector<QRectF> Panel::taskRects() const
+{
+    QVector<QRectF> rects;
+    const int h = height();
+    const int startLeft = width() - kPanelPadding - kStartButtonWidth;
+    int right = startLeft - 6;
+    for (int i = 0; i < m_windows.size(); ++i) {
+        const int width = qBound(120, width() / 5, kTaskMaxWidth);
+        if (right - width < kQuickZone + 140)
+            break; // no room left before the tray and the clock
+        rects.append(QRectF(right - width, (h - kTaskHeight) / 2.0, width, kTaskHeight));
+        right -= width + 6;
+    }
+    return rects;
+}
+
+QString Panel::describe() const
+{
+    QStringList rects;
+    for (const QRectF &rect : taskRects())
+        rects.append(QStringLiteral("%1,%2").arg(int(rect.left())).arg(int(rect.width())));
+    int active = -1;
+    for (int i = 0; i < m_windows.size(); ++i) {
+        if (m_windows.at(i).active)
+            active = i;
+    }
+    return QStringLiteral("tasks=%1 active=%2 rects=%3")
+        .arg(m_windows.size())
+        .arg(active)
+        .arg(rects.join(QLatin1Char(';')));
 }
 
 QSize Panel::sizeHint() const
@@ -114,21 +173,28 @@ void Panel::paintEvent(QPaintEvent *)
                    theme::pinnedIcon());
     }
 
-    // The running window, left of the start button: height 34, radius 6.
-    const int taskWidth = qBound(120, w / 4, kTaskMaxWidth);
-    const QRectF taskRect(startRect.left() - 6 - taskWidth, (h - kTaskHeight) / 2.0, taskWidth, kTaskHeight);
-    painter.setPen(QPen(theme::taskBorder(), 1));
-    painter.setBrush(theme::taskBg());
-    painter.drawRoundedRect(taskRect, kTaskRadius, kTaskRadius);
-    paintGlyph(painter, Glyph::Terminal,
-               QRectF(taskRect.right() - 11 - 16, taskRect.center().y() - 8, 16, 16), theme::taskIcon());
-    painter.setPen(QPen(theme::taskLabel()));
-    painter.setFont(theme::arabicFont(11.5));
-    painter.drawText(QRectF(taskRect.left() + 11, taskRect.top(),
-                            taskRect.width() - 11 - 11 - 16 - 6, taskRect.height()),
-                     Qt::AlignRight | Qt::AlignVCenter,
-                     QStringLiteral("antarlinux@antarlinux — الطرفية"));
-    painter.setPen(Qt::NoPen);
+    // One button per open window, left of the start button: height 34, radius 6.
+    // The active one wears the start button's fill, so "which window am I in" is
+    // answered by the same two greys the bar already uses.
+    const QVector<QRectF> tasks = taskRects();
+    for (int i = 0; i < tasks.size() && i < m_windows.size(); ++i) {
+        const QRectF &taskRect = tasks.at(i);
+        const WindowInfo &window = m_windows.at(i);
+        painter.setPen(QPen(window.active ? theme::startButtonBorder() : theme::taskBorder(), 1));
+        painter.setBrush(window.active ? theme::startButtonBg() : theme::taskBg());
+        painter.drawRoundedRect(taskRect, kTaskRadius, kTaskRadius);
+        paintGlyph(painter, Glyph::Terminal,
+                   QRectF(taskRect.right() - 11 - 16, taskRect.center().y() - 8, 16, 16),
+                   theme::taskIcon());
+        painter.setPen(QPen(theme::taskLabel()));
+        painter.setFont(theme::arabicFont(11.5));
+        const QString label = painter.fontMetrics().elidedText(
+            window.title, Qt::ElideRight, int(taskRect.width() - 11 - 11 - 16 - 6));
+        painter.drawText(QRectF(taskRect.left() + 11, taskRect.top(),
+                                taskRect.width() - 11 - 11 - 16 - 6, taskRect.height()),
+                         Qt::AlignRight | Qt::AlignVCenter, label);
+        painter.setPen(Qt::NoPen);
+    }
 
     // Tray, right of the clock block: 15 px icons, 13 px apart.
     int trayX = kQuickZone + 10;
@@ -157,6 +223,17 @@ void Panel::mouseReleaseEvent(QMouseEvent *event)
     }
     if (pos.x() <= kQuickZone) {
         emit quickSettingsRequested();
+        return;
+    }
+    const QVector<QRectF> tasks = taskRects();
+    for (int i = 0; i < tasks.size() && i < m_windows.size(); ++i) {
+        if (!tasks.at(i).contains(pos))
+            continue;
+        const WindowInfo &window = m_windows.at(i);
+        if (window.active)
+            WindowList::minimise(window.id);
+        else
+            WindowList::activate(window.id);
         return;
     }
     QWidget::mouseReleaseEvent(event);

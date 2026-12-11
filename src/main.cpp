@@ -337,10 +337,11 @@ int main(int argc, char *argv[])
         }
     };
 
-    ipc.setStateProvider([&menu, &quick]() {
-        return QStringLiteral("menu=%1 quick=%2")
+    ipc.setStateProvider([&menu, &quick, &panel]() {
+        return QStringLiteral("menu=%1 quick=%2 %3")
             .arg(menu.isVisible() ? 1 : 0)
-            .arg(quick.isVisible() ? 1 : 0);
+            .arg(quick.isVisible() ? 1 : 0)
+            .arg(panel.describe());
     });
 
     QObject::connect(&ipc, &ShellIpc::commandReceived, &menu, [&](const QString &command) {

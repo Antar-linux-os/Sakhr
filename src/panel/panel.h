@@ -1,8 +1,12 @@
 #pragma once
 
 #include <QPixmap>
+#include <QRectF>
 #include <QString>
+#include <QVector>
 #include <QWidget>
+
+#include "core/windowlist.h"
 
 class QTimer;
 
@@ -22,6 +26,10 @@ public:
 
     QSize sizeHint() const override;
 
+    // What the bar is showing, for the shell's state query and the probe:
+    // "tasks=2 active=0 rects=44,120;170,120".
+    QString describe() const;
+
 signals:
     void startButtonClicked();
     void quickSettingsRequested();
@@ -34,8 +42,14 @@ private:
     QString clockText() const;
     QString dateText() const;
 
+    // One button per open window, laid out from the start button leftwards.
+    QVector<QRectF> taskRects() const;
+    void refreshWindows();
+
     SettingsStore *m_settings = nullptr;
     QTimer *m_clockTimer = nullptr;
+    QTimer *m_windowTimer = nullptr;
+    QVector<WindowInfo> m_windows;
     QPixmap m_emblem;
 };
 
