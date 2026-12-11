@@ -11,6 +11,8 @@
 #include <QTextStream>
 #include <QVector>
 
+#include <QFileInfo>
+
 #include "core/hijricalendar.h"
 #include "core/launcher.h"
 #include "core/shortcuts.h"
@@ -467,14 +469,16 @@ int main(int argc, char *argv[])
     };
 
     ipc.setStateProvider([&menu, &quick, &panel, &calendar, &notice]() {
-        return QStringLiteral("menu=%1 quick=%2 calendar=%3 month=%4 results=%5 notice=%6 %7")
+        return QStringLiteral("menu=%1 quick=%2 calendar=%3 month=%4 results=%5 notice=%6 %7 "
+                              "recent=%8")
             .arg(menu.isVisible() ? 1 : 0)
             .arg(quick.isVisible() ? 1 : 0)
             .arg(calendar.isVisible() ? 1 : 0)
             .arg(calendar.describe())
             .arg(menu.resultCount())
             .arg(notice.isVisible() ? 1 : 0)
-            .arg(panel.describe());
+            .arg(panel.describe())
+            .arg(menu.recentCount());
     });
 
     QObject::connect(&ipc, &ShellIpc::commandReceived, &menu, [&](const QString &command) {
@@ -528,6 +532,18 @@ int main(int argc, char *argv[])
                      [showNotice](const QString &title, const QString &body) {
                          showNotice(title, body);
                      });
+    // A recent file opens with the machine's own handler, not with anything the
+    // shell guesses at, and a machine without one says so on the screen.
+    QObject::connect(&menu, &StartMenu::fileRequested, &app, [showNotice](const QString &path) {
+        const LaunchResult result =
+            Launcher::launchCommand(QStringLiteral("xdg-open \"%1\"").arg(path));
+        if (!result.ok) {
+            qWarning("sakhr-shell: %s did not open: %s", qUtf8Printable(path),
+                     qUtf8Printable(result.error));
+            showNotice(QStringLiteral("مش قادر أفتح %1").arg(QFileInfo(path).fileName()),
+                       result.error);
+        }
+    });
     QObject::connect(&menu, &StartMenu::noticeRequested, &app,
                      [showNotice](const QString &title, const QString &body) {
                          showNotice(title, body);

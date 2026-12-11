@@ -206,6 +206,11 @@ void StartMenu::buildUi()
     m_results->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_results->hide();
     connect(m_results, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
+        if (m_resultsAreFiles) {
+            hide();
+            emit fileRequested(item->data(Qt::UserRole).toString());
+            return;
+        }
         emit appActivated(item->data(Qt::UserRole).toString());
     });
     column->addWidget(m_results);
@@ -221,11 +226,12 @@ void StartMenu::buildUi()
     m_rowsLayout->setSpacing(2);
     m_rowsLayout->addWidget(new ClickableRow(QStringLiteral("كل التطبيقات"), Glyph::Grid,
                                              [this]() { showAllApps(); }, m_body));
-    m_rowsLayout->addWidget(new ClickableRow(QStringLiteral("الملفات الحديثة"), Glyph::Clock,
-                                             [this]() {
-        emit noticeRequested(QStringLiteral("الملفات الحديثة"),
-                             QStringLiteral("القائمة دي لسه مش متبنية. هتجيب آخر الملفات اللي فتحتها."));
-    }, m_body));
+    // The recent files row reads the machine's own recently-used list. When that
+    // list is empty or absent the row is not there at all: an empty box promises
+    // content it does not have.
+    m_recentRow = new ClickableRow(QStringLiteral("الملفات الحديثة"), Glyph::Clock,
+                                   [this]() { showRecentFiles(); }, m_body);
+    m_rowsLayout->addWidget(m_recentRow);
     m_rowsLayout->addWidget(new ClickableRow(QStringLiteral("الأدوات"), Glyph::Hash,
                                              [this]() {
         emit noticeRequested(QStringLiteral("الأدوات"),
@@ -325,6 +331,8 @@ void StartMenu::popUp(const QRect &panelGeometry, int rightEdge, bool animated)
     refreshStyle();
     m_search->clear();
     setRowsVisible(true);
+    refreshRecentRow();
+    m_resultsAreFiles = false;
     m_results->hide();
     if (m_empty)
         m_empty->hide();
@@ -360,6 +368,11 @@ void StartMenu::focusSearch()
     m_search->setFocus(Qt::PopupFocusReason);
 }
 
+int StartMenu::recentCount() const
+{
+    return int(recentFiles().size());
+}
+
 int StartMenu::resultCount() const
 {
     return m_results->isVisible() ? int(m_results->count()) : 0;
@@ -373,9 +386,41 @@ void StartMenu::setRowsVisible(bool visible)
     }
 }
 
+void StartMenu::refreshRecentRow()
+{
+    m_recent = recentFiles();
+    if (m_recentRow)
+        m_recentRow->setVisible(!m_recent.isEmpty());
+}
+
+void StartMenu::showRecentFiles()
+{
+    refreshRecentRow();
+    if (m_recent.isEmpty()) {
+        // The list emptied since the menu was drawn: say so, do not draw a box
+        // with nothing in it.
+        emit noticeRequested(QStringLiteral("الملفات الحديثة"),
+                             QStringLiteral("مفيش ملفات حديثة على الجهاز."));
+        return;
+    }
+    setRowsVisible(false);
+    m_resultsAreFiles = true;
+    m_results->clear();
+    m_results->show();
+    if (m_empty)
+        m_empty->hide();
+    for (const RecentFile &file : m_recent) {
+        auto *item = new QListWidgetItem(file.name, m_results);
+        item->setData(Qt::UserRole, file.path);
+        item->setToolTip(file.path);
+        item->setFont(theme::arabicFont(13));
+    }
+}
+
 void StartMenu::showAllApps()
 {
     setRowsVisible(false);
+    m_resultsAreFiles = false;
     m_results->clear();
     m_results->show();
     if (m_empty)

@@ -74,6 +74,20 @@ mkdir -p "$PROBE_HOME/.local/share/applications" \
          "$PROBE_HOME/.local/share/icons/hicolor/scalable/apps"
 printf '[Desktop Entry]\nType=Application\nName=Sakhr probe mark\nExec=%s/marker.sh\nIcon=sakhr-panel-test\n' \
     "$WORK" > "$PROBE_HOME/.local/share/applications/sakhr-panel-test.desktop"
+# The recent files row reads the machine's own recently-used list. Two bookmarks:
+# one file that is there, one that is gone. Only the one that exists may be
+# offered, and the row only exists when something is in it.
+printf 'note\n' > "$WORK/note.txt"
+mkdir -p "$PROBE_HOME/.local/share"
+cat > "$PROBE_HOME/.local/share/recently-used.xbel" <<XBEL
+<?xml version="1.0" encoding="UTF-8"?>
+<xbel version="1.0" xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks" xmlns:mime="http://www.freedesktop.org/standards/shared-mime-info">
+  <bookmark href="file://$WORK/note.txt" added="2026-12-11T10:00:00Z" modified="2026-12-11T10:00:00Z" visited="2026-12-11T10:05:00Z">
+    <info><metadata owner="http://freedesktop.org"><mime:mime-type type="text/plain"/></metadata></info>
+  </bookmark>
+  <bookmark href="file://$WORK/gone.txt" added="2026-12-11T09:00:00Z" modified="2026-12-11T09:00:00Z" visited="2026-12-11T09:30:00Z"/>
+</xbel>
+XBEL
 printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22">' \
     '  <rect width="22" height="22" fill="#b4b9bf"/>' '</svg>' \
     > "$PROBE_HOME/.local/share/icons/hicolor/scalable/apps/sakhr-panel-test.svg"
@@ -116,6 +130,13 @@ if [ "$PIN_ICON" = "$EXPECT_ICON" ]; then
     pass "pinned-icon" "the pinned button wears its entry's own mark, the scalable file"
 else
     fail "pinned-icon" "the pinned button resolved to '$PIN_ICON', expected '$EXPECT_ICON'"
+fi
+
+# The recent row: one bookmark exists, one points at a file that is gone.
+if [ "$(field "$S" recent)" = "1" ]; then
+    pass "recent-files" "the recent row offers the one file that still exists, not the one that is gone"
+else
+    fail "recent-files" "the bar reports recent=$(field "$S" recent), expected 1: one of the two bookmarks is a file that is gone"
 fi
 
 # The panel says where its pinned buttons are and what the store told it, so the
