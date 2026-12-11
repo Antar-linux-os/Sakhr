@@ -108,15 +108,6 @@ Panel::Panel(SettingsStore *settings, QWidget *parent)
     refreshTray();
 }
 
-void Panel::refreshPinned()
-{
-    const QVector<QString> pinned = pinnedCommands();
-    if (pinned != m_pinned) {
-        m_pinned = pinned;
-        update();
-    }
-}
-
 void Panel::refreshWindows()
 {
     const QVector<WindowInfo> next = WindowList::windows();
@@ -511,15 +502,10 @@ void Panel::contextMenuEvent(QContextMenuEvent *event)
             WindowList::minimise(window.id);
         else if (chosen == close)
             WindowList::close(window.id);
-        else if (chosen == pin) {
-            // The program the window belongs to, by the name the window itself
-            // answers with: the same name the launcher and the icon resolver use.
-            if (window.wmClass.isEmpty())
-                emit noticeRequested(QStringLiteral("تثبيت في البانل"),
-                                     QStringLiteral("النافذة دي مش بتقول اسم برنامجها."));
-            else
-                emit pinRequested(window.wmClass);
-        }
+        else if (chosen == pin)
+            emit noticeRequested(QStringLiteral("تثبيت في البانل"),
+                                 QStringLiteral("تثبيت نافذة في البانل لسه مش متبني. الزرارين "
+                                                "المثبتين بيتغيّروا من الإعدادات."));
         return;
     }
     QWidget::contextMenuEvent(event);

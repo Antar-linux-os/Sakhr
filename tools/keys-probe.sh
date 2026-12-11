@@ -15,11 +15,7 @@ SAKHR_SHELL="${SAKHR_SHELL:-sakhr-shell}"
 # The window manager's bindings call `sakhr-shell`, so the directory holding the
 # binary has to be on PATH for them to work.
 case "$SAKHR_SHELL" in
-    */*) BIN_DIR="$(cd "$(dirname "$SAKHR_SHELL")" && pwd)"
-         # The applications live beside the shell, one directory down. A bound
-         # row names a program, so the check has to be able to find it.
-         PATH="$BIN_DIR:$BIN_DIR/apps/taskmanager:$BIN_DIR/apps/settings:$BIN_DIR/apps/filemanager:$PATH"
-         export PATH ;;
+    */*) PATH="$(cd "$(dirname "$SAKHR_SHELL")" && pwd):$PATH"; export PATH ;;
 esac
 DISPLAY_NUM="${SAKHR_PROBE_DISPLAY:-:98}"
 WORK="${TMPDIR:-/tmp}/sakhr-probe-$$"
@@ -138,11 +134,7 @@ for row in "ctrl-shift-esc:launch:sakhr-tasks" "print:screenshot"; do
     id=${row%%:*}
     cmd=${row#*:}
     "$SAKHR_SHELL" --command "$id" >/dev/null 2>&1
-    sleep 1
-    if ! log_has "shortcut $id -> $cmd"; then
-        "$SAKHR_SHELL" --command "$id" >/dev/null 2>&1
-        sleep 1
-    fi
+    sleep 0.5
     if log_has "shortcut $id -> $cmd"; then
         pass "$id" "dispatched ($cmd)"
     else
@@ -252,16 +244,8 @@ fi
 
 # 15: Alt+F4 closes the focused window.
 BEFORE_X=$(xterm_windows)
-# The key goes to the focused window, so focus has to be on the window that
-# should close. Twice, because a busy session loses the first one.
-for _ in 1 2 3; do
-    WIN=$(xdotool search --class xterm 2>/dev/null | head -1)
-    [ -n "$WIN" ] && timeout 5 xdotool windowactivate "$WIN" 2>/dev/null
-    timeout 5 xdotool key --clearmodifiers alt+F4 2>/dev/null
-    sleep 2
-    AFTER_X=$(xterm_windows)
-    [ "$AFTER_X" -lt "$BEFORE_X" ] && break
-done
+timeout 5 xdotool key --clearmodifiers alt+F4; sleep 2
+AFTER_X=$(xterm_windows)
 [ "$AFTER_X" -lt "$BEFORE_X" ] && pass "alt-f4" "window closed ($BEFORE_X -> $AFTER_X)" \
     || fail "alt-f4" "window stayed ($BEFORE_X -> $AFTER_X)"
 
