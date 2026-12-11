@@ -73,6 +73,11 @@ bool worksWithoutDisplay(int argc, char *argv[])
 
 int main(int argc, char *argv[])
 {
+    // SAKHR_OFFSCREEN=1 is the switch the walkthrough and the measurements use:
+    // it renders with no display attached, the way the build does.
+    if (!qEnvironmentVariableIsEmpty("SAKHR_OFFSCREEN") && qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+
     if (qEnvironmentVariableIsEmpty("DISPLAY") && qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")
         && qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM") && worksWithoutDisplay(argc, argv))
         qputenv("QT_QPA_PLATFORM", "offscreen");

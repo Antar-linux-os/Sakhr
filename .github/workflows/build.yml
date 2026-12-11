@@ -154,6 +154,11 @@ jobs:
           test -s shot-launch.png
           echo "launcher ok: the entry resolved, started detached, and its window is on screen"
 
+      - name: Measure the shell
+        env:
+          SAKHR_SHELL: build/src/sakhr-shell
+        run: tools/measure.sh | tee measure.txt
+
       - name: Upload the binary
         uses: actions/upload-artifact@v4
         with:
@@ -167,3 +172,40 @@ jobs:
           name: screenshots
           path: shot-*.png
           if-no-files-found: error
+
+  musl:
+    name: Alpine (musl) build
+    runs-on: ubuntu-24.04
+    container: alpine:3.25
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the toolchain and Qt6
+        run: |
+          apk add --no-cache build-base cmake ninja qt6-qtbase-dev qt6-qtbase font-noto
+
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: The binary runs on musl
+        run: |
+          ./build/src/sakhr-shell --version
+          SAKHR_OFFSCREEN=1 ./build/src/sakhr-shell --screenshot /tmp/shot.png --size 1024x768
+          test -s /tmp/shot.png
+          python3 - <<'PY'
+          import struct
+          with open("/tmp/shot.png", "rb") as fh:
+              head = fh.read(24)
+          assert head[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
+          width, height = struct.unpack(">II", head[16:24])
+          assert (width, height) == (1024, 768), (width, height)
+          print("musl: 1024x768 PNG written")
+          PY
+
+      - name: Measure the shell on musl
+        env:
+          SAKHR_SHELL: build/src/sakhr-shell
+        run: tools/measure.sh | tee measure.txt
