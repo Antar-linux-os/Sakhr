@@ -334,4 +334,4 @@ jobs:
       - name: Probe the shortcuts
         env:
           SAKHR_SHELL: build/src/sakhr-shell
-        run: tools/keys-probe.sh
+        run: timeout 900 tools/keys-probe.sh

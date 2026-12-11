@@ -39,6 +39,7 @@ xterm_windows() {
     xdotool search --class XTerm 2>/dev/null | wc -l
 }
 
+# A stuck xdotool or a waiting action must fail the row, not the job.
 log_has() {
     grep -q -- "$1" "$WORK/shell.log"
 }
@@ -73,14 +74,14 @@ sleep 2
 
 # --- rows ------------------------------------------------------------------
 # 1 and 2: the Windows key on its own opens and closes the menu.
-xdotool key --clearmodifiers Super_L; sleep 1
+timeout 5 xdotool key --clearmodifiers Super_L; sleep 1
 NOW=$(state)
 case "$NOW" in
     *menu=1*) pass "win" "menu opened ($NOW)" ;;
     *) fail "win" "the shell still reports $NOW after Super" ;;
 esac
 
-xdotool key --clearmodifiers Super_L; sleep 1
+timeout 5 xdotool key --clearmodifiers Super_L; sleep 1
 NOW2=$(state)
 case "$NOW2" in
     *menu=0*) pass "win-again" "menu closed ($NOW2)" ;;
@@ -88,21 +89,21 @@ case "$NOW2" in
 esac
 
 # 3: a combo closes the menu before it runs.
-xdotool key --clearmodifiers Super_L; sleep 1
-xdotool key --clearmodifiers super+a; sleep 1
+timeout 5 xdotool key --clearmodifiers Super_L; sleep 1
+timeout 5 xdotool key --clearmodifiers super+a; sleep 1
 if log_has "shortcut win-a -> toggle-quick"; then
     pass "win" "the combo closed the menu and ran"
 else
     fail "win" "a combo did not reach the shell after the menu opened"
 fi
-xdotool key --clearmodifiers super+a; sleep 1
+timeout 5 xdotool key --clearmodifiers super+a; sleep 1
 
 # 4, 6, 8, 9: the shell dispatches them; the applications themselves are not
 # built yet, which the table says.
 for row in "win-e:launch:sakhr-files" "win-i:launch:sakhr-settings" "win-x:tools-menu" "win-l:lock"; do
     id=${row%%:*}
     cmd=${row#*:}
-    xdotool key --clearmodifiers "super+$(echo "$id" | cut -d- -f2)"; sleep 1
+    timeout 5 xdotool key --clearmodifiers "super+$(echo "$id" | cut -d- -f2)"; sleep 1
     if log_has "shortcut $id -> $cmd"; then
         pass "$id" "dispatched ($cmd)"
     else
@@ -125,27 +126,27 @@ for row in "ctrl-shift-esc:launch:sakhr-tasks" "print:screenshot"; do
 done
 
 # 5: the search box takes the focus.
-xdotool key --clearmodifiers super+s; sleep 1
+timeout 5 xdotool key --clearmodifiers super+s; sleep 1
 if log_has "shortcut win-s -> focus-search"; then
     pass "win-s" "search focused"
 else
     fail "win-s" "the shell never saw it"
 fi
-xdotool key --clearmodifiers Escape; sleep 1
+timeout 5 xdotool key --clearmodifiers Escape; sleep 1
 
 # 7: quick settings open.
-xdotool key --clearmodifiers super+a; sleep 1
+timeout 5 xdotool key --clearmodifiers super+a; sleep 1
 AFTER_Q=$(state)
 case "$AFTER_Q" in
     *quick=1*) pass "win-a" "quick settings opened ($AFTER_Q)" ;;
     *) fail "win-a" "the shell still reports $AFTER_Q after Win+A" ;;
 esac
-xdotool key --clearmodifiers super+a; sleep 1
+timeout 5 xdotool key --clearmodifiers super+a; sleep 1
 
 # 10: the digits.
 DIGIT_OK=1
 for n in 1 2 3 4 5 6 7 8 9; do
-    xdotool key --clearmodifiers "super+$n"; sleep 0.3
+    timeout 5 xdotool key --clearmodifiers "super+$n"; sleep 0.3
     log_has "shortcut win-$n -> task:$n" || DIGIT_OK=0
 done
 [ "$DIGIT_OK" -eq 1 ] && pass "win-1..9" "all nine dispatched" \
@@ -164,7 +165,7 @@ done
 
 # 13: our own layout switch changes the order setxkbmap reports.
 BEFORE_L=$(setxkbmap -query | awk '/^layout:/ {print $2}')
-xdotool key --clearmodifiers super+space; sleep 1
+timeout 5 xdotool key --clearmodifiers super+space; sleep 1
 AFTER_L=$(setxkbmap -query | awk '/^layout:/ {print $2}')
 if [ -n "$BEFORE_L" ] && [ "$BEFORE_L" != "$AFTER_L" ]; then
     pass "lang-win-space" "layout $BEFORE_L -> $AFTER_L"
@@ -174,7 +175,7 @@ fi
 
 # 14: Alt+Tab moves the focus.
 FIRST=$(xdotool getactivewindow 2>/dev/null || echo 0)
-xdotool key --clearmodifiers alt+Tab; sleep 1
+timeout 5 xdotool key --clearmodifiers alt+Tab; sleep 1
 SECOND=$(xdotool getactivewindow 2>/dev/null || echo 0)
 [ -n "$FIRST" ] && [ -n "$SECOND" ] && [ "$FIRST" != "$SECOND" ] \
     && pass "alt-tab" "focus moved" || fail "alt-tab" "focus did not move"
@@ -184,10 +185,10 @@ xdotool windowactivate "$(xdotool search --class XTerm | head -1)" 2>/dev/null; 
 WIN=$(xdotool getactivewindow 2>/dev/null || echo 0)
 if [ "$WIN" != "0" ]; then
     geo() { xdotool getwindowgeometry "$WIN" | awk '/Geometry/ {print $2}'; }
-    xdotool key --clearmodifiers super+Left; sleep 1; LEFT=$(geo)
-    xdotool key --clearmodifiers super+Right; sleep 1; RIGHT=$(geo)
-    xdotool key --clearmodifiers super+Up; sleep 1; UP=$(geo)
-    xdotool key --clearmodifiers super+Down; sleep 1; DOWN=$(geo)
+    timeout 5 xdotool key --clearmodifiers super+Left; sleep 1; LEFT=$(geo)
+    timeout 5 xdotool key --clearmodifiers super+Right; sleep 1; RIGHT=$(geo)
+    timeout 5 xdotool key --clearmodifiers super+Up; sleep 1; UP=$(geo)
+    timeout 5 xdotool key --clearmodifiers super+Down; sleep 1; DOWN=$(geo)
     if [ "$LEFT" != "$RIGHT" ] && [ "$UP" = "1024x768" ] && [ "$DOWN" != "$UP" ]; then
         pass "win-arrows" "left $LEFT, right $RIGHT, up $UP, down $DOWN"
     else
@@ -199,16 +200,16 @@ fi
 
 # 15: Alt+F4 closes the focused window.
 BEFORE_X=$(xterm_windows)
-xdotool key --clearmodifiers alt+F4; sleep 2
+timeout 5 xdotool key --clearmodifiers alt+F4; sleep 2
 AFTER_X=$(xterm_windows)
 [ "$AFTER_X" -lt "$BEFORE_X" ] && pass "alt-f4" "window closed ($BEFORE_X -> $AFTER_X)" \
     || fail "alt-f4" "window stayed ($BEFORE_X -> $AFTER_X)"
 
 # 20: show the desktop and come back.
 SURVIVOR=$(xdotool search --class XTerm | head -1)
-xdotool key --clearmodifiers super+d; sleep 1
+timeout 5 xdotool key --clearmodifiers super+d; sleep 1
 STATE=$(xwininfo -id "$SURVIVOR" 2>/dev/null | awk -F': ' '/Map State/ {print $2}')
-xdotool key --clearmodifiers super+d; sleep 1
+timeout 5 xdotool key --clearmodifiers super+d; sleep 1
 [ "$STATE" = "IsUnMapped" ] && pass "win-d" "desktop shown" || fail "win-d" "map state $STATE"
 
 # 21-24: rows with no equivalent are skipped by name, not hidden.
