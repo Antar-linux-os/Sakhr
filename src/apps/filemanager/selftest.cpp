@@ -10,6 +10,9 @@
 #include <QPushButton>
 #include <QStandardPaths>
 #include <QTest>
+#include <QUrl>
+
+#include "core/volumemanager.h"
 #include <QTimer>
 #include <functional>
 
@@ -302,7 +305,59 @@ int runSelfTest(const QString &root)
     check(waitUntil([&]() { return window.currentPathString() == home + QStringLiteral("/أرشيف"); }),
           "forward returns to the subfolder");
 
-    // 11. Opening a file goes to the desktop's default application. A handler
+    // 11. Tabs keep their own folder, history and search.
+    window.browseTo(pathOf(home + QStringLiteral("/أرشيف")));
+    check(listed(window, QStringLiteral("قديم.txt")), "the first tab is in أرشيف");
+    QTest::keyClick(&window, Qt::Key_T, Qt::ControlModifier);
+    check(waitUntil([&]() { return window.tabCount() == 2; }), "Ctrl+T opened a second tab");
+    window.browseTo(pathOf(home + QStringLiteral("/Documents")));
+    check(window.currentTab() == 1, "the second tab is the one in front",
+          QString::number(window.currentTab()));
+    QTest::keyClick(&window, Qt::Key_W, Qt::ControlModifier);
+    check(waitUntil([&]() { return window.tabCount() == 1; }), "Ctrl+W closed the tab");
+    check(waitUntil([&]() { return window.currentPathString() == home + QStringLiteral("/أرشيف"); }),
+          "the first tab kept its own folder", window.currentPathString());
+
+    // 12. A drop on a folder icon goes into that folder, not the one on screen.
+    window.browseTo(pathOf(home));
+    writeFile(home + QStringLiteral("/للسحب.txt"));
+    check(listed(window, QStringLiteral("للسحب.txt")), "the file to drag is listed");
+    const QModelIndex folderIndex = window.iconView()->indexOfFile(QStringLiteral("أرشيف"));
+    check(window.iconView()->dropUrlsOn(folderIndex,
+                                        {QUrl::fromLocalFile(home + QStringLiteral("/للسحب.txt"))},
+                                        Qt::MoveAction),
+          "the folder icon took the drop");
+    check(waitUntil([&]() {
+              return QFileInfo::exists(home + QStringLiteral("/أرشيف/للسحب.txt"))
+                  && !QFileInfo::exists(home + QStringLiteral("/للسحب.txt"));
+          }),
+          "dropping on a folder moved the file into it");
+
+    // 13. The devices list is the engine's own mounts.
+    int engineMounts = 0;
+    if (const auto volumes = Fm::VolumeManager::globalInstance()) {
+        for (const Fm::Mount &mount : volumes->mounts()) {
+            const QString path = QString::fromUtf8(mount.root().toString().get());
+            if (!path.isEmpty() && path != QLatin1String("/"))
+                ++engineMounts;
+        }
+    }
+    check(window.sidebar()->deviceCount() >= 1 + engineMounts,
+          "the sidebar lists the local disk and every mount the engine reports",
+          QStringLiteral("sidebar %1, engine %2").arg(window.sidebar()->deviceCount()).arg(engineMounts));
+    check(window.sidebar()->devicePath(0) == QStringLiteral("/"),
+          "the local disk is the root of the filesystem", window.sidebar()->devicePath(0));
+
+    // 14. The context menu on a selection is the engine's own.
+    focusView(window);
+    window.iconView()->selectFile(QStringLiteral("سجل.txt"));
+    const QStringList entries = window.engineMenuEntries();
+    check(entries.size() >= 4, "the engine built a context menu for the selection",
+          QStringLiteral("%1 entries").arg(entries.size()));
+    check(entries.filter(QStringLiteral("خصائص")).size() + entries.filter(QStringLiteral("Properties")).size() > 0,
+          "the engine menu carries the properties entry", entries.join(QStringLiteral(" | ")));
+
+    // 15. Opening a file goes to the desktop's default application. A handler
     //     is installed for text/plain inside the sandbox, so the launch can be
     //     seen: it leaves a marker file.
     const QString dataHome = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);

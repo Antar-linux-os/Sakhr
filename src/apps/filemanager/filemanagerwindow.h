@@ -9,11 +9,13 @@
 
 #include "core/fileinfo.h"
 #include "core/filepath.h"
+#include "core/volumemanager.h"
 #include "filelauncher.h"
 
 class QAction;
 class QMessageBox;
 class QModelIndex;
+class QTabBar;
 
 namespace Fm {
 class FileOperation;
@@ -42,6 +44,18 @@ public:
     explicit FileManagerWindow(QWidget *parent = nullptr);
     ~FileManagerWindow() override;
 
+    // Tabs. Each tab keeps its own path, its own history and its own search;
+    // the grid and the engine's model are shared, so switching a tab re-lists
+    // the folder instead of keeping a second copy of it in memory.
+    void openTab(const Fm::FilePath &path);
+    void openTabHere();
+    void closeCurrentTab();
+    void switchTab(int index);
+    void nextTab(int delta);
+    int tabCount() const { return tabs_.size(); }
+    int currentTab() const { return currentTab_; }
+    QTabBar *tabBar() const { return tabBar_; }
+
     // Navigation
     void browseTo(const Fm::FilePath &path, bool remember = true);
     void browseToPathText(const QString &text);
@@ -69,6 +83,9 @@ public:
     void setSearchText(const QString &text);
     void focusSearch();
     void showContextMenu(const QPoint &globalPos);
+    // The engine's own menu for the selection (open with, compress, extract,
+    // properties and the rest), as its entry texts, for the check.
+    QStringList engineMenuEntries() const;
 
     // For the test and for the screenshot frames.
     FileIconView *iconView() const { return view_; }
@@ -90,6 +107,11 @@ protected:
 private:
     void buildChrome();
     void buildActions();
+    void updateDevices();
+    void syncCurrentTab();
+    void applyTab(int index);
+    void updateTabBar();
+    QString tabTitle(int index) const;
     void updateChrome();
     QModelIndexList selectedIndexes() const;
     Fm::FilePathList selectedPaths() const;
@@ -99,7 +121,15 @@ private:
     void applyRename(const QModelIndex &index, const QString &newName);
     void watch(Fm::FileOperation *operation);
 
+    struct TabState
+    {
+        QVector<Fm::FilePath> history;
+        int index = -1;
+        QString search;
+    };
+
     TitleBar *title_ = nullptr;
+    QTabBar *tabBar_ = nullptr;
     NavigationBar *nav_ = nullptr;
     Sidebar *sidebar_ = nullptr;
     GridArea *grid_ = nullptr;
@@ -108,9 +138,12 @@ private:
     Fm::FolderModel *source_ = nullptr;
     Fm::ProxyFolderModel *proxy_ = nullptr;
     Fm::FileLauncher launcher_;
+    std::shared_ptr<Fm::VolumeManager> volumes_;
     std::unique_ptr<NameFilter> filter_;
     bool filterAdded_ = false;
 
+    QVector<TabState> tabs_;
+    int currentTab_ = 0;
     Fm::FilePathList cutPaths_;
     QVector<Fm::FilePath> history_;
     int historyIndex_ = -1;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QListView>
+#include <QPersistentModelIndex>
 #include <QStyledItemDelegate>
 #include <memory>
 
@@ -42,8 +43,13 @@ public:
     QLineEdit *renameEditor() const { return editor_; }
 
     // The grid the concept draws: equal columns, a cell 42 + 6 + label high,
-    // laid out on a 93px row pitch.
+    // laid out on the concept's row pitch.
     void updateGrid();
+
+    // A drop onto a folder icon goes into that folder, not into the one on
+    // screen. The engine does the copy or the move; this only picks the target.
+    QModelIndex dropTarget() const { return dropTarget_; }
+    bool dropUrlsOn(const QModelIndex &target, const QList<QUrl> &urls, Qt::DropAction action);
 
 Q_SIGNALS:
     void renameRequested(const QModelIndex &index, const QString &newName);
@@ -52,6 +58,10 @@ Q_SIGNALS:
 protected:
     void resizeEvent(QResizeEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dragMoveEvent(QDragMoveEvent *event) override;
+    void dragLeaveEvent(QDragLeaveEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
 
 private:
@@ -61,6 +71,7 @@ private:
     Fm::ProxyFolderModel *proxy_ = nullptr;
     QLineEdit *editor_ = nullptr;
     QModelIndex renaming_;
+    QPersistentModelIndex dropTarget_;
 };
 
 // Paints one cell: the icon, the label under it, and nothing else.
