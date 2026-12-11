@@ -1,6 +1,7 @@
 # One static library per shell surface, so the file manager and the Settings
 # app can link the pieces they need without dragging the whole shell in.
 add_subdirectory(core)
+add_subdirectory(ui)
 add_subdirectory(panel)
 add_subdirectory(startmenu)
 add_subdirectory(quicksettings)

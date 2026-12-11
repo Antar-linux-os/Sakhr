@@ -29,6 +29,21 @@ option(SAKHR_BUILD_APPS "Reserve the build slot for the bundled applications" ON
 # `sakhr-shell --toggle-menu` instead (see data/labwc/rc.xml).
 find_package(X11 QUIET)
 
+# The Settings app names the engine's version on its About page. It does not
+# link libfm-qt, so the version is read here at configure time and passed in as
+# a definition; without the engine the page says so instead.
+set(SAKHR_LIBFM_QT_VERSION "")
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+    # The .pc file carries no `version` variable of its own; pkg-config reports
+    # the Version: field, which is what pkg_check_modules puts in _VERSION.
+    pkg_check_modules(SAKHR_LIBFM_QT_PROBE QUIET libfm-qt6)
+    if(SAKHR_LIBFM_QT_PROBE_FOUND)
+        set(SAKHR_LIBFM_QT_VERSION "${SAKHR_LIBFM_QT_PROBE_VERSION}")
+    endif()
+endif()
+message(STATUS "libfm-qt version for the Settings About page: '${SAKHR_LIBFM_QT_VERSION}'")
+
 include(GNUInstallDirs)
 
 add_subdirectory(src)

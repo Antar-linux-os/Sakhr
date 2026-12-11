@@ -5,4 +5,6 @@
 #   filemanager/  -> target sakhr-filemanager   (plan section 4, milestone 3)
 #   settings/     -> target sakhr-settings-app  (plan section 2, milestone 2)
 #
-# They are deliberately empty here: milestone 1 is the shell only.
+# The Settings app needs nothing beyond Qt and sakhr_core, so it is built
+# wherever the apps slot is built.
+add_subdirectory(settings)

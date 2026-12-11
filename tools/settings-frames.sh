@@ -1,0 +1,47 @@
+#!/bin/sh
+# The Settings app's frames, at 1024x768, exactly as the concept's screen is
+# sized. A stranger can run this: build the tree, then
+#
+#   tools/settings-frames.sh build/src/apps/settings/sakhr-settings-app docs/screenshots
+#
+# The first argument is the binary, the second where the PNGs go. No display is
+# needed: the app renders the window itself and paints it on the concept's flat
+# black desktop with the emblem behind it.
+set -eu
+
+APP="${1:-build/src/apps/settings/sakhr-settings-app}"
+OUT="${2:-docs/screenshots}"
+SIZE="${SAKHR_FRAME_SIZE:-1024x768}"
+
+if [ ! -x "$APP" ]; then
+    echo "settings-frames: $APP is not executable (build it first)" >&2
+    exit 1
+fi
+mkdir -p "$OUT"
+
+# A stand-in home, so a frame never depends on the machine's own settings and
+# the About page shows the defaults.
+HOME_DIR="${TMPDIR:-/tmp}/sakhr-settings-frames-$$"
+rm -rf "$HOME_DIR"
+mkdir -p "$HOME_DIR/.config"
+trap 'rm -rf "$HOME_DIR"' EXIT
+
+# The emblem the desktop is drawn around, when the tree has it.
+if [ -z "${SAKHR_WALLPAPER:-}" ] && [ -f data/wallpaper.jpg ]; then
+    SAKHR_WALLPAPER="$(pwd)/data/wallpaper.jpg"
+    export SAKHR_WALLPAPER
+fi
+
+# Page index, file name: the concept's page first, then the rest of the window.
+shoot() {
+    echo "settings-frames: $2"
+    "$APP" --screenshot "$OUT/$2" --size "$SIZE" --page "$1" --home "$HOME_DIR" \
+        >/dev/null 2>&1
+}
+
+shoot 1 settings-01-appearance.png
+shoot 0 settings-02-general.png
+shoot 3 settings-03-network.png
+shoot 5 settings-04-about.png
+
+echo "settings-frames: wrote $(ls "$OUT" | grep -c '^settings-0') frames to $OUT"

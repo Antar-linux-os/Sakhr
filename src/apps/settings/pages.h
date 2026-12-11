@@ -1,0 +1,107 @@
+#pragma once
+
+#include <QWidget>
+
+class QLabel;
+class QVBoxLayout;
+class QHBoxLayout;
+
+namespace sakhr {
+class SettingsStore;
+}
+
+namespace sakhr::settings {
+
+class ToggleSwitch;
+class TokenSlider;
+
+// A page is a title, a subtitle, then rows separated by a hairline, then the
+// note the concept puts at the bottom. The pages that are still stubs say what
+// they will hold instead of pretending to hold it.
+class SettingsPage : public QWidget
+{
+    Q_OBJECT
+public:
+    explicit SettingsPage(const QString &title, const QString &subtitle,
+                          QWidget *parent = nullptr);
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+
+    QVBoxLayout *column_ = nullptr;
+
+    void addDivider();
+    void addNote(const QString &text);
+    // A row: the label and the description on the right, the control on the
+    // left. The control may be null.
+    QHBoxLayout *addRow(const QString &label, const QString &description, QWidget *control);
+    // The same, for a control that needs the whole width under the text.
+    void addWideRow(const QString &label, const QString &description, QWidget *control);
+};
+
+// المظهر: the three things the concept draws, wired to the shell's settings.
+class AppearancePage : public SettingsPage
+{
+    Q_OBJECT
+public:
+    explicit AppearancePage(SettingsStore *store, QWidget *parent = nullptr);
+
+    ToggleSwitch *animationSwitch() const { return animation_; }
+    TokenSlider *transparencySlider() const { return transparency_; }
+    QString animationState() const;
+
+private:
+    void syncState();
+
+    SettingsStore *store_ = nullptr;
+    ToggleSwitch *animation_ = nullptr;
+    TokenSlider *transparency_ = nullptr;
+    QLabel *animationState_ = nullptr;
+};
+
+// عام: the shell's own language, digits and calendar, and the weak-device
+// switch that overrules the two appearance controls.
+class GeneralPage : public SettingsPage
+{
+    Q_OBJECT
+public:
+    explicit GeneralPage(SettingsStore *store, QWidget *parent = nullptr);
+
+    ToggleSwitch *digitsSwitch() const { return digits_; }
+    ToggleSwitch *calendarSwitch() const { return calendar_; }
+    ToggleSwitch *weakSwitch() const { return weak_; }
+
+private:
+    SettingsStore *store_ = nullptr;
+    ToggleSwitch *digits_ = nullptr;
+    ToggleSwitch *calendar_ = nullptr;
+    ToggleSwitch *weak_ = nullptr;
+};
+
+// عن صخر: the versions, because that is the first thing anyone looks for.
+class AboutPage : public SettingsPage
+{
+    Q_OBJECT
+public:
+    explicit AboutPage(QWidget *parent = nullptr);
+
+    QString value(const QString &key) const;
+    QStringList keys() const { return keys_; }
+
+private:
+    void addFact(const QString &label, const QString &value);
+
+    QStringList keys_;
+    QHash<QString, QString> values_;
+};
+
+// A page that is not built yet, and says so.
+class StubPage : public SettingsPage
+{
+    Q_OBJECT
+public:
+    explicit StubPage(const QString &title, const QString &subtitle, const QString &what,
+                      QWidget *parent = nullptr);
+};
+
+} // namespace sakhr::settings
