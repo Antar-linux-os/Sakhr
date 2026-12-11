@@ -7,6 +7,7 @@
 
 #include <cstdio>
 
+#include "categories.h"
 #include "core/packages.h"
 
 namespace sakhr::store {
@@ -103,6 +104,28 @@ exec "$@"
 )SH", true);
 
     qputenv("PATH", bin.toUtf8() + ':' + qgetenv("PATH"));
+
+    // ---- the categories, in one place --------------------------------------
+    {
+        const QVector<Category> &list = categories();
+        check(!list.isEmpty(), QStringLiteral("%1 categories, all from one list").arg(list.size()));
+        QStringList labels;
+        bool everyCategoryHasPackages = true;
+        for (const Category &category : list) {
+            labels.append(category.label);
+            if (category.packages.isEmpty())
+                everyCategoryHasPackages = false;
+        }
+        QStringList unique = labels;
+        unique.removeDuplicates();
+        check(unique.size() == labels.size(),
+              QStringLiteral("no category name is used twice"));
+        check(everyCategoryHasPackages,
+              QStringLiteral("every category has something to look for"));
+        // The one name that is his, letter for letter.
+        check(labels.contains(QStringLiteral("أدوات النظام")),
+              QStringLiteral("«أدوات النظام» is in the list as he wrote it"));
+    }
 
     // ---- apk's own text, in -------------------------------------------------
     const QVector<packages::Package> found = packages::search(QStringLiteral("firefox"));

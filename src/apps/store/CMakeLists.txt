@@ -3,6 +3,7 @@
 
 qt_add_executable(sakhr-store
     main.cpp
+    categories.cpp categories.h
     selftest.cpp selftest.h)
 
 target_include_directories(sakhr-store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
