@@ -1,7 +1,12 @@
 #include "panel/panel.h"
 
 #include <QColor>
+#include <QContextMenuEvent>
 #include <QDate>
+#include <QHelpEvent>
+#include <QMenu>
+#include <QStandardPaths>
+#include <QToolTip>
 #include <QFont>
 #include <QLocale>
 #include <QMouseEvent>
@@ -30,6 +35,46 @@ constexpr int kTaskRadius = 6;
 constexpr int kTaskMaxWidth = 250;
 constexpr int kStartZone = kStartButtonWidth + kPanelPadding;
 constexpr int kQuickZone = 118;
+// docs/design-tokens.md: pinned-btn 32 x 34, gap 5.
+constexpr int kPinnedWidth = 32;
+constexpr int kPinnedHeight = 34;
+constexpr int kPinnedGap = 5;
+
+// The window's own class decides its mark. Nothing is guessed from the title,
+// which the application writes and can say anything: an unknown program gets a
+// neutral mark instead of the wrong one.
+Glyph glyphForClass(const QString &wmClass)
+{
+    static const struct { const char *name; Glyph glyph; } known[] = {
+        {"xterm", Glyph::Terminal}, {"uxterm", Glyph::Terminal},
+        {"alacritty", Glyph::Terminal}, {"kitty", Glyph::Terminal},
+        {"foot", Glyph::Terminal}, {"gnome-terminal", Glyph::Terminal},
+        {"konsole", Glyph::Terminal}, {"xfce4-terminal", Glyph::Terminal},
+        {"sakhr-terminal", Glyph::Terminal},
+        {"firefox", Glyph::Browser}, {"chromium", Glyph::Browser},
+        {"google-chrome", Glyph::Browser}, {"brave-browser", Glyph::Browser},
+        {"epiphany", Glyph::Browser},
+        {"sakhr-filemanager", Glyph::Files}, {"thunar", Glyph::Files},
+        {"nautilus", Glyph::Files}, {"pcmanfm", Glyph::Files},
+        {"sakhr-settings", Glyph::Settings},
+        {"audacious", Glyph::Music}, {"vlc", Glyph::Music}, {"mpv", Glyph::Music},
+        {"rhythmbox", Glyph::Music},
+    };
+    for (const auto &entry : known) {
+        if (wmClass == QLatin1String(entry.name))
+            return entry.glyph;
+    }
+    return Glyph::Grid;
+}
+
+QString firstInstalled(const QStringList &candidates)
+{
+    for (const QString &candidate : candidates) {
+        if (!QStandardPaths::findExecutable(candidate).isEmpty())
+            return candidate;
+    }
+    return QString();
+}
 
 } // namespace
 
@@ -59,6 +104,7 @@ Panel::Panel(SettingsStore *settings, QWidget *parent)
     m_windowTimer = new QTimer(this);
     connect(m_windowTimer, &QTimer::timeout, this, &Panel::refreshWindows);
     m_windowTimer->start(500);
+    m_pinned = pinnedCommands();
     m_windowsAvailable = WindowList::available();
     refreshWindows();
 
@@ -94,8 +140,8 @@ QVector<QRectF> Panel::taskRects() const
 {
     QVector<QRectF> rects;
     const int h = height();
-    const int startLeft = width() - kPanelPadding - kStartButtonWidth;
-    int right = startLeft - 6;
+    // The task buttons start left of the two pinned buttons.
+    int right = width() - kPanelPadding - kStartButtonWidth - 6 - 2 * (kPinnedWidth + kPinnedGap);
     for (int i = 0; i < m_windows.size(); ++i) {
         const int buttonWidth = qBound(120, width() / 5, kTaskMaxWidth);
         if (right - buttonWidth < kQuickZone + 140)
@@ -108,6 +154,14 @@ QVector<QRectF> Panel::taskRects() const
 
 void Panel::refreshTray()
 {
+    // The pinned buttons can be changed from the Settings app while the shell is
+    // running, so they are re-read with the tray rather than only at startup.
+    const QVector<QString> pinned = pinnedCommands();
+    if (pinned != m_pinned) {
+        m_pinned = pinned;
+        update();
+    }
+
     const TrayState next = SystemState::read();
     if (next.online == m_tray.online && next.wifiBars == m_tray.wifiBars
         && next.networkName == m_tray.networkName && next.volume == m_tray.volume
@@ -130,6 +184,36 @@ QVector<QRectF> Panel::trayRects() const
     return rects;
 }
 
+QVector<QRectF> Panel::pinnedRects() const
+{
+    QVector<QRectF> rects;
+    const int h = height();
+    const int startLeft = width() - kPanelPadding - kStartButtonWidth;
+    int right = startLeft - 6;
+    for (int i = 0; i < 2; ++i) {
+        rects.append(QRectF(right - kPinnedWidth, (h - kPinnedHeight) / 2.0, kPinnedWidth,
+                            kPinnedHeight));
+        right -= kPinnedWidth + kPinnedGap;
+    }
+    return rects;
+}
+
+QVector<QString> Panel::pinnedCommands() const
+{
+    QVector<QString> commands;
+    for (int i = 0; i < 2; ++i) {
+        QString command = m_settings->pinnedCommand(i);
+        if (command.isEmpty()) {
+            command = i == 0
+                ? firstInstalled({QStringLiteral("firefox"), QStringLiteral("chromium"),
+                                  QStringLiteral("google-chrome"), QStringLiteral("epiphany")})
+                : firstInstalled({QStringLiteral("sakhr-filemanager")});
+        }
+        commands.append(command);
+    }
+    return commands;
+}
+
 QString Panel::describe() const
 {
     QStringList rects;
@@ -146,7 +230,7 @@ QString Panel::describe() const
         : !m_tray.online                        ? QStringLiteral("down")
         : m_tray.wifiBars > 0                   ? QStringLiteral("wifi")
                                                 : QStringLiteral("wired");
-    return QStringLiteral("tasks=%1 shown=%2 active=%3 rects=%4 net=%5 bars=%6 vol=%7 mute=%8 mixer=%9")
+    return QStringLiteral("tasks=%1 shown=%2 active=%3 rects=%4 net=%5 bars=%6 vol=%7 mute=%8 mixer=%9 pinned=%10")
         .arg(m_windows.size())
         .arg(rects.size())
         .arg(active)
@@ -155,7 +239,8 @@ QString Panel::describe() const
         .arg(m_tray.wifiBars)
         .arg(m_tray.knownVolume ? QString::number(m_tray.volume) : QStringLiteral("unknown"))
         .arg(m_tray.muted ? 1 : 0)
-        .arg(SystemState::mixerAvailable() ? QStringLiteral("yes") : QStringLiteral("no"));
+        .arg(SystemState::mixerAvailable() ? QStringLiteral("yes") : QStringLiteral("no"))
+        .arg(m_pinned.size() - int(m_pinned.count(QString())));
 }
 
 QSize Panel::sizeHint() const
@@ -222,6 +307,23 @@ void Panel::paintEvent(QPaintEvent *)
                    theme::pinnedIcon());
     }
 
+    // The two pinned buttons, left of the start button: 32x34, gap 5, the
+    // token's own metrics. An empty slot draws nothing at all rather than a
+    // button that cannot do anything.
+    const QVector<QRectF> pinned = pinnedRects();
+    for (int i = 0; i < pinned.size(); ++i) {
+        if (i >= m_pinned.size() || m_pinned.at(i).isEmpty())
+            continue;
+        const QRectF &rect = pinned.at(i);
+        painter.setPen(QPen(i == m_hoveredPinned ? theme::startButtonBorder() : theme::taskBorder(), 1));
+        painter.setBrush(theme::taskBg());
+        painter.drawRoundedRect(rect, kTaskRadius, kTaskRadius);
+        paintGlyph(painter, i == 0 ? Glyph::Browser : Glyph::Files,
+                   QRectF(rect.center().x() - 11, rect.center().y() - 11, 22, 22),
+                   theme::pinnedIcon());
+        painter.setPen(Qt::NoPen);
+    }
+
     // One button per open window, left of the start button: height 34, radius 6.
     // The active one wears the start button's fill, so "which window am I in" is
     // answered by the same two greys the bar already uses.
@@ -238,7 +340,7 @@ void Panel::paintEvent(QPaintEvent *)
         painter.setBrush(window.active ? theme::startButtonBg() : theme::taskBg());
         painter.drawRoundedRect(taskRect, kTaskRadius, kTaskRadius);
         const QColor mark = window.hidden ? theme::taskBorder() : theme::taskIcon();
-        paintGlyph(painter, Glyph::Terminal,
+        paintGlyph(painter, glyphForClass(window.wmClass),
                    QRectF(taskRect.right() - 11 - 16, taskRect.center().y() - 8, 16, 16), mark);
         painter.setPen(QPen(window.hidden ? theme::taskBorder() : theme::taskLabel()));
         painter.setFont(theme::arabicFont(11.5));
@@ -304,6 +406,73 @@ void Panel::paintEvent(QPaintEvent *)
     painter.setLayoutDirection(Qt::RightToLeft);
 }
 
+bool Panel::event(QEvent *event)
+{
+    if (event->type() == QEvent::ToolTip) {
+        auto *help = static_cast<QHelpEvent *>(event);
+        const QPointF pos = help->pos();
+        QString text;
+        const QVector<QRectF> tray = trayRects();
+        if (tray.size() == 2 && tray.at(0).adjusted(-4, -8, 4, 8).contains(pos)) {
+            if (!m_tray.knownNetwork)
+                text = QStringLiteral("الشبكة: مش قادر أقراها");
+            else if (!m_tray.online)
+                text = QStringLiteral("الشبكة: مفيش اتصال");
+            else if (m_tray.wifiBars > 0)
+                text = QStringLiteral("الشبكة: %1 لاسلكي، الإشارة %2 من ٤")
+                           .arg(m_tray.networkName).arg(m_tray.wifiBars);
+            else
+                text = QStringLiteral("الشبكة: %1 سلك").arg(m_tray.networkName);
+        } else if (tray.size() == 2 && tray.at(1).adjusted(-4, -8, 4, 8).contains(pos)) {
+            if (!SystemState::mixerAvailable())
+                text = QStringLiteral("الصوت: مفيش خلاط على الجهاز");
+            else if (!m_tray.knownVolume)
+                text = QStringLiteral("الصوت: الخلاط مش بيرد");
+            else if (m_tray.muted)
+                text = QStringLiteral("الصوت: مكتوم");
+            else
+                text = QStringLiteral("الصوت: %1%").arg(m_tray.volume);
+        }
+        if (!text.isEmpty()) {
+            QToolTip::showText(help->globalPos(), text, this);
+            return true;
+        }
+        QToolTip::hideText();
+    }
+    return QWidget::event(event);
+}
+
+void Panel::contextMenuEvent(QContextMenuEvent *event)
+{
+    const QPointF pos = event->pos();
+    const QVector<QRectF> tasks = taskRects();
+    for (int i = 0; i < tasks.size() && i < m_windows.size(); ++i) {
+        if (!tasks.at(i).contains(pos))
+            continue;
+        const WindowInfo window = m_windows.at(i);
+        auto *menu = new QMenu(this);
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        QAction *raise = menu->addAction(QStringLiteral("تكبير"));
+        QAction *minimise = menu->addAction(QStringLiteral("تصغير"));
+        menu->addSeparator();
+        QAction *close = menu->addAction(QStringLiteral("إغلاق"));
+        QAction *pin = menu->addAction(QStringLiteral("تثبيت في البانل"));
+        QAction *chosen = menu->exec(event->globalPos());
+        if (chosen == raise)
+            WindowList::activate(window.id);
+        else if (chosen == minimise)
+            WindowList::minimise(window.id);
+        else if (chosen == close)
+            WindowList::close(window.id);
+        else if (chosen == pin)
+            emit noticeRequested(QStringLiteral("تثبيت في البانل"),
+                                 QStringLiteral("تثبيت نافذة في البانل لسه مش متبني. الزرارين "
+                                                "المثبتين بيتغيّروا من الإعدادات."));
+        return;
+    }
+    QWidget::contextMenuEvent(event);
+}
+
 void Panel::mouseMoveEvent(QMouseEvent *event)
 {
     const QPointF pos = event->position();
@@ -315,8 +484,17 @@ void Panel::mouseMoveEvent(QMouseEvent *event)
             break;
         }
     }
-    if (hovered != m_hoveredTask) {
+    int hoveredPinned = -1;
+    const QVector<QRectF> pinned = pinnedRects();
+    for (int i = 0; i < pinned.size(); ++i) {
+        if (pinned.at(i).contains(pos) && i < m_pinned.size() && !m_pinned.at(i).isEmpty()) {
+            hoveredPinned = i;
+            break;
+        }
+    }
+    if (hovered != m_hoveredTask || hoveredPinned != m_hoveredPinned) {
         m_hoveredTask = hovered;
+        m_hoveredPinned = hoveredPinned;
         update();
     }
     QWidget::mouseMoveEvent(event);
@@ -324,8 +502,9 @@ void Panel::mouseMoveEvent(QMouseEvent *event)
 
 void Panel::leaveEvent(QEvent *event)
 {
-    if (m_hoveredTask != -1) {
+    if (m_hoveredTask != -1 || m_hoveredPinned != -1) {
         m_hoveredTask = -1;
+        m_hoveredPinned = -1;
         update();
     }
     QWidget::leaveEvent(event);
@@ -344,11 +523,23 @@ void Panel::mouseReleaseEvent(QMouseEvent *event)
         emit calendarRequested();
         return;
     }
-    for (const QRectF &rect : trayRects()) {
-        if (rect.adjusted(-4, -8, 4, 8).contains(pos)) {
-            emit quickSettingsRequested();
+    const QVector<QRectF> pinned = pinnedRects();
+    for (int i = 0; i < pinned.size() && i < m_pinned.size(); ++i) {
+        if (pinned.at(i).contains(pos)) {
+            if (!m_pinned.at(i).isEmpty())
+                emit pinnedRequested(m_pinned.at(i));
             return;
         }
+    }
+    const QVector<QRectF> tray = trayRects();
+    for (int i = 0; i < tray.size(); ++i) {
+        if (!tray.at(i).adjusted(-4, -8, 4, 8).contains(pos))
+            continue;
+        if (i == 0)
+            emit networkRequested();
+        else
+            emit quickSettingsRequested();
+        return;
     }
     if (pos.x() <= kQuickZone) {
         emit quickSettingsRequested();

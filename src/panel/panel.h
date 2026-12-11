@@ -35,9 +35,17 @@ signals:
     void startButtonClicked();
     void quickSettingsRequested();
     void calendarRequested();
+    // The network mark opens the Settings app's own network page: one source of
+    // truth for what the network is doing.
+    void networkRequested();
+    void pinnedRequested(const QString &command);
+    // Anything the bar cannot do yet says so on the screen.
+    void noticeRequested(const QString &title, const QString &body);
 
 protected:
+    bool event(QEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
+    void contextMenuEvent(QContextMenuEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void leaveEvent(QEvent *event) override;
@@ -55,6 +63,11 @@ private:
     QVector<QRectF> trayRects() const;
     void refreshTray();
 
+    // The two buttons between the start button and the task area, from the
+    // token's 32x34, and the commands they run.
+    QVector<QRectF> pinnedRects() const;
+    QVector<QString> pinnedCommands() const;
+
     SettingsStore *m_settings = nullptr;
     QTimer *m_clockTimer = nullptr;
     QTimer *m_windowTimer = nullptr;
@@ -62,6 +75,8 @@ private:
     QVector<WindowInfo> m_windows;
     bool m_windowsAvailable = false;
     int m_hoveredTask = -1;
+    int m_hoveredPinned = -1;
+    QVector<QString> m_pinned;
     TrayState m_tray;
     QPixmap m_emblem;
 };

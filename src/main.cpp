@@ -94,6 +94,23 @@ void cycleKeyboardLayout()
     qInfo("sakhr-shell: keyboard layout -> %s", qUtf8Printable(next));
 }
 
+// The Settings app is built as sakhr-settings-app while it still sits beside
+// the frame, but the icon column and the session menu call it sakhr-settings.
+// Both names are tried, in that order, so the shell works whether it is the
+// build tree's name or the installed one - and neither being installed stays a
+// failed launch, with its notice, like any other.
+QString resolveKnownProgram(const QString &command)
+{
+    if (command != QLatin1String("sakhr-settings"))
+        return command;
+    for (const QString &candidate : {QStringLiteral("sakhr-settings-app"),
+                                     QStringLiteral("sakhr-settings")}) {
+        if (!QStandardPaths::findExecutable(candidate).isEmpty())
+            return candidate;
+    }
+    return command;
+}
+
 // --version, --help and --screenshot must work with no display attached: a
 // build machine and an SSH session both run the binary without one.
 bool worksWithoutDisplay(int argc, char *argv[])
@@ -430,20 +447,43 @@ int main(int argc, char *argv[])
               static_cast<int>(action));
     });
     QObject::connect(&menu, &StartMenu::appActivated, &app, [showNotice](const QString &id) {
-        const LaunchResult result = Launcher::launchApplication(id);
+        const LaunchResult result = Launcher::launchApplication(resolveKnownProgram(id));
         if (!result.ok) {
             qWarning("sakhr-shell: %s did not start: %s", qUtf8Printable(id),
                      qUtf8Printable(result.error));
             showNotice(QStringLiteral("مش قادر أشغّل %1").arg(id), result.error);
         }
     });
+    // The network mark opens the Settings app's own network page: the page
+    // already reads the machine, and the shell does not keep a second copy of it.
+    QObject::connect(&panel, &Panel::networkRequested, &app, [showNotice]() {
+        const LaunchResult result = Launcher::launchApplication(
+            resolveKnownProgram(QStringLiteral("sakhr-settings")) + QStringLiteral(" --page الشبكة"));
+        if (!result.ok) {
+            qWarning("sakhr-shell: the network page did not open: %s", qUtf8Printable(result.error));
+            showNotice(QStringLiteral("مش قادر أفتح صفحة الشبكة"), result.error);
+        }
+    });
+    QObject::connect(&panel, &Panel::pinnedRequested, &app,
+                     [showNotice](const QString &command) {
+        const LaunchResult result = Launcher::launchApplication(resolveKnownProgram(command));
+        if (!result.ok) {
+            qWarning("sakhr-shell: pinned %s did not start: %s", qUtf8Printable(command),
+                     qUtf8Printable(result.error));
+            showNotice(QStringLiteral("مش قادر أشغّل %1").arg(command), result.error);
+        }
+    });
+    QObject::connect(&panel, &Panel::noticeRequested, &app,
+                     [showNotice](const QString &title, const QString &body) {
+                         showNotice(title, body);
+                     });
     QObject::connect(&menu, &StartMenu::noticeRequested, &app,
                      [showNotice](const QString &title, const QString &body) {
                          showNotice(title, body);
                      });
     QObject::connect(&desktop, &DesktopWindow::iconActivated, &app,
                      [showNotice](const QString &label, const QString &command) {
-        const LaunchResult result = Launcher::launchApplication(command);
+        const LaunchResult result = Launcher::launchApplication(resolveKnownProgram(command));
         if (!result.ok) {
             qWarning("sakhr-shell: %s did not start: %s", qUtf8Printable(label),
                      qUtf8Printable(result.error));

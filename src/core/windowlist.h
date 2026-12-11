@@ -11,6 +11,7 @@ struct WindowInfo
 {
     quintptr id = 0;
     QString title;
+    QString wmClass;   // the window's own class, for the bar's icon
     bool active = false;
     bool hidden = false;
 };
@@ -31,6 +32,9 @@ public:
     // Raise and focus a window, or minimise it.
     static void activate(quintptr id);
     static void minimise(quintptr id);
+    // Asks the window to close, the way a title bar's close button does: the
+    // application is told, not killed.
+    static void close(quintptr id);
 };
 
 } // namespace sakhr

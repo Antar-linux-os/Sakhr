@@ -179,4 +179,14 @@ void SettingsStore::setHijriCalendar(bool enabled)
     emit hijriCalendarChanged(enabled);
 }
 
+QString SettingsStore::pinnedCommand(int index) const
+{
+    return m_settings.value(QStringLiteral("panel/pinned%1").arg(index), QString()).toString();
+}
+
+void SettingsStore::setPinnedCommand(int index, const QString &command)
+{
+    m_settings.setValue(QStringLiteral("panel/pinned%1").arg(index), command);
+}
+
 } // namespace sakhr

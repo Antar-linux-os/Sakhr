@@ -5,6 +5,7 @@
 #ifdef SAKHR_HAVE_X11
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
+#include <X11/Xutil.h>
 
 #include <unistd.h>
 #endif
@@ -120,6 +121,21 @@ quintptr windowPid(Window window)
     return pid;
 }
 
+QString classOf(Window window)
+{
+    XClassHint hint{};
+    QString name;
+    if (XGetClassHint(display(), window, &hint)) {
+        if (hint.res_class)
+            name = QString::fromUtf8(hint.res_class);
+        if (hint.res_name)
+            XFree(hint.res_name);
+        if (hint.res_class)
+            XFree(hint.res_class);
+    }
+    return name.toLower();
+}
+
 quintptr activeWindow()
 {
     Atom type = None;
@@ -180,6 +196,7 @@ QVector<WindowInfo> WindowList::windows()
         WindowInfo info;
         info.id = id;
         info.title = titleOf(static_cast<Window>(id));
+        info.wmClass = classOf(static_cast<Window>(id));
         info.active = (id == active);
         info.hidden = isHidden(static_cast<Window>(id));
         if (info.title.isEmpty())
@@ -197,6 +214,15 @@ void WindowList::activate(quintptr id)
         return;
     // 2 is "from a pager", which is what a task button is.
     sendRootMessage(static_cast<Window>(id), "_NET_ACTIVE_WINDOW", 2, CurrentTime);
+#endif
+}
+
+void WindowList::close(quintptr id)
+{
+#ifdef SAKHR_HAVE_X11
+    if (!display() || !id)
+        return;
+    sendRootMessage(static_cast<Window>(id), "_NET_CLOSE_WINDOW", CurrentTime, 2);
 #endif
 }
 

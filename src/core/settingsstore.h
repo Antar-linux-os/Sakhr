@@ -50,6 +50,13 @@ public:
     QString displayName() const;
     void setDisplayName(const QString &name);
 
+    // The two buttons beside the start button, as command lines. Empty means
+    // "use what this machine has": a browser if one is installed, and the file
+    // manager. A program that is not installed is a failed launch like any
+    // other, and the shell says so.
+    QString pinnedCommand(int index) const;
+    void setPinnedCommand(int index, const QString &command);
+
     // Switches weak mode on the first time the shell runs on a machine with one
     // CPU or under 2 GB of RAM, and never again: after that the user owns it.
     void applyFirstRunDefaults();

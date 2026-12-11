@@ -14,10 +14,17 @@ FAILS=0
 SCREEN_H=768
 PANEL_Y=$((768 - 46 + 23))
 CLOCK_X=70
-TRAY_X=$((118 + 10 + 7))
+NET_X=$((118 + 10 + 7))    # the network mark, the right-hand one of the two
+VOL_X=$((118 + 10 + 15 + 13 + 7))  # the volume mark, 15 wide and 13 apart
 
 case "$SAKHR_SHELL" in
-    */*) PATH="$(cd "$(dirname "$SAKHR_SHELL")" && pwd):$PATH"; export PATH ;;
+    */*)
+        BIN_DIR="$(cd "$(dirname "$SAKHR_SHELL")" && pwd)"
+        # The shell and the apps that sit beside it in a build tree: the network
+        # mark opens the Settings app, and it has to be findable by name.
+        PATH="$BIN_DIR:$BIN_DIR/apps/settings:$BIN_DIR/apps/filemanager:$PATH"
+        export PATH
+        ;;
 esac
 
 mkdir -p "$WORK"
@@ -112,14 +119,40 @@ else
 fi
 
 # 6. Clicking a tray mark opens the quick settings, and the same click closes them.
-click "$TRAY_X" "$PANEL_Y"
+# The network mark is the one at the right of the two: it opens the Settings
+# app's own network page instead.
+S=$(state)
+if [ -n "$(field "$S" pinned)" ]; then
+    pass "pinned-counted" "the bar reports pinned=$(field "$S" pinned) buttons"
+else
+    fail "pinned-counted" "the bar does not report its pinned buttons"
+fi
+
+click "$NET_X" "$PANEL_Y"
+SETTINGS_UP=0
+for _ in 1 2 3 4 5 6; do
+    if xdotool search --class sakhr-settings >/dev/null 2>&1; then
+        SETTINGS_UP=1
+        break
+    fi
+    sleep 1
+done
+if [ "$SETTINGS_UP" = "1" ]; then
+    pass "network-opens-settings" "the network mark opened the Settings app"
+    pkill -f "sakhr-settings" 2>/dev/null
+    sleep 1
+else
+    fail "network-opens-settings" "the network mark did not open the Settings app"
+fi
+
+click "$VOL_X" "$PANEL_Y"
 QUICK=$(field "$(state)" quick)
 if [ "$QUICK" = "1" ]; then
     pass "tray-opens-quick" "the tray click opened the quick settings"
 else
     fail "tray-opens-quick" "the tray click left quick=$QUICK"
 fi
-click "$TRAY_X" "$PANEL_Y"
+click "$VOL_X" "$PANEL_Y"
 QUICK=$(field "$(state)" quick)
 if [ "$QUICK" = "0" ]; then
     pass "tray-closes-quick" "the second click closed them"
