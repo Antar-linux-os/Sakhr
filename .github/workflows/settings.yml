@@ -51,8 +51,9 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
+          # qInfo writes to stderr, so both streams go into the log the greps read.
           ./build/src/apps/settings/sakhr-settings-app --selftest "$RUNNER_TEMP/settings-check" \
-            | tee "$RUNNER_TEMP/selftest.log"
+            2>&1 | tee "$RUNNER_TEMP/selftest.log"
           grep -q "0 failures" "$RUNNER_TEMP/selftest.log"
           # The About page has to name the engine it was built against, not the
           # fallback, in an image where the engine is installed.
