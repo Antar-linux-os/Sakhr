@@ -75,10 +75,20 @@ fi
 # Done before any other window is opened: a settings window or a popup on top of
 # the bar would swallow the click and the check would blame the panel.
 S=$(state)
+# The bar answers over a socket. If the answer arrived without the pinned fields
+# at all, ask once more before calling it a failure: an answer cut short is the
+# transport, not the panel. A second answer that is still missing them fails.
+if ! echo "$S" | tr ' ' '\n' | grep -q '^pinned='; then
+    sleep 1
+    S=$(state)
+fi
 if [ "$(field "$S" pinned)" = "1" ]; then
     pass "pinned-from-store" "the store's pinned0 gave the bar one button (pinned1 empty)"
 else
     fail "pinned-from-store" "the store had one pinned command, the bar reports pinned=$(field "$S" pinned)"
+    # A red run has to say what the bar actually answered, not just what was
+    # missing from it.
+    echo "state: $S"
 fi
 # The panel says where its pinned buttons are and what the store told it, so the
 # click lands on the button rather than on the probe's arithmetic.
@@ -97,6 +107,7 @@ if [ "$RAN" = "1" ]; then
     pass "pinned-launches" "clicking the first pinned button ran the command from the store"
 else
     fail "pinned-launches" "the pinned button did not run the command in panel/pinned0"
+    echo "state: $(state)"
     tail -5 "$WORK/shell.log" 2>/dev/null
 fi
 # The key is written by the Settings app when it can: that is the boundary the

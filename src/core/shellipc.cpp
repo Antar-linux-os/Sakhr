@@ -72,10 +72,22 @@ bool ShellIpc::queryState(QString *state, int timeoutMs)
     socket.write("state");
     socket.flush();
     socket.waitForBytesWritten(timeoutMs);
-    if (!socket.waitForReadyRead(timeoutMs))
-        return false;
+    // The answer is one line, but a local socket hands it over in pieces: read
+    // until the shell closes its end. A half-read answer drops the fields at the
+    // end, and a field that is missing would read as a field the shell does not
+    // report.
+    QByteArray data;
+    while (socket.state() == QLocalSocket::ConnectedState) {
+        if (socket.waitForReadyRead(timeoutMs))
+            data += socket.readAll();
+        else if (socket.bytesAvailable() > 0)
+            data += socket.readAll();
+        else
+            break;
+    }
+    data += socket.readAll();
     if (state)
-        *state = QString::fromUtf8(socket.readAll()).trimmed();
+        *state = QString::fromUtf8(data).trimmed();
     socket.disconnectFromServer();
     return true;
 }

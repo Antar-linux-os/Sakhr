@@ -306,8 +306,18 @@ LaunchResult Launcher::resolveCommandLine(const QString &command, bool inTermina
 
 LaunchResult Launcher::preview(const QString &idOrCommand)
 {
-    if (!findDesktopEntry(idOrCommand).isEmpty())
-        return resolveDesktopEntry(idOrCommand);
+    const QString entry = findDesktopEntry(idOrCommand);
+    if (!entry.isEmpty()) {
+        const LaunchResult byEntry = resolveDesktopEntry(idOrCommand);
+        if (byEntry.ok)
+            return byEntry;
+        // A path that exists but is not a .desktop file is not an entry at all:
+        // a script a person pinned, or a program named by its path. Those run
+        // as the command line they are, instead of failing as a broken entry.
+        if (!entry.endsWith(QLatin1String(".desktop")))
+            return resolveCommandLine(idOrCommand, false);
+        return byEntry;
+    }
     return resolveCommandLine(idOrCommand, false);
 }
 

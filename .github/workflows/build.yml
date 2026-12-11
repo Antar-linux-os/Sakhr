@@ -144,6 +144,17 @@ jobs:
             echo "a missing binary was not reported"; exit 1
           fi
 
+          # A pinned command is a command line, and it may name a file: a script
+          # path that exists runs as itself. Treating it as a .desktop entry is
+          # how the pinned button stopped launching anything at all.
+          printf '#!/bin/sh\ntrue\n' > /tmp/launcher-script.sh
+          chmod +x /tmp/launcher-script.sh
+          DISPLAY=:99 ./build/src/sakhr-shell --launch-dry-run /tmp/launcher-script.sh > /tmp/dry-script.txt || {
+            echo "a script pinned as a command line did not resolve"; cat /tmp/dry-script.txt; exit 1; }
+          if [ "$(cut -f1 /tmp/dry-script.txt)" != "/tmp/launcher-script.sh" ]; then
+            echo "the script did not resolve to itself: $(cat /tmp/dry-script.txt)"; exit 1
+          fi
+
           # Count by window class, not by title: xwininfo prints an X11 title,
           # which cannot carry the Arabic name, so the class is the honest check.
           before=$(DISPLAY=:99 xwininfo -root -tree | grep -c 'XTerm' || true)
