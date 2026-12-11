@@ -6,3 +6,5 @@
 #   settings/     -> target sakhr-settings-app  (plan section 2, milestone 2)
 #
 # They are deliberately empty here: milestone 1 is the shell only.
+
+add_subdirectory(settings)

@@ -347,3 +347,32 @@ jobs:
         env:
           SAKHR_SHELL: build/src/sakhr-shell
         run: timeout 900 tools/keys-probe.sh
+
+  frame:
+    name: Window frame (ours)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt6 and the X tools
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft* /etc/apt/sources.list.d/azure*
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools \
+            libgl1-mesa-dev libxkbcommon-dev libx11-dev fonts-noto-core \
+            openbox xvfb xdotool x11-utils imagemagick
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      # One bar, ours: the window manager must not decorate our windows, the
+      # three dots must be where the concept puts them, and no application icon
+      # may appear at the left edge.
+      - name: Probe the frame
+        env:
+          SAKHR_SETTINGS: build/src/apps/settings/sakhr-settings
+        run: timeout 300 tools/frame-probe.sh

@@ -6,7 +6,8 @@ add_library(sakhr_core STATIC
     superkeygrab.cpp superkeygrab.h
     assets.cpp assets.h
     launcher.cpp launcher.h
-    shortcuts.cpp shortcuts.h)
+    shortcuts.cpp shortcuts.h
+    framewindow.cpp framewindow.h)
 
 target_include_directories(sakhr_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
