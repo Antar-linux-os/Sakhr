@@ -63,11 +63,17 @@ H=${SIZE#*x}
 echo "window: $SIZE"
 
 # 1. The window manager did not put a frame around ours.
-PARENT_LINE=$(xwininfo -id "$WIN" -tree | grep -i "parent window id")
-case "$PARENT_LINE" in
-    *"the root window"*) pass "no-wm-frame" "the window is a direct child of the root" ;;
-    *) fail "no-wm-frame" "the window sits inside a window manager frame: $PARENT_LINE" ;;
-esac
+# The window manager may reparent the window (openbox always does), so the
+# check is not "is there a parent" but "does the parent add anything": the
+# frame has to be exactly the size of our window, which means no title bar and
+# no border of its own around ours.
+FRAME_ID=$(xwininfo -id "$WIN" -tree | grep -i "parent window id" | sed 's/.*id: //' | awk '{print $1}')
+FRAME_SIZE=$(xwininfo -id "$FRAME_ID" 2>/dev/null | awk '/Width:/ {w=$2} /Height:/ {h=$2} END {print w"x"h}')
+if [ "$FRAME_SIZE" = "$SIZE" ]; then
+    pass "no-wm-frame" "the window manager frame is exactly our window ($FRAME_SIZE), no bar added"
+else
+    fail "no-wm-frame" "the window manager frame is $FRAME_SIZE around a $SIZE window: it is drawing a bar"
+fi
 
 EXTENTS=$(xprop -id "$WIN" _NET_FRAME_EXTENTS 2>/dev/null | sed 's/.*= //')
 case "$EXTENTS" in
