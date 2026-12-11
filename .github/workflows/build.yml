@@ -460,6 +460,14 @@ jobs:
           # frames are for, not the runner's own settings.
           printf '[appearance]\nweak_mode=true\n' > "$SMALL/home/.config/sakhr/settings.conf"
           export XDG_DATA_DIRS="$PWD/data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+          # The file manager the tree ships, put where an install puts it: its
+          # entry, its icons, and its binary on PATH. Without those the panel
+          # pins nothing, and the frames would show a bar no installed machine
+          # has: a missing button that looks like a layout problem.
+          mkdir -p "$SMALL/home/.local/share/applications" "$SMALL/home/.local/share/icons"
+          cp data/sakhr-filemanager.desktop "$SMALL/home/.local/share/applications/"
+          cp -r data/icons/hicolor "$SMALL/home/.local/share/icons/"
+          export PATH="$PWD/build/src/apps/filemanager:$PATH"
           i=0
           for SIZE in 1024x768 800x600; do
             W=${SIZE%x*}; H=${SIZE#*x}
@@ -499,6 +507,10 @@ jobs:
               exit 1
             fi
             DISPLAY="$D" import -window root "shot-$SIZE-desktop.png"
+            # What the bar made of its buttons, in the log: an icon that did not
+            # resolve is a line here, not a guess from a picture.
+            HOME="$SMALL/home" DISPLAY="$D" ./build/src/sakhr-shell --state \
+              | tr ' ' '\n' | grep '^pinned' | sed "s/^/pinned at $SIZE: /" || true
             for POPUP in menu quick calendar; do
               HOME="$SMALL/home" DISPLAY="$D" ./build/src/sakhr-shell "--toggle-$POPUP"
               sleep 1
