@@ -60,7 +60,7 @@ public:
 
 namespace {
 
-// /proc/self/mounts writes a space in a path as \040 and the like.
+// The kernel writes a space in a mount path as \040 and the like.
 QByteArray unescapeMountPath(const QByteArray &raw)
 {
     QByteArray out;
@@ -503,8 +503,10 @@ void FileManagerWindow::updateDevices()
         }
     }
 
-    // And the kernel's own mount table, so a disk mounted by hand still shows
-    // up: GIO's volume monitor only knows the volumes it can see as devices.
+    // And the kernel's own mount table, so a disk that is mounted outside GIO's
+    // view still shows up. mountinfo is used rather than mounts because it says
+    // whether a mount is a real filesystem root or a bind of a directory, and a
+    // bind is not a device.
     static const QSet<QString> pseudo = {
         QStringLiteral("proc"), QStringLiteral("sysfs"), QStringLiteral("devtmpfs"),
         QStringLiteral("devpts"), QStringLiteral("tmpfs"), QStringLiteral("cgroup"),
@@ -515,34 +517,28 @@ void FileManagerWindow::updateDevices()
         QStringLiteral("nsfs"), QStringLiteral("bpf"), QStringLiteral("squashfs"),
         QStringLiteral("overlay"), QStringLiteral("fuse.portal"), QStringLiteral("efivarfs"),
     };
-    std::ifstream mountTable("/proc/self/mounts");
+    std::ifstream mountTable("/proc/self/mountinfo");
     std::string line;
     while (std::getline(mountTable, line)) {
-        {
-            const QList<QByteArray> fields =
-                QByteArray::fromStdString(line).simplified().split(' ');
-            if (fields.size() < 3)
-                continue;
-            const QString device = QString::fromUtf8(fields.at(0));
-            const QString path = QString::fromUtf8(unescapeMountPath(fields.at(1)));
-            const QString type = QString::fromUtf8(fields.at(2));
-            // A device is either a real block device, or something mounted
-            // where a person puts a disk. Everything else on the list is the
-            // machine's own plumbing (a bind mount, a container's root) and is
-            // not a device to anybody.
-            const bool wherePeopleMount = path.startsWith(QLatin1String("/media/"))
-                || path.startsWith(QLatin1String("/mnt/"))
-                || path.startsWith(QLatin1String("/run/media/"));
-            const bool blockDevice = device.startsWith(QLatin1String("/dev/sd"))
-                || device.startsWith(QLatin1String("/dev/nvme"))
-                || device.startsWith(QLatin1String("/dev/mmcblk"))
-                || device.startsWith(QLatin1String("/dev/vd"))
-                || device.startsWith(QLatin1String("/dev/disk/"))
-                || device.startsWith(QLatin1String("/dev/mapper/"));
-            const bool noise = pseudo.contains(type) || !(wherePeopleMount || blockDevice);
-            if (!noise)
-                add(path.section(QLatin1Char('/'), -1), path);
-        }
+        const QList<QByteArray> fields = QByteArray::fromStdString(line).simplified().split(' ');
+        const int separator = fields.indexOf(QByteArrayLiteral("-"));
+        if (separator < 5 || fields.size() < separator + 3)
+            continue;
+        const QString root = QString::fromUtf8(unescapeMountPath(fields.at(3)));
+        const QString path = QString::fromUtf8(unescapeMountPath(fields.at(4)));
+        const QString type = QString::fromUtf8(fields.at(separator + 1));
+        const QString source = QString::fromUtf8(unescapeMountPath(fields.at(separator + 2)));
+        if (root != QLatin1String("/") || pseudo.contains(type))
+            continue;
+        // A device is a filesystem on a device node, or something mounted where
+        // a person puts a disk.
+        const bool blockDevice = source.startsWith(QLatin1String("/dev/"));
+        const bool wherePeopleMount = path.startsWith(QLatin1String("/media/"))
+            || path.startsWith(QLatin1String("/run/media/"))
+            || path.startsWith(QLatin1String("/mnt/"));
+        if (!blockDevice && !wherePeopleMount)
+            continue;
+        add(path.section(QLatin1Char('/'), -1), path);
     }
 
     sidebar_->setDevices(devices);
