@@ -18,11 +18,18 @@ if ! command -v "$SAKHR_SHELL" >/dev/null 2>&1 && [ ! -x "$SAKHR_SHELL" ]; then
     exit 1
 fi
 
+# Milliseconds from /proc/uptime: centisecond resolution, and the one clock that
+# exists on glibc and musl alike. busybox date has no %N, which is why the musl
+# job measured 0 ms with date.
+now_ms() {
+    awk '{ printf "%d", $1 * 100 }' /proc/uptime
+}
+
 # First paint: the time from launch to a written 1024x768 frame.
-start=$(date +%s%N)
+start=$(now_ms)
 SAKHR_OFFSCREEN=1 "$SAKHR_SHELL" --screenshot "$TMP/frame.png" --size 1024x768 >/dev/null 2>&1
-end=$(date +%s%N)
-first_paint_ms=$(( (end - start) / 1000000 ))
+end=$(now_ms)
+first_paint_ms=$(( end - start ))
 
 if [ ! -s "$TMP/frame.png" ]; then
     echo "measure: no frame was written" >&2
