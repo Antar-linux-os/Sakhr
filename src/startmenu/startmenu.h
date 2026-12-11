@@ -44,6 +44,12 @@ signals:
     void powerActionRequested(PowerAction action);
     void appActivated(const QString &id);
 
+protected:
+    // The menu is a popup, so it takes the keyboard while it is open: the
+    // Windows key reaches us, not the window manager, and it has to close the
+    // menu the way Windows does.
+    void keyPressEvent(QKeyEvent *event) override;
+
 private:
     void buildUi();
     void refreshStyle();

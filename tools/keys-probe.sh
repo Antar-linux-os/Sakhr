@@ -189,12 +189,19 @@ SECOND=$(xdotool getactivewindow 2>/dev/null || echo 0)
 xdotool windowactivate "$(xdotool search --class XTerm | head -1)" 2>/dev/null; sleep 1
 WIN=$(xdotool getactivewindow 2>/dev/null || echo 0)
 if [ "$WIN" != "0" ]; then
-    geo() { xdotool getwindowgeometry "$WIN" | awk '/Geometry/ {print $2}'; }
+    # Position and size: left and right are the same size, so the size alone
+    # cannot tell them apart.
+    geo() {
+        timeout 5 xdotool getwindowgeometry --shell "$WIN" 2>/dev/null \
+            | awk -F= '/^X=|^Y=|^WIDTH=|^HEIGHT=/ {printf "%s ", $2}'
+    }
     timeout 5 xdotool key --clearmodifiers super+Left; sleep 1; LEFT=$(geo)
     timeout 5 xdotool key --clearmodifiers super+Right; sleep 1; RIGHT=$(geo)
     timeout 5 xdotool key --clearmodifiers super+Up; sleep 1; UP=$(geo)
     timeout 5 xdotool key --clearmodifiers super+Down; sleep 1; DOWN=$(geo)
-    if [ "$LEFT" != "$RIGHT" ] && [ "$UP" = "1024x768" ] && [ "$DOWN" != "$UP" ]; then
+    UPW=$(echo "$UP" | awk '{print $3}')
+    DOWW=$(echo "$DOWN" | awk '{print $3}')
+    if [ "$LEFT" != "$RIGHT" ] && [ "$UPW" = "1024" ] && [ "$DOWW" != "$UPW" ]; then
         pass "win-arrows" "left $LEFT, right $RIGHT, up $UP, down $DOWN"
     else
         fail "win-arrows" "left $LEFT, right $RIGHT, up $UP, down $DOWN"
