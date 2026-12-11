@@ -28,7 +28,7 @@ jobs:
           apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build git ca-certificates python3 \
             qt6-base-dev qt6-base-dev-tools libgl1-mesa-dev libxkbcommon-dev libx11-dev \
-            libfm-qt-dev libglib2.0-dev fonts-noto-core
+            libfm-qt-dev libfm-qt-l10n libglib2.0-dev fonts-noto-core
 
       - uses: actions/checkout@v4
 
@@ -62,7 +62,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import struct, sys, zlib
-          names = ["fm-01-home", "fm-02-wide", "fm-03-search", "fm-04-delete"]
+          names = ["fm-01-home", "fm-02-wide", "fm-03-search", "fm-04-delete", "fm-05-tabs"]
           for name in names:
               path = "docs/screenshots/" + name + ".png"
               with open(path, "rb") as fh:

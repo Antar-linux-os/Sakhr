@@ -343,12 +343,37 @@ Sidebar::Sidebar(QWidget *parent)
     setFixedWidth(tokens::sidebarWidth);
     setMouseTracking(true);
 
+    places_ = {
+        {QStringLiteral("الرئيسية"), Glyph::Home, placePath(QStandardPaths::HomeLocation)},
+        {QStringLiteral("سطح المكتب"), Glyph::Desktop, placePath(QStandardPaths::DesktopLocation)},
+        {QStringLiteral("التنزيلات"), Glyph::Download, placePath(QStandardPaths::DownloadLocation)},
+        {QStringLiteral("المستندات"), Glyph::Documents, placePath(QStandardPaths::DocumentsLocation)},
+        {QStringLiteral("الصور"), Glyph::Image, placePath(QStandardPaths::PicturesLocation)},
+        {QStringLiteral("الموسيقى"), Glyph::Music, placePath(QStandardPaths::MusicLocation)},
+        {QStringLiteral("الفيديو"), Glyph::Video, placePath(QStandardPaths::MoviesLocation)},
+    };
+    devices_.append({QStringLiteral("القرص المحلي"), QStringLiteral("/")});
+    layoutRows();
+}
+
+void Sidebar::setDevices(const QVector<QPair<QString, QString>> &devices)
+{
+    if (devices.isEmpty())
+        return;
+    devices_ = devices;
+    layoutRows();
+    update();
+}
+
+void Sidebar::layoutRows()
+{
     const QFont headingFont = theme::arabicFont(tokens::fontSidebarHeading);
-    const QFont itemFont = theme::arabicFont(tokens::fontSidebarItem);
     const int headingHeight = tokens::sidebarHeadingPaddingTop
         + QFontMetrics(headingFont).height() + tokens::sidebarHeadingPaddingBottom;
 
+    rows_.clear();
     int y = tokens::sidebarPaddingV;
+
     auto addHeading = [&](const QString &label) {
         SidebarRow row;
         row.kind = SidebarRow::Heading;
@@ -370,29 +395,51 @@ Sidebar::Sidebar(QWidget *parent)
         y += tokens::sidebarItemHeight;
     };
 
-    Q_UNUSED(itemFont);
-
     addHeading(QStringLiteral("الأماكن"));
-    addPlace(QStringLiteral("الرئيسية"), Glyph::Home, placePath(QStandardPaths::HomeLocation));
-    addPlace(QStringLiteral("سطح المكتب"), Glyph::Desktop,
-             placePath(QStandardPaths::DesktopLocation));
-    addPlace(QStringLiteral("التنزيلات"), Glyph::Download,
-             placePath(QStandardPaths::DownloadLocation));
-    addPlace(QStringLiteral("المستندات"), Glyph::Documents,
-             placePath(QStandardPaths::DocumentsLocation));
-    addPlace(QStringLiteral("الصور"), Glyph::Image, placePath(QStandardPaths::PicturesLocation));
-    addPlace(QStringLiteral("الموسيقى"), Glyph::Music, placePath(QStandardPaths::MusicLocation));
-    addPlace(QStringLiteral("الفيديو"), Glyph::Video, placePath(QStandardPaths::MoviesLocation));
+    for (const Place &place : places_)
+        addPlace(place.label, place.glyph, place.path);
     addHeading(QStringLiteral("الأجهزة"));
-    addPlace(QStringLiteral("القرص المحلي"), Glyph::Disk, QStringLiteral("/"));
+    for (const auto &device : devices_)
+        addPlace(device.first, Glyph::Disk, device.second);
+}
+
+int Sidebar::deviceCount() const
+{
+    int count = 0;
+    bool inDevices = false;
+    for (const SidebarRow &row : rows_) {
+        if (row.kind == SidebarRow::Heading) {
+            inDevices = (row.label == QStringLiteral("الأجهزة"));
+            continue;
+        }
+        if (inDevices)
+            ++count;
+    }
+    return count;
+}
+
+QString Sidebar::devicePath(int index) const
+{
+    int seen = 0;
+    bool inDevices = false;
+    for (const SidebarRow &row : rows_) {
+        if (row.kind == SidebarRow::Heading) {
+            inDevices = (row.label == QStringLiteral("الأجهزة"));
+            continue;
+        }
+        if (inDevices && seen++ == index)
+            return row.path;
+    }
+    return QString();
 }
 
 int Sidebar::placeCount() const
 {
     int count = 0;
     for (const SidebarRow &row : rows_) {
-        if (row.kind == SidebarRow::Place)
-            ++count;
+        if (row.kind == SidebarRow::Heading)
+            break;
+        ++count;
     }
     return count;
 }

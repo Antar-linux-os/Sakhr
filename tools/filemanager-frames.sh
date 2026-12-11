@@ -5,8 +5,8 @@
 #
 # The window is the concept's: 780x452 on the desktop for the first frame, the
 # whole 1024x768 frame for the second so the grid can be seen reflowing, the
-# search filtering in the third, and the permanent-delete confirmation over the
-# window in the fourth. Every frame is 1024x768, and every one is the program's
+# search filtering in the third, the permanent-delete confirmation over the
+# window in the fourth, and a second tab in the fifth. Every frame is 1024x768, and every one is the program's
 # own rendering: nothing here is drawn by hand.
 set -e
 
@@ -45,6 +45,8 @@ printf 'x\n' > "$FX/قوالب/قالب.txt"
        --search "ملاحظات"
 "$BIN" --home "$FX" --screenshot "$OUT/fm-04-delete.png" --size 1024x768 --window-size 780x452 \
        --select "سجل.txt" --with-delete-dialog
+"$BIN" --home "$FX" --screenshot "$OUT/fm-05-tabs.png" --size 1024x768 --window-size 780x452 \
+       --second-tab "$FX/أرشيف"
 
 rm -rf "$WORK"
 ls -l "$OUT"/fm-0*.png

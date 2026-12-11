@@ -111,6 +111,7 @@ struct FrameOptions
     QString path;
     QString select;
     QString search;
+    QString secondTab;
     bool deleteDialog = false;
 };
 
@@ -127,6 +128,12 @@ int captureFrame(const FrameOptions &options)
     }
     if (!waitForListing(window, options.select))
         qWarning("sakhr-filemanager: the folder did not list in time");
+
+    if (!options.secondTab.isEmpty()) {
+        const QByteArray local = options.secondTab.toUtf8();
+        window.openTab(Fm::FilePath::fromPathStr(local.constData()));
+        waitForListing(window);
+    }
 
     if (!options.select.isEmpty())
         window.iconView()->selectFile(options.select);
@@ -236,6 +243,10 @@ int main(int argc, char *argv[])
     const QCommandLineOption searchOption(QStringLiteral("search"),
                                           QStringLiteral("Type this into the search box."),
                                           QStringLiteral("text"));
+    const QCommandLineOption secondTabOption(
+        QStringLiteral("second-tab"),
+        QStringLiteral("Open a second tab at this folder before capturing."),
+        QStringLiteral("dir"));
     const QCommandLineOption deleteOption(
         QStringLiteral("with-delete-dialog"),
         QStringLiteral("Draw the permanent-delete confirmation over the window."));
@@ -253,6 +264,7 @@ int main(int argc, char *argv[])
     parser.addOption(windowOption);
     parser.addOption(selectOption);
     parser.addOption(searchOption);
+    parser.addOption(secondTabOption);
     parser.addOption(deleteOption);
     parser.addOption(homeOption);
     parser.addOption(selftestOption);
@@ -269,6 +281,7 @@ int main(int argc, char *argv[])
         options.path = parser.value(pathOption);
         options.select = parser.value(selectOption);
         options.search = parser.value(searchOption);
+        options.secondTab = parser.value(secondTabOption);
         options.deleteDialog = parser.isSet(deleteOption);
         if (!options.size.isValid() || !options.window.isValid()) {
             qWarning("sakhr-filemanager: --size and --window-size want WxH");

@@ -131,6 +131,13 @@ public:
     QVector<SidebarRow> rows() const { return rows_; }
     int placeCount() const;
 
+    // The devices are the engine's: every mount the volume monitor reports,
+    // plus the local disk. The window rebuilds this list when a mount comes or
+    // goes.
+    void setDevices(const QVector<QPair<QString, QString>> &devices);
+    int deviceCount() const;
+    QString devicePath(int index) const;
+
 Q_SIGNALS:
     void placeActivated(const QString &path);
 
@@ -142,8 +149,18 @@ protected:
     QSize sizeHint() const override;
 
 private:
-    int rowAt(const QPoint &pos) const;
+    struct Place
+    {
+        QString label;
+        sakhr::Glyph glyph;
+        QString path;
+    };
 
+    int rowAt(const QPoint &pos) const;
+    void layoutRows();
+
+    QVector<Place> places_;
+    QVector<QPair<QString, QString>> devices_;
     QVector<SidebarRow> rows_;
     int current_ = -1;
     int hovered_ = -1;

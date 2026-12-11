@@ -1,6 +1,12 @@
 #include "iconview.h"
 
 #include <QContextMenuEvent>
+#include <QDragEnterEvent>
+#include <QDragLeaveEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
+#include <QMimeData>
+#include <QUrl>
 #include <QFontMetrics>
 #include <QImage>
 #include <QKeyEvent>
@@ -14,6 +20,7 @@
 #include "foldermodel.h"
 #include "proxyfoldermodel.h"
 #include "core/glyphs.h"
+#include "fileoperation.h"
 #include "core/theme.h"
 #include "tokens.h"
 
@@ -76,6 +83,14 @@ void SakhrItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &opt
         painter->setPen(Qt::NoPen);
         painter->setBrush(selected ? tokens::cellSelected : tokens::cellHover);
         painter->drawRoundedRect(cell, tokens::radiusSidebarItem, tokens::radiusSidebarItem);
+    }
+
+    // The folder a drag would land in.
+    if (view_->dropTarget().isValid() && index == view_->dropTarget()) {
+        painter->setPen(QPen(tokens::winBorder, 1));
+        painter->setBrush(Qt::NoBrush);
+        painter->drawRoundedRect(cell.adjusted(0.5, 0.5, -0.5, -0.5), tokens::radiusSidebarItem,
+                                 tokens::radiusSidebarItem);
     }
 
     const auto info = view_->fileInfo(index);
@@ -240,6 +255,82 @@ void FileIconView::keyPressEvent(QKeyEvent *event)
         return;
     }
     QListView::keyPressEvent(event);
+}
+
+bool FileIconView::dropUrlsOn(const QModelIndex &target, const QList<QUrl> &urls,
+                              Qt::DropAction action)
+{
+    if (!proxy_ || !target.isValid())
+        return false;
+    const auto info = proxy_->fileInfoFromIndex(target);
+    if (!info || !info->isDir())
+        return false;
+
+    Fm::FilePathList paths;
+    for (const QUrl &url : urls) {
+        if (!url.isLocalFile())
+            continue;
+        const QByteArray local = url.toLocalFile().toUtf8();
+        paths.push_back(Fm::FilePath::fromLocalPath(local.constData()));
+    }
+    if (paths.empty())
+        return false;
+
+    const Fm::FilePath destination = info->path();
+    Fm::FileOperation *operation = (action == Qt::MoveAction)
+        ? Fm::FileOperation::moveFiles(paths, destination, this)
+        : Fm::FileOperation::copyFiles(paths, destination, this);
+    return operation != nullptr;
+}
+
+void FileIconView::dragEnterEvent(QDragEnterEvent *event)
+{
+    if (event->mimeData() && event->mimeData()->hasUrls())
+        event->acceptProposedAction();
+    else
+        QListView::dragEnterEvent(event);
+}
+
+void FileIconView::dragMoveEvent(QDragMoveEvent *event)
+{
+    const QModelIndex target = indexAt(event->position().toPoint());
+    QPersistentModelIndex next;
+    if (target.isValid()) {
+        const auto info = fileInfo(target);
+        if (info && info->isDir())
+            next = QPersistentModelIndex(target);
+    }
+    if (next != dropTarget_) {
+        dropTarget_ = next;
+        viewport()->update();
+    }
+    if (next.isValid())
+        event->acceptProposedAction();
+    else
+        QListView::dragMoveEvent(event);
+}
+
+void FileIconView::dragLeaveEvent(QDragLeaveEvent *event)
+{
+    if (dropTarget_.isValid()) {
+        dropTarget_ = QPersistentModelIndex();
+        viewport()->update();
+    }
+    QListView::dragLeaveEvent(event);
+}
+
+void FileIconView::dropEvent(QDropEvent *event)
+{
+    const QModelIndex target = indexAt(event->position().toPoint());
+    const QList<QUrl> urls = event->mimeData() ? event->mimeData()->urls() : QList<QUrl>();
+    const bool handled = dropUrlsOn(target, urls, event->proposedAction());
+    dropTarget_ = QPersistentModelIndex();
+    viewport()->update();
+    if (handled) {
+        event->acceptProposedAction();
+        return;
+    }
+    QListView::dropEvent(event);
 }
 
 void FileIconView::contextMenuEvent(QContextMenuEvent *event)

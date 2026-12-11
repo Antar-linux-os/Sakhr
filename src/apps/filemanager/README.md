@@ -66,22 +66,42 @@ window's shadow. `--size` is the frame, `--window-size` the window, `--select` a
 `--search` set the state, `--with-delete-dialog` draws the real confirmation over
 it, and `--home` points the window at a stand-in home so the frame has files in it.
 
+## Tabs, drops, devices and the menu
+
+- **Tabs** keep their own folder, their own history and their own search. The
+  strip only appears when there is a second tab, so a one-tab window is the
+  concept exactly. Ctrl+T opens one, Ctrl+W closes it, and clicking a tab brings
+  it back to the folder it was left in. The grid and the engine's model are
+  shared, so switching a tab re-lists the folder rather than keeping a second
+  copy of it in memory; that is the trade this slice makes.
+- **A drop on a folder icon** goes into that folder, not into the one on screen:
+  the icon takes a border while the drag is over it, and the engine's file
+  operation does the copy or the move. A drop anywhere else is the engine's own
+  drop into the open folder.
+- **The devices** are the local disk plus every mount the volume monitor reports
+  and every real device in the kernel's mount table, filtered to block devices
+  and to the places a person mounts a disk. A stick that is plugged in appears,
+  one that is pulled out goes.
+- **The context menu** on a file or a folder is the engine's own `Fm::FileMenu`:
+  open with, compress and extract, properties, and the rest, wired to the same
+  file operations the shortcuts use. Its wording comes from libfm-qt's
+  translations, so `libfm-qt-l10n` is in the build; without it the menu is
+  English. On empty space the menu is ours: new folder, paste, refresh.
+
 ## What this slice does not have
 
-- No tabs and no breadcrumb yet. The path is a field you can type into, not a
-  crumb trail, and there is one view per window. The roadmap's week 3 slot wants
-  both.
+- No breadcrumb. The concept draws a typeable path field and that is what is
+  here; the roadmap's "breadcrumb" line was written against a different reading
+  and is being corrected rather than built twice.
 - The search is a filter over the folder you are in. Searching file contents, and
   searching below the current folder, are not here.
-- Drag and drop works into the open folder (the engine's own drop handling).
-  Dropping onto a subfolder icon is not wired: that needs libfm-qt's `DndDest`,
-  which comes with its `FolderView`, not with the model.
-- The devices list is the local disk only. Volumes and mounts are the engine's to
-  enumerate, and that is not connected yet.
-- No thumbnails are drawn in the frames because the build machine has no
-  thumbnailer; the code asks the model for one and draws it when it comes back.
-- No context-menu entries from `Fm::FileMenu` (open with, compress, and the rest).
-  The menu is a short one of our own.
+- Mounting an unmounted volume from the sidebar is not wired: that needs
+  `Fm::MountOperation` and its password prompt.
+- No thumbnails are drawn in the frames because the build image has no
+  thumbnailer. The code asks the model for one and draws it when it comes back,
+  so this is the image's limit, not a broken feature.
+- The tab strip's close button is the widget style's own red cross; there is no
+  asset for a quieter one yet.
 
 ## The look
 

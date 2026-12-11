@@ -8,7 +8,7 @@
 pkg_check_modules(FMQT6 REQUIRED IMPORTED_TARGET libfm-qt6)
 # libfm-qt's headers include glib directly, but its pkg-config file does not
 # list glib as a requirement, so it has to be asked for here.
-pkg_check_modules(FMQT6_DEPS REQUIRED IMPORTED_TARGET glib-2.0 gio-2.0)
+pkg_check_modules(FMQT6_DEPS REQUIRED IMPORTED_TARGET glib-2.0 gio-2.0 gio-unix-2.0)
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
 qt_add_executable(sakhr-filemanager

@@ -2,6 +2,9 @@
 
 #include <glib.h>
 
+#include <fstream>
+#include <string>
+
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
@@ -14,7 +17,9 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
+#include <QSet>
 #include <QStandardPaths>
+#include <QTabBar>
 #include <QStringList>
 #include <QTimer>
 #include <QUrl>
@@ -26,6 +31,8 @@
 #include "foldermodel.h"
 #include "proxyfoldermodel.h"
 #include "core/theme.h"
+#include "core/volumemanager.h"
+#include "filemenu.h"
 #include "filepropsdialog.h"
 #include "iconview.h"
 #include "tokens.h"
@@ -52,6 +59,26 @@ public:
 };
 
 namespace {
+
+// /proc/self/mounts writes a space in a path as \040 and the like.
+QByteArray unescapeMountPath(const QByteArray &raw)
+{
+    QByteArray out;
+    out.reserve(raw.size());
+    for (int i = 0; i < raw.size(); ++i) {
+        if (raw.at(i) == '\\' && i + 3 < raw.size()) {
+            bool ok = false;
+            const int value = raw.mid(i + 1, 3).toInt(&ok, 8);
+            if (ok) {
+                out.append(static_cast<char>(value));
+                i += 3;
+                continue;
+            }
+        }
+        out.append(raw.at(i));
+    }
+    return out;
+}
 
 Fm::FilePath pathFromString(const QString &text)
 {
@@ -100,6 +127,22 @@ FileManagerWindow::FileManagerWindow(QWidget *parent)
     connect(view_, &QListView::activated, this, [this](const QModelIndex &) { openSelection(); });
     connect(view_, &FileIconView::renameRequested, this, &FileManagerWindow::applyRename);
 
+    tabs_.append(TabState{});
+    currentTab_ = 0;
+    // The devices in the sidebar are the engine's volume monitor, not a list we
+    // keep: a stick that is plugged in appears, one that is pulled out goes.
+    // One volume manager for the window: asking the engine for its global
+    // instance twice while the first is still starting up is not something it
+    // survives.
+    volumes_ = Fm::VolumeManager::globalInstance();
+    if (volumes_) {
+        connect(volumes_.get(), &Fm::VolumeManager::mountAdded, this,
+                [this](const Fm::Mount &) { updateDevices(); });
+        connect(volumes_.get(), &Fm::VolumeManager::mountRemoved, this,
+                [this](const Fm::Mount &) { updateDevices(); });
+    }
+    updateDevices();
+
     browseTo(Fm::FilePath::homeDir());
 }
 
@@ -117,6 +160,34 @@ void FileManagerWindow::buildChrome()
     outer->setSpacing(0);
 
     title_ = new TitleBar(QStringLiteral("الملفات — صخر"), this);
+
+    tabBar_ = new QTabBar(this);
+    tabBar_->setExpanding(false);
+    tabBar_->setDrawBase(false);
+    tabBar_->setMovable(true);
+    tabBar_->setUsesScrollButtons(true);
+    tabBar_->setElideMode(Qt::ElideRight);
+    tabBar_->setFocusPolicy(Qt::NoFocus);
+    tabBar_->setLayoutDirection(Qt::RightToLeft);
+    tabBar_->setFixedHeight(30);
+    tabBar_->setStyleSheet(QStringLiteral(
+        "QTabBar { background: #d9dbde; }"
+        "QTabBar::tab { background: #d9dbde; color: #3a3d41; border: none;"
+        "  padding: 5px 12px; margin: 4px 2px 0 2px;"
+        "  border-top-left-radius: 5px; border-top-right-radius: 5px; }"
+        "QTabBar::tab:selected { background: #eceef0; color: #2b2d30; }"
+        "QTabBar::tab:hover:!selected { background: #cfd3d8; }"
+        "QTabBar::close-button { subcontrol-position: left; }"));
+    tabBar_->hide();
+    connect(tabBar_, &QTabBar::currentChanged, this, [this](int index) {
+        if (index >= 0 && index != currentTab_)
+            switchTab(index);
+    });
+    connect(tabBar_, &QTabBar::tabCloseRequested, this, [this](int index) {
+        switchTab(index);
+        closeCurrentTab();
+    });
+
     nav_ = new NavigationBar(this);
     sidebar_ = new Sidebar(this);
     view_ = new FileIconView(this);
@@ -136,6 +207,7 @@ void FileManagerWindow::buildChrome()
     body->addWidget(grid_, 1);
 
     outer->addWidget(title_);
+    outer->addWidget(tabBar_);
     outer->addWidget(nav_);
     outer->addLayout(body, 1);
 
@@ -230,6 +302,10 @@ void FileManagerWindow::buildActions()
                 &FileManagerWindow::newFolder);
     addToWindow(QStringLiteral("properties"), QKeySequence(Qt::ALT | Qt::Key_Return),
                 &FileManagerWindow::showProperties);
+    addToWindow(QStringLiteral("newTab"), QKeySequence(QStringLiteral("Ctrl+T")),
+                &FileManagerWindow::openTabHere);
+    addToWindow(QStringLiteral("closeTab"), QKeySequence(QStringLiteral("Ctrl+W")),
+                &FileManagerWindow::closeCurrentTab);
 }
 
 // ---- navigation -------------------------------------------------------------
@@ -260,6 +336,7 @@ void FileManagerWindow::browseTo(const Fm::FilePath &path, bool remember)
         nav_->setSearchText(QString());
     setSearchText(QString());
 
+    syncCurrentTab();
     updateChrome();
     view_->setFocus(Qt::OtherFocusReason);
 }
@@ -400,6 +477,181 @@ QStringList FileManagerWindow::itemNames() const
 bool FileManagerWindow::renameInProgress() const
 {
     return view_->isRenaming();
+}
+
+void FileManagerWindow::updateDevices()
+{
+    QVector<QPair<QString, QString>> devices;
+    QSet<QString> seen;
+    // The local disk first, as the concept draws it: the root of the filesystem
+    // is always there.
+    devices.append({QStringLiteral("القرص المحلي"), QStringLiteral("/")});
+    seen.insert(QStringLiteral("/"));
+
+    auto add = [&](const QString &label, const QString &path) {
+        if (path.isEmpty() || seen.contains(path))
+            return;
+        seen.insert(path);
+        devices.append({label.isEmpty() ? path : label, path});
+    };
+
+    // The engine's mounts: the disks and sticks GIO knows as volumes.
+    if (volumes_) {
+        for (const Fm::Mount &mount : volumes_->mounts()) {
+            add(QString::fromUtf8(mount.name().get()),
+                QString::fromUtf8(mount.root().toString().get()));
+        }
+    }
+
+    // And the kernel's own mount table, so a disk mounted by hand still shows
+    // up: GIO's volume monitor only knows the volumes it can see as devices.
+    static const QSet<QString> pseudo = {
+        QStringLiteral("proc"), QStringLiteral("sysfs"), QStringLiteral("devtmpfs"),
+        QStringLiteral("devpts"), QStringLiteral("tmpfs"), QStringLiteral("cgroup"),
+        QStringLiteral("cgroup2"), QStringLiteral("pstore"), QStringLiteral("securityfs"),
+        QStringLiteral("debugfs"), QStringLiteral("tracefs"), QStringLiteral("configfs"),
+        QStringLiteral("fusectl"), QStringLiteral("mqueue"), QStringLiteral("hugetlbfs"),
+        QStringLiteral("binfmt_misc"), QStringLiteral("ramfs"), QStringLiteral("autofs"),
+        QStringLiteral("nsfs"), QStringLiteral("bpf"), QStringLiteral("squashfs"),
+        QStringLiteral("overlay"), QStringLiteral("fuse.portal"), QStringLiteral("efivarfs"),
+    };
+    std::ifstream mountTable("/proc/self/mounts");
+    std::string line;
+    while (std::getline(mountTable, line)) {
+        {
+            const QList<QByteArray> fields =
+                QByteArray::fromStdString(line).simplified().split(' ');
+            if (fields.size() < 3)
+                continue;
+            const QString device = QString::fromUtf8(fields.at(0));
+            const QString path = QString::fromUtf8(unescapeMountPath(fields.at(1)));
+            const QString type = QString::fromUtf8(fields.at(2));
+            // A device is either a real block device, or something mounted
+            // where a person puts a disk. Everything else on the list is the
+            // machine's own plumbing (a bind mount, a container's root) and is
+            // not a device to anybody.
+            const bool wherePeopleMount = path.startsWith(QLatin1String("/media/"))
+                || path.startsWith(QLatin1String("/mnt/"))
+                || path.startsWith(QLatin1String("/run/media/"));
+            const bool blockDevice = device.startsWith(QLatin1String("/dev/sd"))
+                || device.startsWith(QLatin1String("/dev/nvme"))
+                || device.startsWith(QLatin1String("/dev/mmcblk"))
+                || device.startsWith(QLatin1String("/dev/vd"))
+                || device.startsWith(QLatin1String("/dev/disk/"))
+                || device.startsWith(QLatin1String("/dev/mapper/"));
+            const bool noise = pseudo.contains(type) || !(wherePeopleMount || blockDevice);
+            if (!noise)
+                add(path.section(QLatin1Char('/'), -1), path);
+        }
+    }
+
+    sidebar_->setDevices(devices);
+}
+
+// ---- tabs -------------------------------------------------------------------
+
+void FileManagerWindow::syncCurrentTab()
+{
+    if (currentTab_ < 0 || currentTab_ >= tabs_.size())
+        return;
+    TabState &tab = tabs_[currentTab_];
+    tab.history = history_;
+    tab.index = historyIndex_;
+    tab.search = nav_ ? nav_->searchText() : QString();
+    updateTabBar();
+}
+
+QString FileManagerWindow::tabTitle(int index) const
+{
+    if (index < 0 || index >= tabs_.size())
+        return QString();
+    const TabState &tab = tabs_.at(index);
+    const int position = tab.index >= 0 && tab.index < tab.history.size() ? tab.index : 0;
+    if (tab.history.isEmpty())
+        return QStringLiteral("الرئيسية");
+    const Fm::FilePath &path = tab.history.at(position);
+    // The folder's own name, as Windows labels a tab, and «الرئيسية» for home.
+    const QString home = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
+    QString name = QString::fromUtf8(path.baseName().get());
+    if (name.isEmpty() || QString::fromUtf8(path.toString().get()) == home)
+        name = QStringLiteral("الرئيسية");
+    return QFontMetrics(theme::arabicFont(tokens::fontPathField)).elidedText(
+        name, Qt::ElideRight, 160);
+}
+
+void FileManagerWindow::updateTabBar()
+{
+    if (!tabBar_)
+        return;
+    tabBar_->blockSignals(true);
+    while (tabBar_->count() > tabs_.size())
+        tabBar_->removeTab(tabBar_->count() - 1);
+    while (tabBar_->count() < tabs_.size())
+        tabBar_->addTab(QString());
+    for (int i = 0; i < tabs_.size(); ++i)
+        tabBar_->setTabText(i, tabTitle(i));
+    tabBar_->setCurrentIndex(currentTab_);
+    tabBar_->setTabsClosable(tabs_.size() > 1);
+    tabBar_->setVisible(tabs_.size() > 1);
+    tabBar_->blockSignals(false);
+}
+
+void FileManagerWindow::openTab(const Fm::FilePath &path)
+{
+    syncCurrentTab();
+    tabs_.append(TabState{});
+    currentTab_ = tabs_.size() - 1;
+    history_.clear();
+    historyIndex_ = -1;
+    if (!nav_->searchText().isEmpty())
+        nav_->setSearchText(QString());
+    setSearchText(QString());
+    browseTo(path.isValid() ? path : current_, true);
+    updateTabBar();
+}
+
+void FileManagerWindow::openTabHere()
+{
+    openTab(current_);
+}
+
+void FileManagerWindow::closeCurrentTab()
+{
+    if (tabs_.size() <= 1) {
+        close();
+        return;
+    }
+    tabs_.removeAt(currentTab_);
+    currentTab_ = qBound(0, currentTab_, tabs_.size() - 1);
+    applyTab(currentTab_);
+}
+
+void FileManagerWindow::switchTab(int index)
+{
+    if (index < 0 || index >= tabs_.size() || index == currentTab_)
+        return;
+    syncCurrentTab();
+    applyTab(index);
+}
+
+void FileManagerWindow::applyTab(int index)
+{
+    if (index < 0 || index >= tabs_.size())
+        return;
+    currentTab_ = index;
+    const QString search = tabs_.at(index).search;
+    history_ = tabs_.at(index).history;
+    historyIndex_ = tabs_.at(index).index;
+    if (history_.isEmpty()) {
+        browseTo(Fm::FilePath::homeDir(), true);
+    } else {
+        const int position = qBound(0, historyIndex_, history_.size() - 1);
+        historyIndex_ = position;
+        browseTo(history_.at(position), false);
+    }
+    if (!search.isEmpty())
+        setSearchText(search);
+    updateTabBar();
 }
 
 // ---- the behaviours ---------------------------------------------------------
@@ -666,8 +918,45 @@ void FileManagerWindow::focusSearch()
     nav_->focusSearch();
 }
 
+QStringList FileManagerWindow::engineMenuEntries() const
+{
+    const Fm::FileInfoList files = selectedFileInfos();
+    if (files.empty())
+        return QStringList();
+    Fm::FileMenu menu(files, files.front(), current_, true, QString(), nullptr);
+    QStringList texts;
+    for (const QAction *action : menu.actions()) {
+        if (!action->isSeparator() && !action->text().isEmpty())
+            texts.append(action->text());
+    }
+    return texts;
+}
+
 void FileManagerWindow::showContextMenu(const QPoint &globalPos)
 {
+    // On a file or a folder, the menu is the engine's: it brings open with,
+    // compress and extract, properties, and the rest, wired to the same file
+    // operations the shortcuts use. Its wording comes from libfm-qt's own
+    // translations, which is why the l10n package is in the build.
+    const Fm::FileInfoList files = selectedFileInfos();
+    if (!files.empty()) {
+        Fm::FileMenu engineMenu(files, files.front(), current_, true, QString(), this);
+        engineMenu.setUseTrash(true);
+        engineMenu.setConfirmDelete(false);
+        engineMenu.setFileLauncher(&launcher_);
+        engineMenu.setLayoutDirection(Qt::RightToLeft);
+        engineMenu.setFont(theme::arabicFont(tokens::fontPathField));
+        engineMenu.setStyleSheet(QStringLiteral(
+            "QMenu { background: #f7f8f9; border: 1px solid #c2c6cb; border-radius: 5px;"
+            "  padding: 4px; color: #33363a; }"
+            "QMenu::item { padding: 6px 18px 6px 28px; border-radius: 5px; }"
+            "QMenu::item:selected { background: #cfd3d8; color: #23262a; }"
+            "QMenu::separator { height: 1px; background: #d5d8dc; margin: 4px 8px; }"));
+        engineMenu.exec(globalPos);
+        refresh();
+        return;
+    }
+
     QMenu menu(this);
     menu.setLayoutDirection(Qt::RightToLeft);
     menu.setFont(theme::arabicFont(12));
