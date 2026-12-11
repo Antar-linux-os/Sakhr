@@ -42,26 +42,33 @@ window.inactive.grip.bg.color: #191a1c
 
 window.active.button.unpressed.bg: flat solid
 window.active.button.unpressed.bg.color: #25272a
-window.active.button.unpressed.image.color: #44484d
+window.active.button.unpressed.image.color: #555b62
 window.active.button.hover.bg: flat solid
 window.active.button.hover.bg.color: #34383d
-window.active.button.hover.image.color: #5a6067
+window.active.button.hover.image.color: #6a7178
 window.active.button.pressed.bg: flat solid
 window.active.button.pressed.bg.color: #3d444b
-window.active.button.pressed.image.color: #6b7278
+window.active.button.pressed.image.color: #7c838a
+window.active.icon.bg: flat solid
+window.active.icon.bg.color: #25272a
+window.active.icon.color: #25272a
+window.inactive.icon.bg: flat solid
+window.inactive.icon.bg.color: #202225
+window.inactive.icon.color: #202225
+
 window.active.button.disabled.bg: flat solid
 window.active.button.disabled.bg.color: #1e1f21
 window.active.button.disabled.image.color: #34383c
 window.active.button.toggled.bg: flat solid
 window.active.button.toggled.bg.color: #1e1f21
-window.active.button.toggled.image.color: #44484d
+window.active.button.toggled.image.color: #555b62
 
 window.inactive.button.unpressed.bg: flat solid
 window.inactive.button.unpressed.bg.color: #202225
-window.inactive.button.unpressed.image.color: #3a3e43
+window.inactive.button.unpressed.image.color: #4a5057
 window.inactive.button.hover.bg: flat solid
 window.inactive.button.hover.bg.color: #2a2d31
-window.inactive.button.hover.image.color: #4d5359
+window.inactive.button.hover.image.color: #5a6067
 window.inactive.button.pressed.bg: flat solid
 window.inactive.button.pressed.bg.color: #34383d
 window.inactive.button.pressed.image.color: #5a6067
@@ -70,7 +77,7 @@ window.inactive.button.disabled.bg.color: #191a1c
 window.inactive.button.disabled.image.color: #2d3134
 window.inactive.button.toggled.bg: flat solid
 window.inactive.button.toggled.bg.color: #191a1c
-window.inactive.button.toggled.image.color: #3a3e43
+window.inactive.button.toggled.image.color: #4a5057
 
 menu.border.color: #34383d
 menu.items.bg: flat solid
