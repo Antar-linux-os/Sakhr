@@ -18,6 +18,7 @@ class TitleBar;
 namespace sakhr::settings {
 
 class AboutPage;
+class AccountPage;
 class AppearancePage;
 class GeneralPage;
 class NetworkPage;
@@ -87,6 +88,7 @@ public:
     AboutPage *aboutPage() const { return about_; }
     ScreenPage *screenPage() const { return screen_; }
     NetworkPage *networkPage() const { return network_; }
+    AccountPage *accountPage() const { return account_; }
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -103,6 +105,7 @@ private:
     AboutPage *about_ = nullptr;
     ScreenPage *screen_ = nullptr;
     NetworkPage *network_ = nullptr;
+    AccountPage *account_ = nullptr;
     QString pageTitle_;
 };
 

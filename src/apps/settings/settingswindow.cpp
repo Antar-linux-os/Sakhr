@@ -227,10 +227,8 @@ SettingsWindow::SettingsWindow(QWidget *parent)
     pages_->addWidget(screen_);                                           // 2 الشاشة
     network_ = new NetworkPage(pages_);
     pages_->addWidget(network_);                                          // 3 الشبكة
-    pages_->addWidget(new StubPage(QStringLiteral("الحساب"), QStringLiteral("حساب محلي"),
-                                   QStringLiteral("الاسم والصورة، وتغيير كلمة السر، والدخول "
-                                                  "التلقائي. مفيش حساب سحابي ومفيش مزامنة."),
-                      pages_));                                           // 4 الحساب
+    account_ = new AccountPage(store_, pages_);
+    pages_->addWidget(account_);                                          // 4 الحساب
     pages_->addWidget(about_);                                            // 5 عن صخر
 
     auto *body = new QHBoxLayout();

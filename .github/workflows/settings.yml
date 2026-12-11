@@ -74,7 +74,7 @@ jobs:
           import struct
           names = ["settings-01-appearance", "settings-02-general",
                    "settings-03-network", "settings-04-about",
-                   "settings-05-screen"]
+                   "settings-05-screen", "settings-06-account"]
           for name in names:
               path = "docs/screenshots/" + name + ".png"
               with open(path, "rb") as fh:

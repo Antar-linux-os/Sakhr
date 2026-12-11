@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFocusEvent>
+#include <QLineEdit>
 #include <QLabel>
 #include <QLayout>
 #include <QSettings>
@@ -612,6 +613,47 @@ exit 0
         qputenv("SAKHR_RFKILL_DEVICE", (root_ + QStringLiteral("/rfkill-device")).toUtf8());
     }
 
+    // ---- الحساب: the local account, and a name that is not "user" ----------
+    {
+        AccountPage *page = window.accountPage();
+        check(page && !page->loginName().isEmpty(),
+              QStringLiteral("الحساب reads the login name from the system (%1)")
+                  .arg(page ? page->loginName() : QString()));
+
+        if (page) {
+            // An Arabic name with a space in it, typed into a field that runs
+            // right to left, stored and read back letter for letter.
+            const QString arabic = QString::fromUtf8("يحيي يحيي");
+            page->setNameText(arabic);
+            check(page->nameText() == arabic,
+                  QStringLiteral("an Arabic name survives as typed (%1)").arg(page->nameText()));
+            check(page->nameField() && page->nameField()->layoutDirection() == Qt::RightToLeft,
+                  QStringLiteral("the name field types right to left"));
+
+            const QString latin = QStringLiteral("Sakhr User");
+            page->setNameText(latin);
+            check(page->nameText() == latin,
+                  QStringLiteral("a name with a space keeps it (%1)").arg(page->nameText()));
+            check(page->nameText().contains(QLatin1Char(' ')),
+                  QStringLiteral("the space inside the name is not trimmed"));
+
+            page->setNameText(QStringLiteral("  ") + arabic + QStringLiteral("  "));
+            check(page->nameText() == arabic,
+                  QStringLiteral("only the ends are trimmed (%1)").arg(page->nameText()));
+
+            // It lands in the store the panel and the start menu read, not only
+            // in the field.
+            const QSettings stored = conf();
+            const QString saved = stored.value(QStringLiteral("account/name")).toString();
+            check(saved == arabic,
+                  QStringLiteral("the name is written to settings.conf (%1)").arg(saved));
+            check(page->pictureState() == QStringLiteral("مفيش صورة")
+                      || page->pictureState() == QStringLiteral("في صورة"),
+                  QStringLiteral("الحساب reports whether there is a picture (%1)")
+                      .arg(page->pictureState()));
+        }
+    }
+
     // ---- the stub pages say what they will hold ---------------------------
     const QString screenText = allText(window.pageAt(2));
     const QString network = allText(window.pageAt(3));
@@ -623,10 +665,11 @@ exit 0
               && network.contains(QStringLiteral("وضع الطيران"))
               && network.contains(QStringLiteral("البروكسي")),
           QStringLiteral("الشبكة holds wi-fi, the cable, airplane mode and the proxy row"));
-    check(account.contains(QStringLiteral("كلمة السر")),
-          QStringLiteral("الحساب says it will hold the password"));
+    check(account.contains(QStringLiteral("كلمة السر"))
+              && account.contains(QStringLiteral("اسم الحساب")),
+          QStringLiteral("الحساب holds the password row and the login name"));
     check(account.contains(QStringLiteral("لسه")),
-          QStringLiteral("الحساب is still a stub and says so"));
+          QStringLiteral("the row that is not built yet says so (الدخول التلقائي)"));
 
     // ---- عن صخر names the two versions ------------------------------------
     window.showCategory(5);

@@ -23,7 +23,10 @@ mkdir -p "$OUT"
 # the About page shows the defaults.
 HOME_DIR="${TMPDIR:-/tmp}/sakhr-settings-frames-$$"
 rm -rf "$HOME_DIR"
-mkdir -p "$HOME_DIR/.config"
+mkdir -p "$HOME_DIR/.config/sakhr"
+# The account page shows the name the shell would show. An Arabic name with two
+# words, so the frame shows the field the way a person here would see it.
+printf '[account]\nname=%s\n' 'يحيي يحيي' > "$HOME_DIR/.config/sakhr/settings.conf"
 trap 'rm -rf "$HOME_DIR"' EXIT
 
 # The build machine has no backlight device, so the frame would show the
@@ -109,6 +112,7 @@ shoot 1 settings-01-appearance.png
 shoot 0 settings-02-general.png
 shoot 2 settings-05-screen.png
 shoot 3 settings-03-network.png
+shoot 4 settings-06-account.png
 shoot 5 settings-04-about.png
 
 echo "settings-frames: wrote $(ls "$OUT" | grep -c '^settings-0') frames to $OUT"

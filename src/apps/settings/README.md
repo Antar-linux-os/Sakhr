@@ -49,16 +49,25 @@ and the page says so when it is not.
   is rfkill's soft block, written straight to `/dev/rfkill`, with no daemon in
   between; a machine with no radio says so instead of offering a switch that
   does nothing. The proxy row is not built and says so.
+- **الحساب**: the local account, no cloud and nothing synced. The name is the
+  one the shell shows (the start menu's greeting), stored exactly as typed in
+  `settings.conf`: Arabic or Latin, spaces and all, with the field running right
+  to left so an Arabic name types the way it is written. Only the ends are
+  trimmed. The login name is read from the system and never edited here. The
+  password is the system's own prompt, and the page says so rather than storing
+  one.
 - **عن صخر**: the shell's version, the Qt version it is running on, the libfm-qt
   version it was built against, the licence and the distro. No telemetry, and
   the page says so.
 
 ## What is a stub
 
-**الحساب** is a page that says what it will hold: the local account, its picture
-and the password. Nothing behind it is wired yet, and it says so in the window
-itself, not only here. **الشبكة**'s proxy row is the same: the address and the
-exceptions wait for a decision on where a system-wide proxy lives.
+Two rows are not built and say so in the window itself: **الدخول التلقائي** on
+الحساب (it belongs to whichever login manager the image ships), and **البروكسي**
+on الشبكة. The proxy waits on a decision for the packaging work: where a
+system-wide proxy lives depends on which network daemon the image ships, and a
+proxy field that half the apps ignore is worse than an honest row. The picture
+is read from `~/.face` and choosing one comes with that row.
 
 ## Checking it
 
@@ -66,7 +75,7 @@ exceptions wait for a decision on where a system-wide proxy lives.
 build/src/apps/settings/sakhr-settings-app --selftest /tmp/sakhr-settings-check
 ```
 
-77 checks, headless, in a throwaway home: the window size and direction, the
+85 checks, headless, in a throwaway home: the window size and direction, the
 category order, the title bar text, the two appearance controls writing the
 store and the file, weak mode overruling them, the two language switches, the
 stub pages saying what they hold, the About page naming Qt and libfm-qt, and the resolution path against a
@@ -75,7 +84,9 @@ with its message, and an unconfirmed change puts the old mode back on timeout.
 The network page runs against a stand-in `nmcli`, a made-up `/sys/class/net` and
 a made-up rfkill tree: the list parses, a refused network is reported, the
 passphrase is on stdin and not in argv, the cable reads as plugged in, and the
-airplane switch writes one rfkill event per radio.
+airplane switch writes one rfkill event per radio. الحساب is checked with an
+Arabic name and with a Latin one that has a space, both read back letter for
+letter from the field and from `settings.conf`.
 
 Frames at 1024x768:
 

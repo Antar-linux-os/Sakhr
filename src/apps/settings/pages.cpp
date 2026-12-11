@@ -12,6 +12,10 @@
 
 #include <QFrame>
 #include <QLineEdit>
+#include <QFileInfo>
+
+#include <pwd.h>
+#include <unistd.h>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPainter>
@@ -814,6 +818,96 @@ bool NetworkPage::setAirplane(bool on)
     if (wifi_)
         wifi_->setEnabled(!on);
     return true;
+}
+
+
+// ---- AccountPage ------------------------------------------------------------
+
+namespace {
+
+// The system's own answer for who is logged in: the login name and the full
+// name that lives in the account's passwd entry.
+struct PasswdFacts
+{
+    QString login;
+    QString fullName;
+};
+
+PasswdFacts passwdFacts()
+{
+    PasswdFacts facts;
+    const struct passwd *entry = ::getpwuid(::getuid());
+    if (!entry)
+        return facts;
+    facts.login = QString::fromLocal8Bit(entry->pw_name);
+    facts.fullName = QString::fromLocal8Bit(entry->pw_gecos).section(QLatin1Char(','), 0, 0);
+    return facts;
+}
+
+} // namespace
+
+AccountPage::AccountPage(SettingsStore *store, QWidget *parent)
+    : SettingsPage(QStringLiteral("الحساب"), QStringLiteral("حساب محلي"), parent)
+    , store_(store)
+{
+    const PasswdFacts facts = passwdFacts();
+    login_ = facts.login;
+
+    addDivider();
+
+    name_ = new QLineEdit(this);
+    // The window is RTL, and so is this field: an Arabic name has to type and
+    // read the way it is written, with the cursor starting at the right.
+    name_->setLayoutDirection(Qt::RightToLeft);
+    name_->setAlignment(Qt::AlignRight | Qt::AlignAbsolute);
+    name_->setFont(theme::arabicFont(tokens::fontRowLabel));
+    name_->setMinimumWidth(160);
+    const QString stored = store_ ? store_->displayName() : QString();
+    name_->setText(stored.isEmpty() ? facts.fullName : stored);
+    name_->setPlaceholderText(facts.fullName.isEmpty() ? QStringLiteral("اكتب اسمك")
+                                                       : facts.fullName);
+    name_->setToolTip(QStringLiteral("الاسم اللي بيظهر في القشرة"));
+    addRow(QStringLiteral("الاسم"), QStringLiteral("زي ما يظهر في القشرة"), name_);
+    connect(name_, &QLineEdit::editingFinished, this, [this]() { setNameText(name_->text()); });
+
+    addDivider();
+
+    auto *loginValue = text(login_.isEmpty() ? QStringLiteral("مش معروف") : login_,
+                            tokens::fontRowLabel, tokens::rowLabel);
+    loginValue->setWordWrap(false);
+    addCompactRow(QStringLiteral("اسم الحساب"), loginValue);
+
+    const QString face = QDir::homePath() + QStringLiteral("/.face");
+    picture_ = QFileInfo::exists(face) ? QStringLiteral("في صورة") : QStringLiteral("مفيش صورة");
+    auto *pictureValue = text(picture_, tokens::fontRowLabel, tokens::rowLabel);
+    pictureValue->setWordWrap(false);
+    addCompactRow(QStringLiteral("الصورة"), pictureValue);
+
+    addDivider();
+
+    addRow(QStringLiteral("كلمة السر"),
+           QStringLiteral("النظام بيسأل عنها بنفسه، والصفحة دي مش بتخزنها"), nullptr);
+    addRow(QStringLiteral("الدخول التلقائي"),
+           QStringLiteral("محتاج إعداد مدير الدخول، لسه مش مبني"), nullptr);
+
+    column_->addStretch(1);
+    addNote(QStringLiteral("مفيش حساب سحابي ومفيش مزامنة."));
+}
+
+QString AccountPage::nameText() const
+{
+    return name_ ? name_->text() : QString();
+}
+
+void AccountPage::setNameText(const QString &name)
+{
+    // Only the ends are trimmed: the spaces inside a name, and every letter of
+    // it, are the person's.
+    const QString cleaned = name.trimmed();
+    if (name_ && name_->text() != cleaned)
+        name_->setText(cleaned);
+    if (store_)
+        store_->setDisplayName(cleaned);
 }
 
 // ---- StubPage ---------------------------------------------------------------

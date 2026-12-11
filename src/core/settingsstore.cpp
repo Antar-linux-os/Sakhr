@@ -14,6 +14,7 @@ constexpr auto kTransparency = "appearance/transparency";
 constexpr auto kWeakMode = "appearance/weak_mode";
 constexpr auto kPanelHeight = "panel/height";
 constexpr auto kFirstRun = "general/first_run_done";
+constexpr auto kDisplayName = "account/name";
 constexpr auto kArabicDigits = "language/arabic_digits";
 constexpr auto kHijriCalendar = "language/hijri_calendar";
 
@@ -134,6 +135,20 @@ void SettingsStore::setPanelHeight(int height)
 {
     m_settings.setValue(kPanelHeight, qBound(32, height, 96));
     m_settings.sync();
+}
+
+QString SettingsStore::displayName() const
+{
+    return m_settings.value(kDisplayName, QString()).toString();
+}
+
+void SettingsStore::setDisplayName(const QString &name)
+{
+    if (displayName() == name)
+        return;
+    m_settings.setValue(kDisplayName, name);
+    m_settings.sync();
+    emit displayNameChanged(name);
 }
 
 bool SettingsStore::arabicDigits() const

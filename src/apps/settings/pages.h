@@ -7,6 +7,7 @@
 
 class QComboBox;
 class QLabel;
+class QLineEdit;
 class QVBoxLayout;
 class QHBoxLayout;
 
@@ -177,6 +178,30 @@ private:
     QLabel *airplaneNote_ = nullptr;
     ToggleSwitch *airplane_ = nullptr;
     bool reverting_ = false;
+};
+
+// الحساب: the local account. The name here is the one the shell shows, so it is
+// stored exactly as typed, Arabic or Latin, with its spaces; the login name is
+// the system's and is only read. Nothing cloud, nothing synced.
+class AccountPage : public SettingsPage
+{
+    Q_OBJECT
+public:
+    explicit AccountPage(SettingsStore *store, QWidget *parent = nullptr);
+
+    QString loginName() const { return login_; }
+    QString nameText() const;
+    // Commits a typed name, trimmed at the ends only: the spaces inside a name
+    // are the person's, and so is every letter.
+    void setNameText(const QString &name);
+    QString pictureState() const { return picture_; }
+    QLineEdit *nameField() const { return name_; }
+
+private:
+    SettingsStore *store_ = nullptr;
+    QString login_;
+    QString picture_;
+    QLineEdit *name_ = nullptr;
 };
 
 // A page that is not built yet, and says so.
