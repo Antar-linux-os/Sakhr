@@ -1,0 +1,139 @@
+#!/bin/sh
+# Our own window frame, checked on a real X session: one bar, ours, three dots
+# where the concept puts them, and no window manager decoration underneath.
+#
+#   tools/frame-probe.sh
+#   SAKHR_SETTINGS=build/src/apps/settings/sakhr-settings tools/frame-probe.sh
+#
+# Prints one line per check and exits non-zero if any of them fails.
+set -u
+
+SAKHR_SETTINGS="${SAKHR_SETTINGS:-sakhr-settings}"
+DISPLAY_NUM="${SAKHR_PROBE_DISPLAY:-:97}"
+WORK="${TMPDIR:-/tmp}/sakhr-frame-$$"
+FAILS=0
+
+BAR="#D9DBDE"      # tokens: window-titlebar
+DOT="#A8ADB3"      # tokens: window-titlebar-dot
+
+mkdir -p "$WORK"
+cleanup() {
+    [ -n "${APP_PID:-}" ] && kill "$APP_PID" 2>/dev/null
+    pkill -f "Xvfb $DISPLAY_NUM" 2>/dev/null
+    pkill -f "openbox" 2>/dev/null
+    rm -rf "$WORK"
+}
+trap cleanup EXIT INT TERM
+
+pass() { echo "PASS  $1  $2"; }
+fail() { echo "FAIL  $1  $2"; FAILS=$((FAILS + 1)); }
+
+pixel() { # x y -> "r,g,b"
+    convert "$WORK/window.png" -crop "1x1+$1+$2" -format '%[fx:int(255*r)],%[fx:int(255*g)],%[fx:int(255*b)]' info:-
+}
+
+Xvfb "$DISPLAY_NUM" -screen 0 1024x768x24 >"$WORK/xvfb.log" 2>&1 &
+sleep 2
+export DISPLAY="$DISPLAY_NUM"
+
+mkdir -p "$HOME/.config/openbox"
+cp "$(dirname "$0")/../data/openbox/rc.xml" "$HOME/.config/openbox/rc.xml"
+openbox >"$WORK/openbox.log" 2>&1 &
+sleep 2
+
+"$SAKHR_SETTINGS" >"$WORK/app.log" 2>&1 &
+APP_PID=$!
+sleep 4
+
+if ! kill -0 "$APP_PID" 2>/dev/null; then
+    echo "the settings window did not stay up:"; cat "$WORK/app.log"; exit 1
+fi
+
+WIN=$(xdotool search --class sakhr-settings 2>/dev/null | head -1)
+if [ -z "$WIN" ]; then
+    echo "no sakhr-settings window on screen"; cat "$WORK/app.log"; exit 1
+fi
+
+import -window "$WIN" "$WORK/window.png" 2>/dev/null || {
+    echo "could not capture the window"; exit 1; }
+
+SIZE=$(identify -format '%wx%h' "$WORK/window.png")
+W=${SIZE%x*}
+H=${SIZE#*x}
+echo "window: $SIZE"
+
+# 1. The window manager did not put a frame around ours.
+# The window manager may reparent the window (openbox always does), so the
+# check is not "is there a parent" but "does the parent add anything": the
+# frame has to be exactly the size of our window, which means no title bar and
+# no border of its own around ours.
+FRAME_ID=$(xwininfo -id "$WIN" -tree | grep -i "parent window id" | sed 's/.*id: //' | awk '{print $1}')
+FRAME_SIZE=$(xwininfo -id "$FRAME_ID" 2>/dev/null | awk '/Width:/ {w=$2} /Height:/ {h=$2} END {print w"x"h}')
+if [ "$FRAME_SIZE" = "$SIZE" ]; then
+    pass "no-wm-frame" "the window manager frame is exactly our window ($FRAME_SIZE), no bar added"
+else
+    fail "no-wm-frame" "the window manager frame is $FRAME_SIZE around a $SIZE window: it is drawing a bar"
+fi
+
+EXTENTS=$(xprop -id "$WIN" _NET_FRAME_EXTENTS 2>/dev/null | sed 's/.*= //')
+case "$EXTENTS" in
+    *"not found"*|"") pass "no-extents" "the window manager reports no frame extents" ;;
+    "0, 0, 0, 0") pass "no-extents" "frame extents are zero" ;;
+    *) fail "no-extents" "_NET_FRAME_EXTENTS=$EXTENTS" ;;
+esac
+
+# 2. The bar is ours: the light grey of the token, at the top of the window.
+TOP=$(pixel 8 6)
+case "$TOP" in
+    217,219,222) pass "bar-colour" "the bar is #D9DBDE" ;;
+    *) fail "bar-colour" "the top of the window is $TOP, expected 217,219,222" ;;
+esac
+
+# 3. Nothing sits at the far left before the dots: openbox's application icon
+#    would be exactly there.
+LEFT=$(pixel 2 6)
+case "$LEFT" in
+    217,219,222) pass "no-app-icon" "the bar starts clean at the left edge" ;;
+    *) fail "no-app-icon" "something is drawn at the left edge ($LEFT)" ;;
+esac
+
+# 4. Three dots, in the bar, at the left, and only three.
+DOT_PIXELS=$(convert "$WORK/window.png" -crop "90x30+0+0" txt:- | grep -c "$DOT")
+if [ "$DOT_PIXELS" -ge 200 ] && [ "$DOT_PIXELS" -le 300 ]; then
+    pass "three-dots" "$DOT_PIXELS dot pixels (three 9x9 squares)"
+else
+    fail "three-dots" "$DOT_PIXELS dot pixels, expected 243 for three 9x9 squares"
+fi
+
+RUNS=$(convert "$WORK/window.png" -crop "90x1+0+15" txt:- | grep -c "$DOT")
+if [ "$RUNS" -ge 27 ] && [ "$RUNS" -le 27 ]; then
+    pass "dot-row" "one row of the bar holds exactly 27 dot pixels"
+else
+    fail "dot-row" "$RUNS dot pixels across one row, expected 27 (three dots of 9)"
+fi
+
+# 5. Only one bar: the body below it is not the bar colour.
+BODY_Y=$(( H > 60 ? 60 : H - 5 ))
+BODY=$(pixel 40 "$BODY_Y")
+case "$BODY" in
+    217,219,222) fail "one-bar" "the bar colour appears again at y=$BODY_Y: a second title bar" ;;
+    *) pass "one-bar" "the body at y=$BODY_Y is $BODY, not a second bar" ;;
+esac
+
+# 6. The title sits at the right end of the bar, not at the left.
+TITLE_LEFT=$(convert "$WORK/window.png" -crop "$((W / 2))x30+0+0" txt:- | grep -vc "$BAR")
+TITLE_RIGHT=$(convert "$WORK/window.png" -crop "$((W / 2))x30+$((W / 2))+0" txt:- | grep -vc "$BAR")
+if [ "$TITLE_RIGHT" -gt "$TITLE_LEFT" ]; then
+    pass "title-right" "$TITLE_RIGHT ink pixels on the right half, $TITLE_LEFT on the left"
+else
+    fail "title-right" "$TITLE_RIGHT ink pixels right, $TITLE_LEFT left: the title is not at the right end"
+fi
+
+# Keep the picture: the frame is a visual decision, and the artifact is what
+# the review looks at.
+cp "$WORK/window.png" ./shot-frame.png 2>/dev/null || true
+
+echo
+echo "failures: $FAILS"
+[ "$FAILS" -eq 0 ] || exit 1
+exit 0
