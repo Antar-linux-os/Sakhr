@@ -2,7 +2,11 @@
 
 #include <QDate>
 #include <QLocale>
+#include <QRectF>
+#include <QString>
 #include <QWidget>
+
+namespace sakhr {
 
 // The month calendar behind the clock: the month, its days, today marked, and
 // two arrows to walk through the months. It is drawn, not built from widgets,
@@ -32,3 +36,5 @@ private:
     QDate m_shown; // the first of the month on screen
     QLocale m_locale;
 };
+
+} // namespace sakhr
