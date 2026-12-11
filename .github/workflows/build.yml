@@ -446,6 +446,94 @@ jobs:
           SAKHR_SETTINGS: build/src/apps/settings/sakhr-settings
         run: timeout 300 tools/frame-probe.sh
 
+      # The machine this ships to has a small screen: 1024x768 and 800x600, with
+      # weak-device mode forced on and real windows on the bar. Frames of every
+      # popup, so the layout can be looked at instead of argued about.
+      - name: The small screens, weak mode on
+        env:
+          LANG: C.UTF-8
+        run: |
+          set -eu
+          SMALL="$RUNNER_TEMP/small"
+          rm -rf "$SMALL"; mkdir -p "$SMALL/home/.config/sakhr"
+          # Weak-device mode on, in a throwaway home: this is the machine the
+          # frames are for, not the runner's own settings.
+          printf '[appearance]\nweak_mode=true\n' > "$SMALL/home/.config/sakhr/settings.conf"
+          export XDG_DATA_DIRS="$PWD/data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+          i=0
+          for SIZE in 1024x768 800x600; do
+            W=${SIZE%x*}; H=${SIZE#*x}
+            i=$((i+1)); D=":$((90 + i))"
+            Xvfb "$D" -screen 0 "${W}x${H}x24" > "$SMALL/xvfb-$SIZE.log" 2>&1 &
+            XVFB=$!
+            sleep 3
+            DISPLAY="$D" openbox > "$SMALL/openbox-$SIZE.log" 2>&1 &
+            OB=$!
+            sleep 2
+            HOME="$SMALL/home" DISPLAY="$D" ./build/src/sakhr-shell > "$SMALL/shell-$SIZE.log" 2>&1 &
+            SH=$!
+            sleep 4
+            # A task button or two: two windows on the bar, not an empty strip.
+            DISPLAY="$D" xterm -title 'الطرفية — صخر' -geometry 40x9+60+80 -e sleep 120 >/dev/null 2>&1 &
+            DISPLAY="$D" xterm -title 'ثانية' -geometry 40x9+300+220 -e sleep 120 >/dev/null 2>&1 &
+            sleep 4
+            DISPLAY="$D" import -window root "shot-$SIZE-desktop.png"
+            for POPUP in menu quick calendar; do
+              HOME="$SMALL/home" DISPLAY="$D" ./build/src/sakhr-shell "--toggle-$POPUP"
+              sleep 1
+              DISPLAY="$D" import -window root "shot-$SIZE-$POPUP.png"
+              HOME="$SMALL/home" DISPLAY="$D" ./build/src/sakhr-shell "--toggle-$POPUP"
+              sleep 1
+            done
+            kill "$SH" "$OB" "$XVFB" 2>/dev/null || true
+            pkill -f "xterm -title" 2>/dev/null || true
+            sleep 1
+            # The popups must be in the frames, not missed by them.
+            echo "--- $SIZE ---"
+            for POPUP in menu quick calendar; do
+              if [ ! -s "shot-$SIZE-$POPUP.png" ]; then
+                echo "no frame for the $POPUP at $SIZE"; exit 1
+              fi
+            done
+            tail -5 "$SMALL/shell-$SIZE.log" || true
+          done
+          python3 - <<'PY'
+          import glob, struct
+          names = sorted(glob.glob("shot-1024x768-*.png") + glob.glob("shot-800x600-*.png"))
+          if len(names) < 8:
+              raise SystemExit("expected eight frames, got %d" % len(names))
+          for name in names:
+              with open(name, "rb") as fh:
+                  head = fh.read(24)
+              if head[:8] != b"\x89PNG\r\n\x1a\n":
+                  raise SystemExit(name + " is not a PNG")
+              width, height = struct.unpack(">II", head[16:24])
+              want = (1024, 768) if "1024x768" in name else (800, 600)
+              if (width, height) != want:
+                  raise SystemExit("%s is %dx%d, expected %dx%d" % (name, width, height, want[0], want[1]))
+              print("%s: %dx%d ok" % (name, width, height))
+          PY
+
+      # The number the project is judged by, for the shell alone: idle CPU over a
+      # real window with nothing happening, and PSS, in weak mode with no
+      # compositor and with one, so the difference is ours to quote.
+      - name: The numbers for the shell alone
+        env:
+          SAKHR_SHELL: build/src/sakhr-shell
+        run: |
+          sudo apt-get install -y --no-install-recommends picom \
+            || echo "no picom on this image; the composited half reports skipped"
+          timeout 300 tools/measure-shell.sh | tee measure-shell.txt
+
+      - name: Upload the small-screen frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: small-screens
+          path: |
+            shot-1024x768-*.png
+            shot-800x600-*.png
+          if-no-files-found: error
+
       - name: Upload the frame
         uses: actions/upload-artifact@v4
         with:
