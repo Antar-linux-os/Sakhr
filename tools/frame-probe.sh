@@ -151,15 +151,24 @@ timeout 5 xdotool windowmove "$WIN" 150 120 2>/dev/null
 timeout 5 xdotool windowactivate --sync "$WIN" 2>/dev/null
 sleep 1
 BEFORE=$(size_of)
-timeout 10 xdotool mousemove --window "$WIN" 2 $((H / 2)) mousedown 1 \
-    mousemove_relative --sync -40 0 mouseup 1 2>/dev/null
+timeout 5 xdotool mousemove --window "$WIN" 3 $((H / 2)) 2>/dev/null
+sleep 0.5
+timeout 5 xdotool mousedown 1 2>/dev/null
+i=0
+while [ $i -lt 8 ]; do
+    timeout 5 xdotool mousemove_relative --sync -5 0 2>/dev/null
+    sleep 0.1
+    i=$((i + 1))
+done
+timeout 5 xdotool mouseup 1 2>/dev/null
 sleep 1
 AFTER=$(size_of)
+POS=$(xdotool getwindowgeometry --shell "$WIN" | awk -F= '/^X=|^Y=/ {printf "%s ", $2}')
 set -- $BEFORE $AFTER
 if [ "$3" -gt "$1" ] && [ "$4" -eq "$2" ]; then
     pass "resize-edge" "left edge drag: $BEFORE -> $AFTER (width only)"
 else
-    fail "resize-edge" "left edge drag: $BEFORE -> $AFTER, expected width only"
+    fail "resize-edge" "left edge drag: $BEFORE -> $AFTER at $POS, expected width only"
 fi
 
 # Keep the picture: the frame is a visual decision, and the artifact is what
