@@ -12,9 +12,9 @@
 
 ## الحالة / Status
 
-المستودع ده لسه في أوله: مفيش كود ولا تصميم معتمد لحد دلوقتي، والخطة اللي الواجهة هتتبني عليها لسه بتتكتب. أول ما تبقى جاهزة هتتحط هنا قبل أي كود.
+مفيش كود لسه. خطة الواجهة اتكتبت في [PLAN.md](PLAN.md) قبل أي كود، وأي تعديل فيها بيظهر هناك الأول.
 
-This repository is at its very beginning. There is no code and no approved design yet, and the plan the interface will be built on is still being written. It will be published here before any code.
+There is no code yet. The interface plan is written in [PLAN.md](PLAN.md) before any code, and any change to it shows up there first.
 
 ## إيه اللي هيبقى هنا / What will live here
 
