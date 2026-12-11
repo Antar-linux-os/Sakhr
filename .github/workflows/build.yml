@@ -232,8 +232,11 @@ jobs:
           tar czf /var/cache/distfiles/sakhr-shell-0.1.0.tar.gz \
             --transform 's,^,sakhr-shell-0.1.0/,' \
             -C "$GITHUB_WORKSPACE" --exclude=.git --exclude=build .
+          # abuild wants the file name beside the hash, not a bare sum.
           sha=$(sha512sum /var/cache/distfiles/sakhr-shell-0.1.0.tar.gz | cut -d' ' -f1)
-          sed -i "s|^sha512sums=.*|sha512sums=\"$sha\"|" APKBUILD
+          sed -i '/^sha512sums=/d' APKBUILD
+          printf 'sha512sums="%s  %s"\n' "$sha" sakhr-shell-0.1.0.tar.gz >> APKBUILD
+          tail -3 APKBUILD
           chown -R builder /var/cache/distfiles "$GITHUB_WORKSPACE"
           su builder -c 'cd "'"$PWD"'" && abuild-keygen -a -n -q && abuild -r'
           find /home/builder/packages -name '*.apk' -exec ls -l {} \;
