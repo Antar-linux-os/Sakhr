@@ -3,6 +3,8 @@
 #include <QProcess>
 #include <QStandardPaths>
 
+#include <unistd.h>
+
 namespace sakhr::packages {
 namespace {
 
@@ -239,40 +241,34 @@ QString elevator()
     return QString();
 }
 
+bool elevated()
+{
+    return ::geteuid() == 0;
+}
+
 QString commandLine(const QString &action, const QString &name)
 {
-    const QString ask = elevator();
+    const QString ask = elevated() ? QString() : elevator();
     const QString toolPath = tool();
-    const QString program = ask.isEmpty() ? QStringLiteral("(مفيش)") : ask;
+    const QString program = elevated() ? QStringLiteral("(root)")
+                                       : (ask.isEmpty() ? QStringLiteral("(مفيش)") : ask);
     return QStringLiteral("%1 %2 %3 %4")
         .arg(program, toolPath.isEmpty() ? QStringLiteral("apk") : toolPath, action, name);
 }
 
-bool run(const QString &action, const QString &name, QString *error,
-         const std::function<void(const QString &line)> &progress)
-{
-    if (!available()) {
-        if (error)
-            *error = QStringLiteral("مفيش apk على الجهاز ده، فمفيش حاجة تتثبت.");
-        return false;
-    }
-    const QString ask = elevator();
-    if (ask.isEmpty()) {
-        // Nothing can raise the privilege: say who has to do it instead of
-        // starting something that will fail halfway.
-        if (error) {
-            *error = QStringLiteral("محتاج صلاحية المدير، ومفيش pkexec ولا doas ولا sudo "
-                                    "على الجهاز. ركّب الحزمة من سطر الأوامر كـ root.");
-        }
-        return false;
-    }
+namespace {
 
+// Starts a program, hands every line it prints to `progress` as it arrives, and
+// keeps the whole output for the error when it fails.
+bool stream(const QString &program, const QStringList &arguments, QString *error,
+            const std::function<void(const QString &line)> &progress)
+{
     QProcess process;
     process.setProcessChannelMode(QProcess::MergedChannels);
-    process.start(ask, {tool(), action, name});
+    process.start(program, arguments);
     if (!process.waitForStarted(5000)) {
         if (error)
-            *error = QStringLiteral("مش قادر أشغّل %1.").arg(ask);
+            *error = QStringLiteral("مش قادر أشغّل %1.").arg(program);
         return false;
     }
     QString collected;
@@ -290,12 +286,67 @@ bool run(const QString &action, const QString &name, QString *error,
         if (error) {
             const QString trimmed = collected.trimmed();
             *error = trimmed.isEmpty()
-                         ? QStringLiteral("%1 رفض (%2).").arg(ask).arg(process.exitCode())
+                         ? QStringLiteral("%1 رفض (%2).").arg(program).arg(process.exitCode())
                          : trimmed;
         }
         return false;
     }
     return true;
+}
+
+// The program and its arguments for a privileged apk call: apk itself when we
+// are root, the elevator in front of it when we are not.
+bool privileged(const QStringList &arguments, QString *program, QStringList *full, QString *error)
+{
+    if (elevated()) {
+        *program = tool();
+        *full = arguments;
+        return true;
+    }
+    const QString ask = elevator();
+    if (ask.isEmpty()) {
+        if (error) {
+            *error = QStringLiteral("محتاج صلاحية المدير، ومفيش pkexec ولا doas ولا sudo "
+                                    "على الجهاز. ركّب الحزمة من سطر الأوامر كـ root.");
+        }
+        return false;
+    }
+    *program = ask;
+    full->clear();
+    full->append(tool());
+    full->append(arguments);
+    return true;
+}
+
+} // namespace
+
+bool update(QString *error, const std::function<void(const QString &line)> &progress)
+{
+    if (!available()) {
+        if (error)
+            *error = QStringLiteral("مفيش apk على الجهاز ده، فمفيش قايمة تتحدّث.");
+        return false;
+    }
+    QString program;
+    QStringList arguments;
+    if (!privileged({QStringLiteral("update")}, &program, &arguments, error))
+        return false;
+    return stream(program, arguments, error, progress);
+}
+
+bool run(const QString &action, const QString &name, QString *error,
+         const std::function<void(const QString &line)> &progress)
+{
+    if (!available()) {
+        if (error)
+            *error = QStringLiteral("مفيش apk على الجهاز ده، فمفيش حاجة تتثبت.");
+        return false;
+    }
+    QString program;
+    QStringList arguments;
+    if (!privileged({action, name}, &program, &arguments, error))
+        return false;
+    return stream(program, arguments, error, progress);
 }
 
 } // namespace sakhr::packages

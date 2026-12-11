@@ -76,6 +76,103 @@ int main(int argc, char *argv[])
                     packages::available() ? qUtf8Printable(packages::tool()) : "none");
         return 0;
     }
+    // ---- against a real apk, from a terminal ------------------------------
+    //
+    // The window's own adapter, run where there is a real package manager and a
+    // real repository, so the check reads what apk actually prints instead of
+    // what a stand-in was told to print. Every line is prefixed so a job can
+    // assert on it, and the mapped sentence is printed beside apk's raw words.
+    if (arguments.contains(QStringLiteral("--apk-search"))) {
+        const int index = arguments.indexOf(QStringLiteral("--apk-search"));
+        const QString term = index + 1 < arguments.size() ? arguments.at(index + 1) : QString();
+        std::printf("apk: %s\n",
+                    packages::available() ? qUtf8Printable(packages::tool()) : "none");
+        QString error;
+        const QVector<packages::Package> found = packages::search(term, &error);
+        std::printf("search %s: %d result(s)\n", qUtf8Printable(term), int(found.size()));
+        for (const packages::Package &package : found)
+            std::printf("  %s %s - %s\n", qUtf8Printable(package.name),
+                        qUtf8Printable(package.version), qUtf8Printable(package.description));
+        if (!error.isEmpty()) {
+            std::printf("apk said: %s\n", qUtf8Printable(error.simplified()));
+            std::printf("the window says: %s\n",
+                        qUtf8Printable(store::plainApkError(error)));
+            return 2;
+        }
+        return 0;
+    }
+    if (arguments.contains(QStringLiteral("--apk-update"))) {
+        std::printf("apk: %s\n",
+                    packages::available() ? qUtf8Printable(packages::tool()) : "none");
+        QString error;
+        const bool ok = packages::update(&error, [](const QString &line) {
+            std::printf("  | %s\n", qUtf8Printable(line));
+        });
+        std::fflush(stdout);
+        if (!ok) {
+            std::printf("apk said: %s\n", qUtf8Printable(error.simplified()));
+            std::printf("the window says: %s\n",
+                        qUtf8Printable(store::plainApkError(error)));
+            return 2;
+        }
+        std::printf("update result: ok\n");
+        return 0;
+    }
+    if (arguments.contains(QStringLiteral("--apk-probe"))) {
+        const int index = arguments.indexOf(QStringLiteral("--apk-probe"));
+        const QString name = index + 1 < arguments.size() ? arguments.at(index + 1) : QString();
+        std::printf("apk: %s\n",
+                    packages::available() ? qUtf8Printable(packages::tool()) : "none");
+        std::printf("root: %s\n", packages::elevated() ? "yes" : "no");
+        if (name.isEmpty() || !packages::available()) {
+            std::printf("PROBE RESULT: failed (no package name, or no apk)\n");
+            return 2;
+        }
+        QString error;
+        const QVector<packages::Package> found = packages::search(name, &error);
+        std::printf("search %s: %d result(s)\n", qUtf8Printable(name), int(found.size()));
+        for (const packages::Package &package : found)
+            std::printf("  %s %s - %s\n", qUtf8Printable(package.name),
+                        qUtf8Printable(package.version), qUtf8Printable(package.description));
+        if (!error.isEmpty()) {
+            std::printf("apk said: %s\n", qUtf8Printable(error.simplified()));
+            std::printf("the window says: %s\n",
+                        qUtf8Printable(store::plainApkError(error)));
+            std::printf("PROBE RESULT: failed\n");
+            return 2;
+        }
+        const packages::Plan plan = packages::plan(name, &error);
+        std::printf("plan: %s\n", qUtf8Printable(plan.packages.join(QStringLiteral(", "))));
+        const qint64 size = packages::installedSize(name, &error);
+        std::printf("size: %s\n",
+                    size < 0 ? "apk did not say" : qUtf8Printable(packages::humanSize(size)));
+        std::printf("installed before: %s\n",
+                    packages::isInstalled(name) ? "yes" : "no");
+        std::printf("install: progress\n");
+        const bool installed = packages::install(name, &error, [](const QString &line) {
+            std::printf("  | %s\n", qUtf8Printable(line));
+        });
+        std::fflush(stdout);
+        std::printf("install result: %s\n",
+                    installed ? "ok" : qUtf8Printable(QStringLiteral("failed: ")
+                                                     + store::plainApkError(error)));
+        const bool afterInstall = packages::isInstalled(name);
+        std::printf("installed after install: %s\n", afterInstall ? "yes" : "no");
+        std::printf("remove: progress\n");
+        error.clear();
+        const bool removed = packages::remove(name, &error, [](const QString &line) {
+            std::printf("  | %s\n", qUtf8Printable(line));
+        });
+        std::fflush(stdout);
+        std::printf("remove result: %s\n",
+                    removed ? "ok" : qUtf8Printable(QStringLiteral("failed: ")
+                                                   + store::plainApkError(error)));
+        const bool afterRemove = packages::isInstalled(name);
+        std::printf("installed after remove: %s\n", afterRemove ? "yes" : "no");
+        const bool ok = installed && afterInstall && removed && !afterRemove;
+        std::printf("PROBE RESULT: %s\n", ok ? "ok" : "failed");
+        return ok ? 0 : 2;
+    }
     if (arguments.contains(QStringLiteral("--selftest"))) {
         const int index = arguments.indexOf(QStringLiteral("--selftest"));
         const QString root = index + 1 < arguments.size()

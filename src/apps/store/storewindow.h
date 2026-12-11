@@ -15,6 +15,11 @@ class QWidget;
 
 namespace sakhr::store {
 
+// apk's own words turned into a sentence a person can act on. Shared with the
+// probe that runs against a real apk, so what the check reads is what the window
+// would show.
+QString plainApkError(const QString &error);
+
 // المتجر: a thin window over apk, wearing the shell's frame and the Settings
 // app's sidebar and rows.
 //

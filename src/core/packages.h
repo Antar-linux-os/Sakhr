@@ -69,6 +69,16 @@ QString elevator();
 // changes: "pkexec apk add firefox".
 QString commandLine(const QString &action, const QString &name);
 
+// Are we already root? Then apk needs no elevator: the process can change the
+// system itself, and asking for a password that is not needed is a lie about
+// what is going on.
+bool elevated();
+
+// `apk update`, the one command that talks to the repository. The refresh
+// button runs this; a search reads the index it leaves behind.
+bool update(QString *error = nullptr,
+            const std::function<void(const QString &line)> &progress = {});
+
 // Runs the change and hands every line apk prints to `progress`, so the window
 // can show real progress instead of a spinner. False, with `error` filled, when
 // the elevator refuses, the network is gone or apk fails; a refusal is never

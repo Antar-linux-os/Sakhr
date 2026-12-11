@@ -60,6 +60,9 @@ int runSelfTest(const QString &root)
 state="$(dirname "$0")/../installed.txt"
 echo "$@" >> "$(dirname "$0")/../calls.log"
 case "$1" in
+  update)
+    printf 'fetch https://dl-cdn.alpinelinux.org/alpine/edge/main/x86_64/APKINDEX.tar.gz\n'
+    ;;
   search)
     case "$3" in
       firefox) printf 'firefox-128.5.0 - Fast, private browser\nfirefox-esr-115.0 - Extended support\n' ;;
@@ -274,6 +277,8 @@ exec "$@"
         window.refreshIndex();
         check(window.refreshCount() == before + 1,
               QStringLiteral("pressing refresh is what refreshes"));
+        check(window.statusText().contains(QStringLiteral("اتحدّثت")),
+              QStringLiteral("and it runs apk update, not a search: %1").arg(window.statusText()));
     }
 
     std::printf("\n%d checks, %d failures\n", checks, failures);

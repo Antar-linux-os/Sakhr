@@ -56,6 +56,8 @@ QString summaryFor(const packages::Package &package, const QString &sizeText,
     return text;
 }
 
+} // namespace
+
 // apk answers in its own words, and those words are not a sentence a person
 // should have to read. The common ones get a plain line; anything else keeps
 // apk's text, because an unknown failure is better shown than guessed at.
@@ -65,16 +67,17 @@ QString plainApkError(const QString &error)
     if (lower.contains(QLatin1String("no such package"))
         || lower.contains(QLatin1String("unable to select")))
         return QStringLiteral("مفيش حزمة بالاسم ده. جرّب جزء من الاسم.");
-    if (lower.contains(QLatin1String("temporary failure"))
+    if (lower.contains(QLatin1String("temporary error"))
+        || lower.contains(QLatin1String("temporary failure"))
+        || lower.contains(QLatin1String("try again later"))
         || lower.contains(QLatin1String("unable to connect"))
+        || lower.contains(QLatin1String("connection refused"))
         || lower.contains(QLatin1String("no such host"))
         || lower.contains(QLatin1String("network"))
         || lower.contains(QLatin1String("dns")))
         return QStringLiteral("مفيش نت، أو المستودع مش رادّ. اتأكد من الشبكة وجرّب تاني.");
     return QStringLiteral("apk رفض الطلب: ") + error.simplified();
 }
-
-} // namespace
 
 StoreWindow::StoreWindow(QWidget *parent)
     : FrameWindow(QStringLiteral("المتجر — صخر"), parent)
@@ -270,14 +273,23 @@ void StoreWindow::search(const QString &term)
 void StoreWindow::refreshIndex()
 {
     ++refreshes_;
-    // apk updates its index itself; asking for a search is what makes it talk to
-    // the repository. The line says when, so a stale index is visible.
+    // `apk update` is the one command that talks to the repository; a search
+    // reads the index it leaves behind. The button runs it and shows its own
+    // output, then the line says when it last ran.
+    updated_->setText(QStringLiteral("بحدّث القايمة…"));
+    setStatus(QStringLiteral("بحدّث القايمة…"));
     QString error;
-    packages::search(QStringLiteral("apk-tools"), &error);
-    updated_->setText(error.isEmpty() ? QStringLiteral("القايمة اتحدّثت دلوقتي.")
-                                      : QStringLiteral("التحديث ما جابش نتيجة."));
-    if (!error.isEmpty())
+    const bool ok = packages::update(&error, [this](const QString &line) {
+        if (!line.trimmed().isEmpty())
+            setStatus(line);
+    });
+    if (!ok) {
+        updated_->setText(QStringLiteral("التحديث ما جابش نتيجة."));
         setStatus(plainApkError(error));
+        return;
+    }
+    updated_->setText(QStringLiteral("القايمة اتحدّثت دلوقتي."));
+    setStatus(QStringLiteral("القايمة اتحدّثت."));
 }
 
 void StoreWindow::showResults(const QVector<packages::Package> &list, const QString &emptyWords)
