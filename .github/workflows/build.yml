@@ -231,11 +231,14 @@ jobs:
       - name: Build the package
         run: |
           cd packaging/apk
-          tar czf /var/cache/distfiles/sakhr-shell-0.1.0.tar.gz \
+          # The tarball has to sit beside the APKBUILD: with no remote URL,
+          # abuild treats the source as a local file and checksums it there.
+          tar czf /tmp/sakhr-shell-0.1.0.tar.gz \
             --transform 's,^,sakhr-shell-0.1.0/,' \
             -C "$GITHUB_WORKSPACE" --exclude=.git --exclude=build .
+          mv /tmp/sakhr-shell-0.1.0.tar.gz .
           # abuild wants the file name beside the hash, not a bare sum.
-          sha=$(sha512sum /var/cache/distfiles/sakhr-shell-0.1.0.tar.gz | cut -d' ' -f1)
+          sha=$(sha512sum sakhr-shell-0.1.0.tar.gz | cut -d' ' -f1)
           sed -i '/^sha512sums=/d' APKBUILD
           printf 'sha512sums="%s  %s"\n' "$sha" sakhr-shell-0.1.0.tar.gz >> APKBUILD
           tail -3 APKBUILD
