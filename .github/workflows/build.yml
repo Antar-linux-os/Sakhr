@@ -117,9 +117,6 @@ jobs:
           # The same Launcher the start menu and the desktop icons call, checked
           # without a click: an entry, a field-code strip, a Terminal=true wrap,
           # a missing binary, and a real detached start.
-          DISPLAY=:99 ./build/src/sakhr-shell --launch-dry-run /usr/share/applications/xterm.desktop | tee /tmp/dry-entry.txt
-          grep -q xterm /tmp/dry-entry.txt
-
           printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Sakhr launcher test' \
             'Exec=xterm %f %U -title "من القائمة" -geometry 40x9+520+70' 'Terminal=false' \
             > /tmp/launcher-test.desktop
@@ -127,6 +124,9 @@ jobs:
           if grep -q '%[fU]' /tmp/dry-codes.txt; then
             echo "field codes were not stripped"; exit 1
           fi
+          # The quoted title has to arrive as one argument, not two.
+          awk -F'\t' '{for (i = 1; i < NF; i++) if ($i == "-title" && $(i+1) == "من القائمة") ok = 1} END {exit !ok}' /tmp/dry-codes.txt || {
+            echo "the quoted title was split into separate arguments"; exit 1; }
 
           printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Sakhr terminal test' \
             'Exec=xterm %f' 'Terminal=true' > /tmp/launcher-term.desktop

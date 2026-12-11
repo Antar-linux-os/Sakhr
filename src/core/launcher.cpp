@@ -2,10 +2,12 @@
 
 #include <QDebug>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QProcess>
-#include <QSettings>
 #include <QStandardPaths>
+#include <QStringConverter>
+#include <QTextStream>
 
 namespace sakhr {
 namespace {
@@ -121,6 +123,53 @@ bool resolveProgram(const QString &program, QString *resolved, QString *error)
     return true;
 }
 
+// QSettings unquotes INI values, and that destroys the quoting an Exec line
+// depends on: "-title \"من القائمة\"" would come back with its quotes gone and
+// the title would split into two arguments. The entry is read line by line so
+// the Exec line reaches the splitter exactly as the file wrote it.
+bool readDesktopEntry(const QString &path, QString *exec, bool *inTerminal, QString *error)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        *error = QStringLiteral("%1 could not be read").arg(path);
+        return false;
+    }
+
+    QTextStream in(&file);
+    in.setEncoding(QStringConverter::Utf8);
+
+    bool inGroup = false;
+    bool sawGroup = false;
+    while (!in.atEnd()) {
+        const QString line = in.readLine();
+        const QString trimmed = line.trimmed();
+        if (trimmed.isEmpty() || trimmed.startsWith(QLatin1Char('#')))
+            continue;
+        if (trimmed.startsWith(QLatin1Char('['))) {
+            inGroup = trimmed == QLatin1String("[Desktop Entry]");
+            sawGroup = sawGroup || inGroup;
+            continue;
+        }
+        if (!inGroup)
+            continue;
+        const int equals = line.indexOf(QLatin1Char('='));
+        if (equals <= 0)
+            continue;
+        const QString key = line.left(equals).trimmed();
+        const QString value = line.mid(equals + 1).trimmed();
+        if (key == QLatin1String("Exec"))
+            *exec = value;
+        else if (key == QLatin1String("Terminal"))
+            *inTerminal = value.compare(QLatin1String("true"), Qt::CaseInsensitive) == 0;
+    }
+
+    if (!sawGroup) {
+        *error = QStringLiteral("%1 has no [Desktop Entry] group").arg(path);
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 QString Launcher::terminalProgram()
@@ -172,16 +221,10 @@ LaunchResult Launcher::resolveDesktopEntry(const QString &idOrPath)
         return result;
     }
 
-    QSettings entry(path, QSettings::IniFormat);
-    if (entry.status() != QSettings::NoError) {
-        result.error = QStringLiteral("%1 could not be read").arg(path);
+    QString exec;
+    bool inTerminal = false;
+    if (!readDesktopEntry(path, &exec, &inTerminal, &result.error))
         return result;
-    }
-
-    entry.beginGroup(QStringLiteral("Desktop Entry"));
-    const QString exec = entry.value(QStringLiteral("Exec")).toString();
-    const bool inTerminal = entry.value(QStringLiteral("Terminal")).toBool();
-    entry.endGroup();
 
     if (exec.isEmpty()) {
         result.error = QStringLiteral("%1 has no Exec line").arg(path);
