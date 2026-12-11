@@ -69,6 +69,7 @@ signals:
     void arabicDigitsChanged(bool enabled);
     void hijriCalendarChanged(bool enabled);
     void displayNameChanged(const QString &name);
+    void pinnedCommandChanged(int index, const QString &command);
 
 private:
     QSettings m_settings;

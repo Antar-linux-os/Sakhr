@@ -186,7 +186,13 @@ QString SettingsStore::pinnedCommand(int index) const
 
 void SettingsStore::setPinnedCommand(int index, const QString &command)
 {
+    if (pinnedCommand(index) == command)
+        return;
     m_settings.setValue(QStringLiteral("panel/pinned%1").arg(index), command);
+    // The panel reads these on its own timer, so a sync here is what makes the
+    // button change without waiting for a restart.
+    m_settings.sync();
+    emit pinnedCommandChanged(index, command);
 }
 
 } // namespace sakhr
