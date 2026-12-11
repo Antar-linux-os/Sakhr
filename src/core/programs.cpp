@@ -81,6 +81,15 @@ QVector<Program> installed(const QStringList &paths)
     return found;
 }
 
+QString firstInstalled(const QStringList &candidates)
+{
+    for (const QString &candidate : candidates) {
+        if (!QStandardPaths::findExecutable(candidate).isEmpty())
+            return candidate;
+    }
+    return QString();
+}
+
 QString nameFor(const QString &command, const QVector<Program> &list)
 {
     if (command.isEmpty())

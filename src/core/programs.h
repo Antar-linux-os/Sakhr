@@ -26,6 +26,11 @@ QVector<Program> installed(const QStringList &paths = QStringList());
 // command.
 Program parseEntry(const QString &text);
 
+// The first of these that is actually installed, empty when none is. Used for
+// the first-run defaults, which are written into the store once rather than
+// computed every time the panel paints.
+QString firstInstalled(const QStringList &candidates);
+
 // The program whose command starts with `command`, for showing the current
 // choice; empty when nothing installed matches.
 QString nameFor(const QString &command, const QVector<Program> &list);

@@ -6,7 +6,10 @@
 #include <QPixmap>
 #include <QThread>
 
+#include <cstdio>
+
 #include "core/assets.h"
+#include "core/settingsstore.h"
 #include "core/theme.h"
 #include "pages.h"
 #include "selftest.h"
@@ -186,6 +189,16 @@ int main(int argc, char *argv[])
     const QCommandLineOption selftestOption(
         QStringLiteral("selftest"), QStringLiteral("Run the headless behaviour check in this dir."),
         QStringLiteral("dir"));
+    // The panel's probe writes a pinned key without driving the window: the key
+    // is the contract between the two apps, so the probe needs a way to set it
+    // that goes through the same accessor the page uses.
+    const QCommandLineOption setPinnedOption(
+        QStringLiteral("set-pinned"),
+        QStringLiteral("Write a panel button: <slot>=<command>, an empty command clears it."),
+        QStringLiteral("slot=command"));
+    const QCommandLineOption getPinnedOption(
+        QStringLiteral("get-pinned"), QStringLiteral("Print a panel button's command and exit."),
+        QStringLiteral("slot"));
 
     parser.addOption(pageOption);
     parser.addOption(screenshotOption);
@@ -193,7 +206,32 @@ int main(int argc, char *argv[])
     parser.addOption(windowOption);
     parser.addOption(homeOption);
     parser.addOption(selftestOption);
+    parser.addOption(setPinnedOption);
+    parser.addOption(getPinnedOption);
     parser.process(app);
+
+    if (parser.isSet(setPinnedOption) || parser.isSet(getPinnedOption)) {
+        sakhr::SettingsStore store;
+        if (parser.isSet(getPinnedOption)) {
+            const int slot = parser.value(getPinnedOption).toInt();
+            std::printf("%s\n", qUtf8Printable(store.pinnedCommand(slot)));
+            return 0;
+        }
+        const QString spec = parser.value(setPinnedOption);
+        const int equals = spec.indexOf(QLatin1Char('='));
+        if (equals < 0) {
+            std::fprintf(stderr, "sakhr-settings: --set-pinned wants <slot>=<command>\n");
+            return 2;
+        }
+        bool ok = false;
+        const int slot = spec.left(equals).toInt(&ok);
+        if (!ok || slot < 0) {
+            std::fprintf(stderr, "sakhr-settings: the slot has to be a number\n");
+            return 2;
+        }
+        store.setPinnedCommand(slot, spec.mid(equals + 1));
+        return 0;
+    }
 
     if (parser.isSet(selftestOption))
         return sakhr::settings::runSelfTest(parser.value(selftestOption));

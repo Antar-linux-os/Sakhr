@@ -740,6 +740,24 @@ exit 0
     }
     check(allPages, QStringLiteral("every category opens its page"));
 
+    // ---- first run writes the panel's defaults, once -----------------------
+    {
+        // The shell applies these on a fresh machine. A key that is written once
+        // is what lets an empty key mean "no button" from then on.
+        QFile::remove(SettingsStore::configFilePath());
+        sakhr::SettingsStore fresh;
+        fresh.applyFirstRunDefaults();
+        const QSettings after = conf();
+        check(after.contains(QStringLiteral("panel/pinned0"))
+                  && after.contains(QStringLiteral("panel/pinned1")),
+              QStringLiteral("first run writes both pinned keys into the store"));
+        // And it does not overwrite a choice already made.
+        fresh.setPinnedCommand(0, QStringLiteral("mpv"));
+        fresh.applyFirstRunDefaults();
+        check(conf().value(QStringLiteral("panel/pinned0")).toString() == QStringLiteral("mpv"),
+              QStringLiteral("a second first run leaves a chosen button alone"));
+    }
+
     qInfo("%d checks, %d failures", checks, failures);
     return failures == 0 ? 0 : 1;
 }

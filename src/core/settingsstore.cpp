@@ -1,5 +1,7 @@
 #include "core/settingsstore.h"
 
+#include "core/programs.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -73,6 +75,19 @@ void SettingsStore::applyFirstRunDefaults()
         m_settings.setValue(kTransparency, weak ? 0 : kDefaultTransparency);
     if (!m_settings.contains(kEffects))
         m_settings.setValue(kEffects, false);
+    // The panel's two buttons, written once so an empty key means "no button"
+    // from then on. A default computed at paint time is a default nobody can
+    // see, and it makes an empty slot impossible to tell from a chosen one.
+    if (!m_settings.contains(QStringLiteral("panel/pinned0"))) {
+        m_settings.setValue(QStringLiteral("panel/pinned0"),
+                            sakhr::programs::firstInstalled({QStringLiteral("firefox"),
+                                                             QStringLiteral("chromium"),
+                                                             QStringLiteral("epiphany")}));
+    }
+    if (!m_settings.contains(QStringLiteral("panel/pinned1"))) {
+        m_settings.setValue(QStringLiteral("panel/pinned1"),
+                            sakhr::programs::firstInstalled({QStringLiteral("sakhr-filemanager")}));
+    }
     m_settings.setValue(kFirstRun, true);
     m_settings.sync();
 }
