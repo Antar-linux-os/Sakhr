@@ -12,6 +12,11 @@
 set -u
 
 SAKHR_SHELL="${SAKHR_SHELL:-sakhr-shell}"
+# The window manager's bindings call `sakhr-shell`, so the directory holding the
+# binary has to be on PATH for them to work.
+case "$SAKHR_SHELL" in
+    */*) PATH="$(cd "$(dirname "$SAKHR_SHELL")" && pwd):$PATH"; export PATH ;;
+esac
 DISPLAY_NUM="${SAKHR_PROBE_DISPLAY:-:98}"
 WORK="${TMPDIR:-/tmp}/sakhr-probe-$$"
 FAILS=0
@@ -206,11 +211,15 @@ AFTER_X=$(xterm_windows)
     || fail "alt-f4" "window stayed ($BEFORE_X -> $AFTER_X)"
 
 # 20: show the desktop and come back.
-SURVIVOR=$(xdotool search --class XTerm | head -1)
+# openbox shows the desktop through _NET_SHOWING_DESKTOP rather than unmapping,
+# so that is the effect to read.
 timeout 5 xdotool key --clearmodifiers super+d; sleep 1
-STATE=$(xwininfo -id "$SURVIVOR" 2>/dev/null | awk -F': ' '/Map State/ {print $2}')
+SHOWING=$(xprop -root _NET_SHOWING_DESKTOP 2>/dev/null | awk -F'= ' '{print $2}')
 timeout 5 xdotool key --clearmodifiers super+d; sleep 1
-[ "$STATE" = "IsUnMapped" ] && pass "win-d" "desktop shown" || fail "win-d" "map state $STATE"
+case "$SHOWING" in
+    1) pass "win-d" "_NET_SHOWING_DESKTOP=1" ;;
+    *) fail "win-d" "_NET_SHOWING_DESKTOP=$SHOWING" ;;
+esac
 
 # 21-24: rows with no equivalent are skipped by name, not hidden.
 skip "win-tab" "no equivalent in this release (PLAN.md section 5)"
