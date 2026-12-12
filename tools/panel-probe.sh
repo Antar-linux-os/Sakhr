@@ -67,7 +67,49 @@ PROBE_HOME="$WORK/home"
 mkdir -p "$PROBE_HOME/.config/sakhr"
 printf '#!/bin/sh\ntouch %s/pinned-ran\n' "$WORK" > "$WORK/marker.sh"
 chmod +x "$WORK/marker.sh"
-printf '[panel]\npinned0=%s/marker.sh\npinned1=\n' "$WORK" > "$PROBE_HOME/.config/sakhr/settings.conf"
+# The mark the pinned button wears comes from the program's own .desktop entry
+# and the icon theme, so both are written here the way an install would: an
+# entry naming an icon, and a scalable file for the theme to hand back.
+mkdir -p "$PROBE_HOME/.local/share/applications" \
+         "$PROBE_HOME/.local/share/icons/hicolor/scalable/apps"
+printf '[Desktop Entry]\nType=Application\nName=Sakhr probe mark\nExec=%s/marker.sh\nIcon=sakhr-panel-test\n' \
+    "$WORK" > "$PROBE_HOME/.local/share/applications/sakhr-panel-test.desktop"
+# The file manager's own entry and icon, the ones the tree ships, installed the
+# way an install puts them: this is the two applications meeting on an icon, so
+# the probe uses the real entry rather than a copy of its shape.
+DATA_DIR="$(dirname "$0")/../data"
+if [ -f "$DATA_DIR/sakhr-filemanager.desktop" ]; then
+    cp "$DATA_DIR/sakhr-filemanager.desktop" "$PROBE_HOME/.local/share/applications/"
+    mkdir -p "$PROBE_HOME/.local/share/icons"
+    cp -r "$DATA_DIR/icons/hicolor" "$PROBE_HOME/.local/share/icons/" 2>/dev/null || true
+fi
+# The recent files row reads the machine's own recently-used list. Two bookmarks:
+# one file that is there, one that is gone. Only the one that exists may be
+# offered, and the row only exists when something is in it.
+mkdir -p "$WORK/bin"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" >> %s/opened.txt\n' "$WORK" > "$WORK/bin/xdg-open"
+chmod +x "$WORK/bin/xdg-open"
+PATH="$WORK/bin:$PATH"
+export PATH
+printf 'note\n' > "$WORK/ملف حديث.txt"
+mkdir -p "$PROBE_HOME/.local/share"
+cat > "$PROBE_HOME/.local/share/recently-used.xbel" <<XBEL
+<?xml version="1.0" encoding="UTF-8"?>
+<xbel version="1.0" xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks" xmlns:mime="http://www.freedesktop.org/standards/shared-mime-info">
+  <bookmark href="file://$WORK/%D9%85%D9%84%D9%81%20%D8%AD%D8%AF%D9%8A%D8%AB.txt" added="2026-12-11T10:00:00Z" modified="2026-12-11T10:00:00Z" visited="2026-12-11T10:05:00Z">
+    <info><metadata owner="http://freedesktop.org"><mime:mime-type type="text/plain"/></metadata></info>
+  </bookmark>
+  <bookmark href="file://$WORK/gone.txt" added="2026-12-11T09:00:00Z" modified="2026-12-11T09:00:00Z" visited="2026-12-11T09:30:00Z"/>
+</xbel>
+XBEL
+printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22">' \
+    '  <rect width="22" height="22" fill="#b4b9bf"/>' '</svg>' \
+    > "$PROBE_HOME/.local/share/icons/hicolor/scalable/apps/sakhr-panel-test.svg"
+# The second pinned button is the file manager, pinned by the command its own
+# entry runs, from the first frame: the two applications meet here, and the check
+# has to see what the bar was built with, not what a rewrite mid-run reached.
+printf '[panel]\npinned0=%s/marker.sh\npinned1=sakhr-filemanager\n' "$WORK" \
+    > "$PROBE_HOME/.config/sakhr/settings.conf"
 
 HOME="$PROBE_HOME" XDG_CONFIG_HOME="$PROBE_HOME/.config" "$SAKHR_SHELL" >"$WORK/shell.log" 2>&1 &
 SHELL_PID=$!
@@ -88,14 +130,91 @@ if ! echo "$S" | tr ' ' '\n' | grep -q '^pinned='; then
     sleep 1
     S=$(state)
 fi
-if [ "$(field "$S" pinned)" = "1" ]; then
-    pass "pinned-from-store" "the store's pinned0 gave the bar one button (pinned1 empty)"
+if [ "$(field "$S" pinned)" = "2" ]; then
+    pass "pinned-from-store" "the store's two keys gave the bar two buttons"
 else
-    fail "pinned-from-store" "the store had one pinned command, the bar reports pinned=$(field "$S" pinned)"
+    fail "pinned-from-store" "the store had two pinned commands, the bar reports pinned=$(field "$S" pinned)"
     # A red run has to say what the bar actually answered, not just what was
     # missing from it.
     echo "state: $S"
 fi
+# The button's mark: the entry's Icon=, resolved to the scalable file the theme
+# has. A neutral mark here would mean the resolver never found the entry, which
+# is the difference between a button that wears its program's mark and one that
+# wears a placeholder nobody can name.
+# The button reads the Icon= of its program's entry. Whether that name resolves
+# to a file depends on what this machine can decode, so the check here is the
+# name the entry gave; the file it resolves to is checked with the file manager's
+# real entry below, which ships both an SVG and PNGs.
+PIN_ICON=$(field "$S" pinned-icons | cut -d'|' -f1)
+case "$PIN_ICON" in
+    sakhr-panel-test|sakhr-panel-test@*)
+        pass "pinned-icon" "the pinned button reads its entry's own Icon= ($PIN_ICON)";;
+    *)
+        fail "pinned-icon" "the pinned button resolved to '$PIN_ICON', expected its entry's Icon= name";;
+esac
+
+# The recent row: one bookmark exists, one points at a file that is gone.
+if [ "$(field "$S" recent)" = "1" ]; then
+    pass "recent-files" "the recent row offers the one file that still exists, not the one that is gone"
+else
+    fail "recent-files" "the bar reports recent=$(field "$S" recent), expected 1: one of the two bookmarks is a file that is gone"
+fi
+
+# The row is a promise: a file listed and not opened is the same lie as a button
+# that does nothing, so the click is part of the check. The menu reports where it
+# drew its own row and the first file, and the file name has a space and Arabic
+# letters in it, so a bookmark URI that was not decoded looks missing here.
+"$SAKHR_SHELL" --toggle-menu 2>/dev/null
+sleep 1
+S=$(state)
+ROW=$(field "$S" recent-row)
+if [ -z "$ROW" ]; then
+    fail "recent-click" "the menu did not say where its recent row is ($S)"
+else
+    ROW_X=$(echo "$ROW" | cut -d, -f1); ROW_Y=$(echo "$ROW" | cut -d, -f2)
+    ROW_W=$(echo "$ROW" | cut -d, -f3); ROW_H=$(echo "$ROW" | cut -d, -f4)
+    click $(( ROW_X + ROW_W / 2 )) $(( ROW_Y + ROW_H / 2 ))
+    sleep 1
+    S=$(state)
+    FIRST=$(field "$S" recent-first)
+    if [ -z "$FIRST" ]; then
+        fail "recent-click" "clicking the row put no files on screen ($S)"
+    else
+        click "$(echo "$FIRST" | cut -d, -f1)" "$(echo "$FIRST" | cut -d, -f2)"
+        sleep 2
+        if [ -s "$WORK/opened.txt" ] && grep -q 'ملف حديث' "$WORK/opened.txt"; then
+            pass "recent-click" "clicking the file opened it with the machine's own handler"
+        else
+            fail "recent-click" "the file row was clicked and nothing opened (opened.txt: $(cat "$WORK/opened.txt" 2>/dev/null))"
+        fi
+    fi
+fi
+# Picking a file closes the menu. If it is still open, close it before the next
+# click: a click meant for the bar would land on the menu instead.
+if [ "$(field "$(state)" menu)" = "1" ]; then
+    "$SAKHR_SHELL" --toggle-menu 2>/dev/null
+    sleep 1
+fi
+
+
+# The second button is the file manager. Its mark has to be that entry's own
+# file, whichever extension the theme gives back: a machine without the SVG
+# plugin resolves the PNG, and that is the right answer, not a failure.
+FM_ICON=$(field "$(state)" pinned-icons | cut -d'|' -f2)
+case "$FM_ICON" in
+    sakhr-filemanager@*"/icons/"*"/apps/sakhr-filemanager."*)
+        pass "filemanager-icon" "the file manager's button wears its own entry's mark ($FM_ICON)";;
+    *)
+        fail "filemanager-icon" "the file manager's button resolved to '$FM_ICON', expected its entry's own file";;
+esac
+
+# And the key can be cleared while the shell runs: that path is checked below for
+# the first button, so this one is cleared here to leave one button to click.
+printf '[panel]\npinned0=%s/marker.sh\npinned1=\n' "$WORK" \
+    > "$PROBE_HOME/.config/sakhr/settings.conf"
+sleep 3
+
 # The panel says where its pinned buttons are and what the store told it, so the
 # click lands on the button rather than on the probe's arithmetic.
 PIN_RECT=$(field "$(state)" pinned-rects | cut -d';' -f1)
@@ -161,10 +280,21 @@ fi
 
 
 BEFORE=$(field "$(state)" tasks)
-xterm -title sakhr-panel-one -geometry 40x10+40+40 -e sleep 600 >/dev/null 2>&1 &
+xterm -title 'الطرفية — صخر' -geometry 40x10+40+40 -e sleep 600 >/dev/null 2>&1 &
 sleep 2
-xterm -title sakhr-panel-two -geometry 40x10+400+40 -e sleep 600 >/dev/null 2>&1 &
+xterm -title 'ثانية' -geometry 40x10+400+40 -e sleep 600 >/dev/null 2>&1 &
 sleep 3
+
+# What the bar read from the two windows: a button labelled with a generic word
+# is a title that was never read, and the log has to say which of the two it was.
+"$SAKHR_SHELL" --windows-dump 2>/dev/null | sed 's/^/window: /' || true
+# The button says what is open, so it carries the window's own title.
+DUMP=$("$SAKHR_SHELL" --windows-dump 2>/dev/null)
+if echo "$DUMP" | grep -q 'الطرفية — صخر' && echo "$DUMP" | grep -q 'ثانية'; then
+    pass "task-titles" "both buttons carry the windows' own titles"
+else
+    fail "task-titles" "the bar did not read the Arabic window titles ($DUMP)"
+fi
 
 # 1. Each window the shell did not open gets its own button.
 S=$(state)
@@ -275,6 +405,20 @@ if [ "$(field "$S" day)" = "$TODAY" ]; then
     pass "calendar-today" "the calendar starts on today, $TODAY"
 else
     fail "calendar-today" "the calendar starts on $(field "$S" day), expected $TODAY"
+fi
+# The Hijri month the calendar's own header line names has to be the Hijri month
+# of the day it has selected, the same answer --hijri gives for that day. It is
+# not enough that a Hijri line exists: naming a month the footer contradicts is
+# how the two got out of step once already.
+DAY=$(field "$S" day)
+CAL_HIJRI=$("$SAKHR_SHELL" --hijri "$DAY" 2>/dev/null | awk '{print $2}')
+CAL_MONTH=$(field "$S" hijri-month)
+CAL_YEAR=$(field "$S" hijri-year)
+if [ -n "$CAL_HIJRI" ] && [ "$CAL_MONTH" = "$(echo "$CAL_HIJRI" | cut -d- -f2)" ] \
+   && [ "$CAL_YEAR" = "$(echo "$CAL_HIJRI" | cut -d- -f1)" ]; then
+    pass "calendar-hijri" "the header's Hijri month is the selected day's, $CAL_HIJRI"
+else
+    fail "calendar-hijri" "for $DAY --hijri says $CAL_HIJRI, the calendar's line says $CAL_YEAR-$CAL_MONTH"
 fi
 click "$CLOCK_X" "$PANEL_Y"
 if [ "$(field "$(state)" calendar)" = "0" ]; then

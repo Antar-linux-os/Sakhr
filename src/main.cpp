@@ -13,6 +13,8 @@
 #include <QTextStream>
 #include <QVector>
 
+#include <QFileInfo>
+
 #include "core/hijricalendar.h"
 #include "core/launcher.h"
 #include "core/shortcuts.h"
@@ -20,6 +22,7 @@
 #include "core/shellipc.h"
 #include "core/superkeygrab.h"
 #include "core/theme.h"
+#include "core/windowlist.h"
 #include "desktop/desktopwindow.h"
 #include "panel/calendar.h"
 #include "panel/notice.h"
@@ -182,6 +185,9 @@ int main(int argc, char *argv[])
         QStringLiteral("Ask the running shell to put a notice on the screen, then exit. "
                        "The text is \"title|body\"."),
         QStringLiteral("text"));
+    const QCommandLineOption windowsDump(
+        QStringLiteral("windows-dump"),
+        QStringLiteral("Print the open windows the bar would show, as TSV, and exit."));
     const QCommandLineOption appsDump(
         QStringLiteral("apps-dump"),
         QStringLiteral("Print the applications the start menu lists as TSV, and exit."));
@@ -202,6 +208,7 @@ int main(int argc, char *argv[])
     parser.addOption(toggleMenu);
     parser.addOption(launchDryRun);
     parser.addOption(appsDump);
+    parser.addOption(windowsDump);
     parser.addOption(noticeOption);
     parser.addOption(weakModeOption);
     parser.addOption(hijriOption);
@@ -271,6 +278,16 @@ int main(int argc, char *argv[])
         for (const QString &argument : result.arguments)
             out << '\t' << argument;
         out << Qt::endl;
+        return 0;
+    }
+
+    if (parser.isSet(windowsDump)) {
+        // What the bar would draw, so a probe can say whether a title was read
+        // at all instead of judging a button by its label.
+        QTextStream out(stdout);
+        for (const WindowInfo &window : WindowList::windows())
+            out << window.id << '\t' << window.title << '\t' << window.wmClass << '\t'
+                << (window.active ? 1 : 0) << Qt::endl;
         return 0;
     }
 
@@ -519,14 +536,16 @@ int main(int argc, char *argv[])
     };
 
     ipc.setStateProvider([&menu, &quick, &panel, &calendar, &notice]() {
-        return QStringLiteral("menu=%1 quick=%2 calendar=%3 month=%4 results=%5 notice=%6 %7")
+        return QStringLiteral("menu=%1 quick=%2 calendar=%3 month=%4 results=%5 notice=%6 %7 "
+                              "recent=%8")
             .arg(menu.isVisible() ? 1 : 0)
             .arg(quick.isVisible() ? 1 : 0)
             .arg(calendar.isVisible() ? 1 : 0)
             .arg(calendar.describe())
             .arg(menu.resultCount())
             .arg(notice.isVisible() ? 1 : 0)
-            .arg(panel.describe());
+            .arg(panel.describe())
+            .arg(menu.recentCount()) + QLatin1Char(' ') + menu.recentGeometry();
     });
 
     QObject::connect(&ipc, &ShellIpc::commandReceived, &menu, [&](const QString &command) {
@@ -589,6 +608,18 @@ int main(int argc, char *argv[])
                      [showNotice](const QString &title, const QString &body) {
                          showNotice(title, body);
                      });
+    // A recent file opens with the machine's own handler, not with anything the
+    // shell guesses at, and a machine without one says so on the screen.
+    QObject::connect(&menu, &StartMenu::fileRequested, &app, [showNotice](const QString &path) {
+        const LaunchResult result =
+            Launcher::launchCommand(QStringLiteral("xdg-open \"%1\"").arg(path));
+        if (!result.ok) {
+            qWarning("sakhr-shell: %s did not open: %s", qUtf8Printable(path),
+                     qUtf8Printable(result.error));
+            showNotice(QStringLiteral("مش قادر أفتح %1").arg(QFileInfo(path).fileName()),
+                       result.error);
+        }
+    });
     QObject::connect(&menu, &StartMenu::noticeRequested, &app,
                      [showNotice](const QString &title, const QString &body) {
                          showNotice(title, body);

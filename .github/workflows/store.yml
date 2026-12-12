@@ -1,0 +1,91 @@
+name: store
+
+# المتجر is a window over apk, so its checks run against a stand-in apk and need
+# no package manager, no root and no network. What the job proves is the part
+# that must not be guessed: apk's text in, the same decisions out, the result
+# read back from the installed list, and every refusal kept.
+
+on:
+  push:
+    branches: [main, 'work/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  store:
+    name: store build + behaviour check
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+
+    steps:
+      - name: Install the toolchain
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build git ca-certificates \
+            qt6-base-dev qt6-base-dev-tools libgl1-mesa-dev libxkbcommon-dev libx11-dev \
+            libfm-qt-dev libglib2.0-dev fonts-noto-core
+
+      - uses: actions/checkout@v4
+
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel "$(nproc)"
+
+      - name: The store must exist, and it must be a Qt 6 binary
+        run: |
+          test -x build/src/apps/store/sakhr-store
+          ./build/src/apps/store/sakhr-store --version
+          ldd build/src/apps/store/sakhr-store | grep -E 'Qt6Widgets'
+
+      - name: Behaviour check, against a stand-in apk
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          ./build/src/apps/store/sakhr-store --selftest "$RUNNER_TEMP/store-check" \
+            2>&1 | tee "$RUNNER_TEMP/selftest.log"
+          grep -q "0 failures" "$RUNNER_TEMP/selftest.log"
+          # The install and the remove have to be proved by reading the installed
+          # list back, not by an exit code.
+          grep -q "the installed list really has it afterwards" "$RUNNER_TEMP/selftest.log"
+          grep -q "the installed list really has it gone" "$RUNNER_TEMP/selftest.log"
+          grep -q "the plan says it touches more than was asked for" "$RUNNER_TEMP/selftest.log"
+
+      - name: Frames, against a stand-in apk
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          sh tools/store-frames.sh ./build/src/apps/store/sakhr-store "$RUNNER_TEMP/frames"
+          mkdir -p docs/screenshots
+          cp "$RUNNER_TEMP"/frames/store-0*.png docs/screenshots/
+
+      - name: Every frame is a 1024x768 PNG, and not an empty one
+        run: |
+          python3 - <<'PY'
+          import struct
+          names = ["store-01-system", "store-02-category", "store-03-search", "store-04-empty"]
+          for name in names:
+              path = "docs/screenshots/" + name + ".png"
+              with open(path, "rb") as fh:
+                  data = fh.read()
+              assert data[:8] == b"\x89PNG\r\n\x1a\n", path + " is not a PNG"
+              width, height = struct.unpack(">II", data[16:24])
+              assert (width, height) == (1024, 768), (path, width, height)
+              assert len(data) > 12000, path + " looks empty (" + str(len(data)) + " bytes)"
+              print(name + ": 1024x768, " + str(len(data)) + " bytes")
+          PY
+          sha256sum docs/screenshots/store-0*.png
+
+      - name: Upload the frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-frames
+          path: docs/screenshots/store-0*.png
+
+      - name: Upload the binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: sakhr-store-linux-x86_64
+          path: build/src/apps/store/sakhr-store

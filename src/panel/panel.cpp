@@ -17,6 +17,7 @@
 #include <QTime>
 #include <QTimer>
 
+#include "core/appicon.h"
 #include "core/assets.h"
 #include "core/hijricalendar.h"
 #include "core/glyphs.h"
@@ -236,9 +237,26 @@ QString Panel::describe() const
     QStringList pinnedValues;
     for (const QString &command : m_pinned)
         pinnedValues.append(command.isEmpty() ? QStringLiteral("-") : command);
+    // What each pinned button resolved its mark to: the entry's Icon= name and
+    // the file the theme gave back, or - when there is no mark at all. A probe
+    // that cannot see this would be guessing that an icon was drawn.
+    QStringList pinnedIcons;
+    for (const QString &command : m_pinned) {
+        if (command.isEmpty()) {
+            pinnedIcons.append(QStringLiteral("-"));
+            continue;
+        }
+        const AppIcon icon = iconForCommand(command);
+        if (icon.name.isEmpty())
+            pinnedIcons.append(QStringLiteral("-"));
+        else if (icon.file.isEmpty())
+            pinnedIcons.append(icon.name);
+        else
+            pinnedIcons.append(icon.name + QLatin1Char('@') + icon.file);
+    }
 
     return QStringLiteral("tasks=%1 shown=%2 active=%3 rects=%4 net=%5 bars=%6 vol=%7 mute=%8 "
-                          "mixer=%9 pinned=%10 pinned-rects=%11 pinned-cmd=%12")
+                          "mixer=%9 pinned=%10 pinned-rects=%11 pinned-cmd=%12 pinned-icons=%13")
         .arg(m_windows.size())
         .arg(rects.size())
         .arg(active)
@@ -250,7 +268,8 @@ QString Panel::describe() const
         .arg(SystemState::mixerAvailable() ? QStringLiteral("yes") : QStringLiteral("no"))
         .arg(m_pinned.size() - int(m_pinned.count(QString())))
         .arg(pinnedPlaces.join(QLatin1Char(';')))
-        .arg(pinnedValues.join(QLatin1Char('|')));
+        .arg(pinnedValues.join(QLatin1Char('|')))
+        .arg(pinnedIcons.join(QLatin1Char('|')));
 }
 
 QSize Panel::sizeHint() const
@@ -369,9 +388,25 @@ void Panel::paintEvent(QPaintEvent *)
         painter.setPen(QPen(i == m_hoveredPinned ? theme::startButtonBorder() : theme::taskBorder(), 1));
         painter.setBrush(theme::taskBg());
         painter.drawRoundedRect(rect, kTaskRadius, kTaskRadius);
-        paintGlyph(painter, i == 0 ? Glyph::Browser : Glyph::Files,
-                   QRectF(rect.center().x() - 11, rect.center().y() - 11, 22, 22),
-                   theme::pinnedIcon());
+        // The program's own mark, from the Icon= of its .desktop entry, resolved
+        // through the icon theme. The neutral mark is only for a button whose
+        // program has no entry or whose entry names no icon: a guess at a file
+        // name is how a button ends up wearing someone else's picture.
+        const AppIcon icon = iconForCommand(m_pinned.at(i));
+        bool drew = false;
+        if (!icon.file.isEmpty()) {
+            const QPixmap mark(icon.file);
+            if (!mark.isNull()) {
+                painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+                painter.drawPixmap(QRectF(rect.center().x() - 11, rect.center().y() - 11, 22, 22),
+                                   mark, QRectF(mark.rect()));
+                drew = true;
+            }
+        }
+        if (!drew)
+            paintGlyph(painter, Glyph::Dot,
+                       QRectF(rect.center().x() - 11, rect.center().y() - 11, 22, 22),
+                       theme::pinnedIcon());
         painter.setPen(Qt::NoPen);
     }
 

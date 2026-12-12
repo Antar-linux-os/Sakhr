@@ -1,5 +1,7 @@
 #include "pages.h"
 
+#include "ui/alignment.h"
+
 #include <QComboBox>
 #include <QDir>
 #include <QFile>
@@ -37,7 +39,7 @@ QLabel *text(const QString &content, int pixelSize, const QColor &colour,
     QPalette palette = label->palette();
     palette.setColor(QPalette::WindowText, colour);
     label->setPalette(palette);
-    label->setAlignment(Qt::AlignRight | Qt::AlignTop);
+    label->setAlignment(sakhr::ui::rightTop());
     // Off by default: a wrapping label reports the height of its narrowest
     // layout, which pushes the page past the concept's 330px window and makes
     // the layout squeeze every row. The note and the stub paragraphs turn it
@@ -65,6 +67,11 @@ QFrame *divider()
 }
 
 } // namespace
+
+QLabel *makeRowLabel(const QString &content)
+{
+    return text(content, tokens::fontRowLabel, tokens::rowLabel, QFont::DemiBold);
+}
 
 // ---- SettingsPage -----------------------------------------------------------
 
@@ -892,8 +899,13 @@ AccountPage::AccountPage(SettingsStore *store, QWidget *parent)
     name_->setText(stored.isEmpty() ? facts.fullName : stored);
     name_->setPlaceholderText(facts.fullName.isEmpty() ? QStringLiteral("اكتب اسمك")
                                                        : facts.fullName);
-    name_->setToolTip(QStringLiteral("الاسم اللي بيظهر في القشرة"));
-    addRow(QStringLiteral("الاسم"), QStringLiteral("زي ما يظهر في القشرة"), name_);
+    // The name is stored and nothing shows it yet: there is no lock screen and
+    // the start menu's greeting does not read it. A field that takes a name and
+    // puts it nowhere teaches a person that the window does not work, so it is
+    // off until there is something to show it in.
+    name_->setEnabled(false);
+    name_->setToolTip(QStringLiteral("مفيش مكان بيظهر فيه الاسم لسه"));
+    addRow(QStringLiteral("الاسم"), QStringLiteral("لسه مش بيتعرض في حاجة"), name_);
     connect(name_, &QLineEdit::editingFinished, this, [this]() { setNameText(name_->text()); });
 
     addDivider();
@@ -917,7 +929,8 @@ AccountPage::AccountPage(SettingsStore *store, QWidget *parent)
            QStringLiteral("محتاج إعداد مدير الدخول، لسه مش مبني"), nullptr);
 
     column_->addStretch(1);
-    addNote(QStringLiteral("مفيش حساب سحابي ومفيش مزامنة."));
+    addNote(QStringLiteral("الاسم هيتفعّل لما شاشة القفل تبقى موجودة، لأنها أول حاجة هتعرضه. "
+                           "مفيش حساب سحابي ومفيش مزامنة."));
 }
 
 QString AccountPage::nameText() const

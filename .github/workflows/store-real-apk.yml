@@ -1,0 +1,102 @@
+name: store against a real apk
+
+# The store's checks run against a stand-in apk, which proves the decisions but
+# not apk's own text. This job is the other half: the same adapter, run on Alpine
+# where apk is the package manager, with real repositories and a real network, so
+# what a person will see is what apk actually prints. The last step cuts the
+# network and prints apk's real failure beside the sentence the window shows.
+
+on:
+  push:
+    branches: [main, 'work/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  real-apk:
+    name: real apk, real repositories, and no network
+    runs-on: ubuntu-24.04
+    container: alpine:3.20
+
+    steps:
+      - name: Install the toolchain with the same apk the store drives
+        run: |
+          apk update
+          apk add --no-cache build-base cmake ninja qt6-qtbase-dev
+
+      - uses: actions/checkout@v4
+
+      - name: Build the store
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target sakhr-store --parallel "$(nproc)"
+
+      - name: There is a real apk here
+        run: |
+          apk --version
+          ./build/src/apps/store/sakhr-store --version
+
+      - name: apk's own output, for the record
+        continue-on-error: true
+        run: |
+          PICK=""
+          for candidate in pv tree figlet; do
+            if apk search -q "$candidate" | grep -qx "$candidate"; then PICK="$candidate"; break; fi
+          done
+          echo "package: $PICK"
+          {
+            echo "== apk --version"
+            apk --version
+            echo "== apk search -v $PICK (first 5)"
+            apk search -v "$PICK" | head -5
+            echo "== apk info -v (first 5)"
+            apk info -v | head -5
+            echo "== apk info -s $PICK"
+            apk info -s "$PICK"
+            echo "== apk add --simulate $PICK"
+            apk add --simulate "$PICK" 2>&1
+            echo "== apk info -a $PICK (first 20)"
+            apk info -a "$PICK" | head -20
+          } > raw.log 2>&1
+          cat raw.log
+
+      - name: A real install and a real remove, through the store's own adapter
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          set -eu
+          PICK=""
+          for candidate in pv tree figlet; do
+            if apk search -q "$candidate" | grep -qx "$candidate"; then PICK="$candidate"; break; fi
+          done
+          test -n "$PICK" || { echo "no small package found in the repository"; exit 1; }
+          echo "package: $PICK"
+          ./build/src/apps/store/sakhr-store --apk-probe "$PICK" 2>&1 | tee probe.log
+          grep -q "^install result: ok" probe.log
+          grep -q "^installed after install: yes" probe.log
+          grep -q "^remove result: ok" probe.log
+          grep -q "^installed after remove: no" probe.log
+          grep -q "^PROBE RESULT: ok" probe.log
+
+      - name: With the network cut, apk's words and the sentence the window shows
+        env:
+          QT_QPA_PLATFORM: offscreen
+          http_proxy: http://127.0.0.1:9
+          https_proxy: http://127.0.0.1:9
+        run: |
+          set -eu
+          ./build/src/apps/store/sakhr-store --apk-update > offline.log 2>&1 || true
+          cat offline.log
+          grep -q "^apk said: " offline.log
+          grep -q "^the window says: " offline.log
+
+      - name: Upload what apk said
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-real-apk
+          path: |
+            raw.log
+            probe.log
+            offline.log

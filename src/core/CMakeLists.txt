@@ -13,7 +13,11 @@ add_library(sakhr_core STATIC
     windowlist.cpp windowlist.h
     systemstate.cpp systemstate.h
     hijricalendar.cpp hijricalendar.h
-    programs.cpp programs.h)
+    appicon.cpp appicon.h
+    recentfiles.cpp recentfiles.h
+    programs.cpp programs.h
+    packages.cpp packages.h
+    arabiccount.cpp arabiccount.h)
 
 target_include_directories(sakhr_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 

@@ -3,6 +3,7 @@
 #include <QVector>
 #include <QWidget>
 
+#include "core/recentfiles.h"
 #include "startmenu/appcatalog.h"
 
 class QLabel;
@@ -51,9 +52,21 @@ public:
     // probe can tell "filtered" from "still showing everything".
     int resultCount() const;
 
+    // How many recent files the machine's own list has, so the state query can
+    // say whether the row is offering anything.
+    int recentCount() const;
+
+    // Where the recent row and the first recent file are on the screen, so a
+    // probe clicks what the menu drew instead of arithmetic of its own. Empty
+    // when the menu is closed or the results are not showing files.
+    QString recentGeometry() const;
+
 signals:
     void powerActionRequested(PowerAction action);
     void appActivated(const QString &id);
+    // A recent file was picked: the shell opens it with the machine's own
+    // handler. The menu never runs the file itself.
+    void fileRequested(const QString &path);
     // Anything the menu cannot do yet says so on the screen instead of looking
     // alive: the shell puts these words in its notice.
     void noticeRequested(const QString &title, const QString &body);
@@ -70,6 +83,8 @@ private:
     void applyFilter(const QString &text);
     void activateRow(int row);
     void showAllApps();
+    void showRecentFiles();
+    void refreshRecentRow();
     void setRowsVisible(bool visible);
     // Sizes the program list to a whole number of its own rows and turns its
     // scrollbar on when there are more rows than fit: a list cut mid-row is a
@@ -88,6 +103,9 @@ private:
     QPushButton *m_lockButton = nullptr;
     int m_panelTop = 0;
     int m_rightEdge = 0;
+    QWidget *m_recentRow = nullptr;
+    QVector<RecentFile> m_recent;
+    bool m_resultsAreFiles = false;
 };
 
 } // namespace sakhr

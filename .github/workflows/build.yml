@@ -17,6 +17,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The pane tokens have one home, core/panetokens.h. Three windows read them
+      # from there; this fails if a fourth copy appears in an app.
+      - name: No app keeps its own copy of the pane tokens
+        run: sh tools/no-copied-tokens.sh
+
+      # The same rule pointed at the config: a switch that writes a key nothing
+      # reads is a control that lies. Known-unread keys are listed in the script
+      # with who is making them real, and it fails if one of those gains a reader
+      # without the list being cleaned up.
+      - name: Every setting the window writes is read outside it
+        run: sh tools/every-key-has-a-reader.sh
+
       - name: Install Qt6 and the toolchain
         run: |
           # The runner image ships a Microsoft apt source that has started
@@ -403,7 +415,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools \
             libgl1-mesa-dev libxkbcommon-dev libx11-dev fonts-noto-core \
-            openbox xvfb xdotool xterm x11-utils x11-xkb-utils
+            openbox xvfb xdotool xterm x11-utils libqt6svg6 x11-xkb-utils
 
       - name: Build
         run: |
@@ -431,7 +443,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools \
             libgl1-mesa-dev libxkbcommon-dev libx11-dev fonts-noto-core \
-            openbox xvfb xdotool x11-utils imagemagick
+            openbox xvfb xdotool xterm x11-utils imagemagick libqt6svg6
 
       - name: Build
         run: |
@@ -445,6 +457,127 @@ jobs:
         env:
           SAKHR_SETTINGS: build/src/apps/settings/sakhr-settings
         run: timeout 300 tools/frame-probe.sh
+
+      # The machine this ships to has a small screen: 1024x768 and 800x600, with
+      # weak-device mode forced on and real windows on the bar. Frames of every
+      # popup, so the layout can be looked at instead of argued about.
+      - name: The small screens, weak mode on
+        env:
+          LANG: C.UTF-8
+        run: |
+          set -eu
+          SMALL="$RUNNER_TEMP/small"
+          rm -rf "$SMALL"; mkdir -p "$SMALL/home/.config/sakhr"
+          # Weak-device mode on, in a throwaway home: this is the machine the
+          # frames are for, not the runner's own settings.
+          printf '[appearance]\nweak_mode=true\n' > "$SMALL/home/.config/sakhr/settings.conf"
+          export XDG_DATA_DIRS="$PWD/data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+          # The file manager the tree ships, put where an install puts it: its
+          # entry, its icons, and its binary on PATH. Without those the panel
+          # pins nothing, and the frames would show a bar no installed machine
+          # has: a missing button that looks like a layout problem.
+          mkdir -p "$SMALL/home/.local/share/applications" "$SMALL/home/.local/share/icons"
+          cp data/sakhr-filemanager.desktop "$SMALL/home/.local/share/applications/"
+          cp -r data/icons/hicolor "$SMALL/home/.local/share/icons/"
+          export PATH="$PWD/build/src/apps/filemanager:$PATH"
+          i=0
+          for SIZE in 1024x768 800x600; do
+            W=${SIZE%x*}; H=${SIZE#*x}
+            i=$((i+1)); D=":$((90 + i))"
+            Xvfb "$D" -screen 0 "${W}x${H}x24" > "$SMALL/xvfb-$SIZE.log" 2>&1 &
+            XVFB=$!
+            sleep 3
+            DISPLAY="$D" openbox > "$SMALL/openbox-$SIZE.log" 2>&1 &
+            OB=$!
+            sleep 2
+            HOME="$SMALL/home" DISPLAY="$D" ./build/src/sakhr-shell > "$SMALL/shell-$SIZE.log" 2>&1 &
+            SH=$!
+            sleep 4
+            # A task button or two: two windows on the bar, not an empty strip.
+            # Their output is kept: an xterm that dies on a missing font has to
+            # say so instead of leaving a bar that looks honestly empty.
+            DISPLAY="$D" xterm -title 'الطرفية — صخر' -geometry 40x9+60+80 -e sleep 120 \
+              > "$SMALL/xterm1-$SIZE.log" 2>&1 &
+            DISPLAY="$D" xterm -title 'ثانية' -geometry 40x9+300+220 -e sleep 120 \
+              > "$SMALL/xterm2-$SIZE.log" 2>&1 &
+            sleep 5
+            windows=$(DISPLAY="$D" xwininfo -root -tree | grep -c 'XTerm' || true)
+            echo "xterm windows at $SIZE: $windows"
+            if [ "$windows" -lt 2 ]; then
+              echo "the two windows the frames are meant to show are not there"
+              cat "$SMALL/xterm1-$SIZE.log" "$SMALL/xterm2-$SIZE.log" || true
+              exit 1
+            fi
+            sleep 2
+            # The bar has to have taken them in, or the frames would be honest
+            # about an empty bar and useless as a check of the task area.
+            tasks=$(HOME="$SMALL/home" DISPLAY="$D" ./build/src/sakhr-shell --state \
+              | tr ' ' '\n' | grep '^tasks=' | cut -d= -f2)
+            echo "task buttons at $SIZE: ${tasks:-none}"
+            if [ "${tasks:-0}" -lt 2 ]; then
+              echo "the bar did not take in the two windows at $SIZE"
+              exit 1
+            fi
+            DISPLAY="$D" import -window root "shot-$SIZE-desktop.png"
+            # What the bar made of its buttons, in the log: an icon that did not
+            # resolve is a line here, not a guess from a picture.
+            HOME="$SMALL/home" DISPLAY="$D" ./build/src/sakhr-shell --state \
+              | tr ' ' '\n' | grep '^pinned' | sed "s/^/pinned at $SIZE: /" || true
+            for POPUP in menu quick calendar; do
+              HOME="$SMALL/home" DISPLAY="$D" ./build/src/sakhr-shell "--toggle-$POPUP"
+              sleep 1
+              DISPLAY="$D" import -window root "shot-$SIZE-$POPUP.png"
+              HOME="$SMALL/home" DISPLAY="$D" ./build/src/sakhr-shell "--toggle-$POPUP"
+              sleep 1
+            done
+            kill "$SH" "$OB" "$XVFB" 2>/dev/null || true
+            pkill -f "xterm -title" 2>/dev/null || true
+            sleep 1
+            # The popups must be in the frames, not missed by them.
+            echo "--- $SIZE ---"
+            for POPUP in menu quick calendar; do
+              if [ ! -s "shot-$SIZE-$POPUP.png" ]; then
+                echo "no frame for the $POPUP at $SIZE"; exit 1
+              fi
+            done
+            tail -5 "$SMALL/shell-$SIZE.log" || true
+          done
+          python3 - <<'PY'
+          import glob, struct
+          names = sorted(glob.glob("shot-1024x768-*.png") + glob.glob("shot-800x600-*.png"))
+          if len(names) < 8:
+              raise SystemExit("expected eight frames, got %d" % len(names))
+          for name in names:
+              with open(name, "rb") as fh:
+                  head = fh.read(24)
+              if head[:8] != b"\x89PNG\r\n\x1a\n":
+                  raise SystemExit(name + " is not a PNG")
+              width, height = struct.unpack(">II", head[16:24])
+              want = (1024, 768) if "1024x768" in name else (800, 600)
+              if (width, height) != want:
+                  raise SystemExit("%s is %dx%d, expected %dx%d" % (name, width, height, want[0], want[1]))
+              print("%s: %dx%d ok" % (name, width, height))
+          PY
+
+      # The number the project is judged by, for the shell alone: idle CPU over a
+      # real window with nothing happening, and PSS, in weak mode with no
+      # compositor and with one, so the difference is ours to quote.
+      - name: The numbers for the shell alone
+        env:
+          SAKHR_SHELL: build/src/sakhr-shell
+        run: |
+          sudo apt-get install -y --no-install-recommends picom \
+            || echo "no picom on this image; the composited half reports skipped"
+          timeout 300 tools/measure-shell.sh | tee measure-shell.txt
+
+      - name: Upload the small-screen frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: small-screens
+          path: |
+            shot-1024x768-*.png
+            shot-800x600-*.png
+          if-no-files-found: error
 
       - name: Upload the frame
         uses: actions/upload-artifact@v4

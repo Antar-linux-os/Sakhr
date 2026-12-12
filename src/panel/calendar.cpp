@@ -81,10 +81,16 @@ void CalendarPopup::setCaptureMode(bool on)
 
 QString CalendarPopup::describe() const
 {
-    return QStringLiteral("%1-%2 day=%3")
+    // The Hijri month the header line names, as numbers, so the probe can hold
+    // it against what the shell says the selected day's Hijri date is. The line
+    // and the footer must never disagree about the same day.
+    const HijriDate hijri = hijriDate(m_selected);
+    return QStringLiteral("%1-%2 day=%3 hijri-month=%4 hijri-year=%5")
         .arg(m_shown.year())
         .arg(m_shown.month())
-        .arg(m_selected.toString(Qt::ISODate));
+        .arg(m_selected.toString(Qt::ISODate))
+        .arg(hijri.valid ? hijri.month : -1)
+        .arg(hijri.valid ? hijri.year : -1);
 }
 
 QRectF CalendarPopup::previousRect() const
@@ -171,7 +177,11 @@ void CalendarPopup::paintEvent(QPaintEvent *)
 
     painter.setFont(theme::arabicFont(10));
     painter.setPen(QPen(theme::clockDate()));
-    const QString hijri = hijriText(m_shown);
+    // The Hijri month of the day wearing the marker, not of the first of the
+    // Gregorian month: December 2026 begins in Jumada II and ends in Rajab, and
+    // a header naming one while the footer names the other reads as a bug
+    // because it is one.
+    const QString hijri = hijriText(m_selected);
     if (!hijri.isEmpty()) {
         painter.drawText(QRectF(kPadding, kPadding + kHeaderHeight,
                                 width() - 2 * kPadding, kHijriHeight),

@@ -16,7 +16,13 @@ namespace sakhr {
 class SettingsStore;
 }
 
+class QLabel;
+
 namespace sakhr::settings {
+
+// The label a settings row is built from, so the check renders the same widget
+// the window shows rather than a copy of it.
+QLabel *makeRowLabel(const QString &content);
 
 class ToggleSwitch;
 class TokenSlider;

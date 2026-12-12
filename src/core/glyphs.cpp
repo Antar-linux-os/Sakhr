@@ -241,6 +241,116 @@ void drawWarning(QPainter &p, qreal x, qreal y, qreal w, qreal h)
     p.drawPoint(QPointF(x + w * 0.50, y + h * 0.72));
 }
 
+// ---- the file manager's set -------------------------------------------------
+
+// The folder: a tab on the top edge, rounded corners, stroke only, as the
+// concept draws it in the grid at 42px.
+void drawFolder(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    QPainterPath path;
+    path.moveTo(x + w * 0.10, y + h * 0.80);
+    path.lineTo(x + w * 0.10, y + h * 0.30);
+    path.lineTo(x + w * 0.36, y + h * 0.30);
+    path.lineTo(x + w * 0.44, y + h * 0.22);
+    path.lineTo(x + w * 0.64, y + h * 0.22);
+    path.lineTo(x + w * 0.72, y + h * 0.30);
+    path.lineTo(x + w * 0.90, y + h * 0.30);
+    path.lineTo(x + w * 0.90, y + h * 0.80);
+    path.closeSubpath();
+    p.drawPath(path);
+}
+
+// The file: a page with the corner folded over.
+void drawFilePage(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    QPainterPath path;
+    path.moveTo(x + w * 0.26, y + h * 0.14);
+    path.lineTo(x + w * 0.60, y + h * 0.14);
+    path.lineTo(x + w * 0.76, y + h * 0.32);
+    path.lineTo(x + w * 0.76, y + h * 0.86);
+    path.lineTo(x + w * 0.26, y + h * 0.86);
+    path.closeSubpath();
+    p.drawPath(path);
+    p.drawLine(QPointF(x + w * 0.60, y + h * 0.14), QPointF(x + w * 0.60, y + h * 0.32));
+    p.drawLine(QPointF(x + w * 0.60, y + h * 0.32), QPointF(x + w * 0.76, y + h * 0.32));
+}
+
+void drawHome(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    p.drawLine(QPointF(x + w * 0.14, y + h * 0.48), QPointF(x + w * 0.50, y + h * 0.16));
+    p.drawLine(QPointF(x + w * 0.50, y + h * 0.16), QPointF(x + w * 0.86, y + h * 0.48));
+    p.drawLine(QPointF(x + w * 0.24, y + h * 0.46), QPointF(x + w * 0.24, y + h * 0.84));
+    p.drawLine(QPointF(x + w * 0.76, y + h * 0.46), QPointF(x + w * 0.76, y + h * 0.84));
+    p.drawLine(QPointF(x + w * 0.24, y + h * 0.84), QPointF(x + w * 0.76, y + h * 0.84));
+}
+
+void drawDownload(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    p.drawLine(QPointF(x + w * 0.50, y + h * 0.14), QPointF(x + w * 0.50, y + h * 0.58));
+    p.drawLine(QPointF(x + w * 0.32, y + h * 0.40), QPointF(x + w * 0.50, y + h * 0.58));
+    p.drawLine(QPointF(x + w * 0.68, y + h * 0.40), QPointF(x + w * 0.50, y + h * 0.58));
+    p.drawLine(QPointF(x + w * 0.20, y + h * 0.76), QPointF(x + w * 0.20, y + h * 0.86));
+    p.drawLine(QPointF(x + w * 0.20, y + h * 0.86), QPointF(x + w * 0.80, y + h * 0.86));
+    p.drawLine(QPointF(x + w * 0.80, y + h * 0.86), QPointF(x + w * 0.80, y + h * 0.76));
+}
+
+void drawDocuments(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    p.drawRoundedRect(QRectF(x + w * 0.26, y + h * 0.14, w * 0.48, h * 0.72), w * 0.05, w * 0.05);
+    p.drawLine(QPointF(x + w * 0.36, y + h * 0.36), QPointF(x + w * 0.64, y + h * 0.36));
+    p.drawLine(QPointF(x + w * 0.36, y + h * 0.50), QPointF(x + w * 0.64, y + h * 0.50));
+    p.drawLine(QPointF(x + w * 0.36, y + h * 0.64), QPointF(x + w * 0.56, y + h * 0.64));
+}
+
+void drawImage(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    p.drawRoundedRect(QRectF(x + w * 0.12, y + h * 0.22, w * 0.76, h * 0.56), w * 0.05, w * 0.05);
+    p.drawEllipse(QRectF(x + w * 0.28, y + h * 0.34, w * 0.14, h * 0.14));
+    QPainterPath hill;
+    hill.moveTo(x + w * 0.18, y + h * 0.72);
+    hill.lineTo(x + w * 0.42, y + h * 0.50);
+    hill.lineTo(x + w * 0.60, y + h * 0.66);
+    hill.lineTo(x + w * 0.72, y + h * 0.56);
+    hill.lineTo(x + w * 0.84, y + h * 0.72);
+    p.drawPath(hill);
+}
+
+void drawVideo(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    p.drawRoundedRect(QRectF(x + w * 0.10, y + h * 0.30, w * 0.56, h * 0.40), w * 0.05, w * 0.05);
+    QPainterPath lens;
+    lens.moveTo(x + w * 0.70, y + h * 0.44);
+    lens.lineTo(x + w * 0.90, y + h * 0.32);
+    lens.lineTo(x + w * 0.90, y + h * 0.68);
+    lens.lineTo(x + w * 0.70, y + h * 0.56);
+    p.drawPath(lens);
+}
+
+void drawDisk(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    p.drawRoundedRect(QRectF(x + w * 0.10, y + h * 0.28, w * 0.80, h * 0.44), w * 0.07, w * 0.07);
+    p.drawLine(QPointF(x + w * 0.10, y + h * 0.44), QPointF(x + w * 0.90, y + h * 0.44));
+    p.drawLine(QPointF(x + w * 0.10, y + h * 0.58), QPointF(x + w * 0.90, y + h * 0.58));
+}
+
+void drawChevronLeft(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    p.drawLine(QPointF(x + w * 0.62, y + h * 0.18), QPointF(x + w * 0.36, y + h * 0.50));
+    p.drawLine(QPointF(x + w * 0.36, y + h * 0.50), QPointF(x + w * 0.62, y + h * 0.82));
+}
+
+void drawChevronRight(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    p.drawLine(QPointF(x + w * 0.38, y + h * 0.18), QPointF(x + w * 0.64, y + h * 0.50));
+    p.drawLine(QPointF(x + w * 0.64, y + h * 0.50), QPointF(x + w * 0.38, y + h * 0.82));
+}
+
+void drawMenu(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    for (qreal fy : {0.28, 0.50, 0.72})
+        p.drawLine(QPointF(x + w * 0.16, y + h * fy), QPointF(x + w * 0.84, y + h * fy));
+}
+
 } // namespace
 
 void paintGlyph(QPainter &painter, Glyph glyph, const QRectF &rect, const QColor &color)
@@ -284,6 +394,17 @@ void paintGlyph(QPainter &painter, Glyph glyph, const QRectF &rect, const QColor
     case Glyph::Person: drawPerson(painter, x, y, w, h); break;
     case Glyph::Close: drawClose(painter, x, y, w, h); break;
     case Glyph::Warning: drawWarning(painter, x, y, w, h); break;
+    case Glyph::Folder: drawFolder(painter, x, y, w, h); break;
+    case Glyph::FilePage: drawFilePage(painter, x, y, w, h); break;
+    case Glyph::Home: drawHome(painter, x, y, w, h); break;
+    case Glyph::Download: drawDownload(painter, x, y, w, h); break;
+    case Glyph::Documents: drawDocuments(painter, x, y, w, h); break;
+    case Glyph::Image: drawImage(painter, x, y, w, h); break;
+    case Glyph::Video: drawVideo(painter, x, y, w, h); break;
+    case Glyph::Disk: drawDisk(painter, x, y, w, h); break;
+    case Glyph::ChevronLeft: drawChevronLeft(painter, x, y, w, h); break;
+    case Glyph::ChevronRight: drawChevronRight(painter, x, y, w, h); break;
+    case Glyph::Menu: drawMenu(painter, x, y, w, h); break;
     case Glyph::Dot:
         painter.setBrush(color);
         painter.drawEllipse(QRectF(x + w * 0.2, y + h * 0.2, w * 0.6, h * 0.6));

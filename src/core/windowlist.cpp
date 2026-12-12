@@ -58,21 +58,44 @@ QString titleOf(Window window)
     unsigned long after = 0;
     unsigned char *data = nullptr;
 
+    // Any type, not UTF8_STRING: a window that set its title as STRING is still
+    // a window with a title, and asking for UTF8_STRING alone made an Arabic
+    // title read as no title at all, which is how a button ended up saying the
+    // program's class instead of what is open.
     if (XGetWindowProperty(display(), window, atom("_NET_WM_NAME"), 0, 1024, False,
-                           atom("UTF8_STRING"), &type, &format, &count, &after, &data)
+                           AnyPropertyType, &type, &format, &count, &after, &data)
             == Success
         && data) {
-        const QString title = QString::fromUtf8(reinterpret_cast<char *>(data), int(count));
+        const QByteArray bytes(reinterpret_cast<const char *>(data), int(count));
         XFree(data);
+        const QString title = (type == atom("UTF8_STRING")) ? QString::fromUtf8(bytes)
+                                                             : QString::fromLatin1(bytes);
         if (!title.isEmpty())
             return title;
     }
 
-    char *name = nullptr;
-    if (XFetchName(display(), window, &name) && name) {
-        const QString title = QString::fromUtf8(name);
-        XFree(name);
-        return title;
+    // The old title property, in whatever encoding the application chose:
+    // Latin-1, COMPOUND_TEXT or UTF-8, and an Arabic title is almost always one
+    // of the last two. Xutf8TextPropertyToTextList is the only reading that
+    // handles all three, so it is asked first and the raw bytes are the last
+    // resort.
+    XTextProperty property;
+    if (XGetWMName(display(), window, &property) && property.value && property.nitems > 0) {
+        char **list = nullptr;
+        int count = 0;
+        const int converted = Xutf8TextPropertyToTextList(display(), &property, &list, &count);
+        if ((converted == Success || converted >= 0) && list && count > 0) {
+            const QString title = QString::fromUtf8(list[0]);
+            XFreeStringList(list);
+            XFree(property.value);
+            if (!title.isEmpty())
+                return title;
+        }
+        const QString raw = QString::fromLatin1(reinterpret_cast<const char *>(property.value),
+                                                int(property.nitems));
+        XFree(property.value);
+        if (!raw.isEmpty())
+            return raw;
     }
     return QString();
 }
@@ -199,6 +222,12 @@ QVector<WindowInfo> WindowList::windows()
         info.wmClass = classOf(static_cast<Window>(id));
         info.active = (id == active);
         info.hidden = isHidden(static_cast<Window>(id));
+        // A button tells people what is open, so the title comes first. A window
+        // with no title yet falls back to its own program name, and only a window
+        // that answers with neither gets a generic word: "a window" says nothing
+        // a person can use.
+        if (info.title.isEmpty())
+            info.title = info.wmClass;
         if (info.title.isEmpty())
             info.title = QStringLiteral("نافذة");
         out.append(info);
