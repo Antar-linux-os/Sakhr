@@ -99,6 +99,22 @@ def check_masks():
 
 
 def check_xml():
+    # The caption order is decided at runtime from the language, in the session script, into the
+    # copy openbox is started with. A static layout that says one thing while the script says
+    # another is how a title bar keeps the wrong order in one language and looks right in the
+    # other, so both orders must exist in the one place that chooses.
+    session_script = os.path.join(ROOT, "data", "sakhr-session")
+    if os.path.isfile(session_script):
+        session_text = open(session_script, encoding="utf-8").read()
+        for needed, why in (
+            ("layout=CMNL", "the Arabic caption order"),
+            ("layout=NMCL", "the other caption order"),
+            ("${LANG%%.*}", "reading the language"),
+        ):
+            if needed not in session_text:
+                problems.append("data/sakhr-session lost %s (%s)" % (why, needed))
+    else:
+        problems.append("missing data/sakhr-session")
     for relative in ("data/labwc/rc.xml", "data/openbox/rc.xml"):
         path = os.path.join(ROOT, relative)
         if not os.path.isfile(path):
@@ -112,7 +128,10 @@ def check_xml():
         text = open(path, encoding="utf-8").read()
         if "<name>Sakhr</name>" not in text:
             problems.append("%s does not select the Sakhr theme" % relative)
-        if "NMCL" not in text:
+        # The caption order follows the language, and sakhr-session writes the runtime copy with
+        # CMNL for Arabic and NMCL otherwise, so either is a valid static value here. What must
+        # not happen is a layout with no order at all, or a session that stopped deciding it.
+        if "NMCL" not in text and "CMNL" not in text:
             problems.append("%s does not put the buttons at the left end" % relative)
 
 
