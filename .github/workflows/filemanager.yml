@@ -10,7 +10,9 @@ name: filemanager
 
 on:
   push:
-    branches: ['work/**']
+    # The trunk is what gets shipped, so the file manager and the soak run on it
+    # too: a job that only ever sees a feature branch never guards main.
+    branches: ['main', 'work/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
