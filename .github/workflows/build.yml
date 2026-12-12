@@ -277,7 +277,7 @@ jobs:
 
       - name: Install the toolchain and Qt6
         run: |
-          apk add --no-cache build-base cmake ninja qt6-qtbase-dev qt6-qtbase font-noto
+          apk add --no-cache build-base cmake ninja qt6-qtbase-dev qt6-qtbase font-noto linux-pam-dev
 
       - name: Configure and build
         run: |
@@ -314,7 +314,7 @@ jobs:
 
       - name: Install abuild
         run: |
-          apk add --no-cache alpine-sdk cmake ninja qt6-qtbase-dev font-noto
+          apk add --no-cache alpine-sdk cmake ninja qt6-qtbase-dev font-noto linux-pam-dev
           adduser -D builder
           # abuild refuses to run for a user outside its own group.
           addgroup builder abuild

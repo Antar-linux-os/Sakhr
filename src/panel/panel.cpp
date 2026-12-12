@@ -81,7 +81,7 @@ Panel::Panel(SettingsStore *settings, QWidget *parent)
     setCursor(Qt::ArrowCursor);
     setMouseTracking(true);
 
-    // The logo Yahya sent, not a drawing of it. The token says 26 inside the
+    // The logo the owner sent, not a drawing of it. The token says 26 inside the
     // 44x34 start button, but his mark carries fine fronds that close up at that
     // size, so it is drawn at 30: the largest that still leaves the button's own
     // padding, and he chose this over a simplified small cut.

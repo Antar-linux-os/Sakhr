@@ -6,10 +6,10 @@ pkgdesc="Sakhr - the desktop shell for AntarLinuxOS"
 url="https://github.com/Antar-linux-os/Sakhr"
 arch="all"
 license="GPL-3.0-or-later"
-makedepends="cmake ninja qt6-qtbase-dev"
+makedepends="cmake ninja qt6-qtbase-dev linux-pam-dev"
 # wlr-randr and xrandr are what the Settings Display page reads and sets modes
 # with; without them the page cannot do its job on an installed system.
-depends="qt6-qtbase font-noto wlr-randr xrandr"
+depends="qt6-qtbase font-noto wlr-randr xrandr linux-pam"
 subpackages=""
 source="$pkgname-$pkgver.tar.gz"
 sha512sums="" # filled in by the CI job from the tarball it builds

@@ -731,7 +731,7 @@ exit 0
         if (page) {
             // An Arabic name with a space in it, typed into a field that runs
             // right to left, stored and read back letter for letter.
-            const QString arabic = QString::fromUtf8("يحيي يحيي");
+            const QString arabic = QString::fromUtf8("سالم عبد الله");
             page->setNameText(arabic);
             check(page->nameText() == arabic,
                   QStringLiteral("an Arabic name survives as typed (%1)").arg(page->nameText()));
