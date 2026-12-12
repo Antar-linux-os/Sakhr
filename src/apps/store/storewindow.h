@@ -8,6 +8,7 @@
 #include "core/packages.h"
 
 class QLabel;
+class QStackedWidget;
 class QLineEdit;
 class QPushButton;
 class QVBoxLayout;
@@ -35,6 +36,19 @@ class StoreWindow : public sakhr::FrameWindow
 public:
     explicit StoreWindow(QWidget *parent = nullptr);
 
+    // The two doors into the store, inside the window: the distro's own
+    // programs first, then a search of everything apk has. The choice used to be
+    // a toolkit dialog shown before this window existed.
+    enum class Section { System, Search };
+    Section section() const { return section_; }
+    void showSection(Section section);
+    // What the first section says above its rows: «برامج النظام», or the
+    // category the person opened.
+    QString sectionTitle() const;
+    // The categories as rows, one per line, as the first section shows them.
+    int categoryRowCount() const;
+    QString categoryRowText(int index) const;
+
     // ---- what the checks drive -------------------------------------------
     int categoryCount() const;
     QString categoryLabel(int index) const;
@@ -57,12 +71,21 @@ public:
 private:
     void buildChrome();
     void showResults(const QVector<packages::Package> &list, const QString &emptyWords);
+    void showCategories();
+    void renderSystem();
     void setStatus(const QString &text);
-    void clearRows();
-    void renderRows();
+    void clearInto(QVBoxLayout *into);
+    void renderRows(QVBoxLayout *into, const QVector<packages::Package> &list,
+                    const QString &emptyWords);
 
     QLineEdit *search_ = nullptr;
-    QVBoxLayout *rows_ = nullptr;
+    QStackedWidget *stack_ = nullptr;
+    QPushButton *systemTab_ = nullptr;
+    QPushButton *searchTab_ = nullptr;
+    QPushButton *back_ = nullptr;
+    QLabel *systemTitle_ = nullptr;
+    QVBoxLayout *systemRows_ = nullptr;
+    QVBoxLayout *searchRows_ = nullptr;
     QLabel *status_ = nullptr;
     QLabel *updated_ = nullptr;
     QWidget *sidebar_ = nullptr;
@@ -71,6 +94,7 @@ private:
     QVector<packages::Package> results_;
     QStringList installedNames_;
     QString emptyWords_;
+    Section section_ = Section::System;
     int currentCategory_ = -1;
     int refreshes_ = 0;
 };

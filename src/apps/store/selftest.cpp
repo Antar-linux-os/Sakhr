@@ -241,7 +241,20 @@ exec "$@"
         check(window.refreshCount() == 0,
               QStringLiteral("opening the window does not refresh the index"));
 
+        // The choice is inside the window: two sections, opening on the first.
+        check(window.section() == StoreWindow::Section::System,
+              QStringLiteral("the store opens on برامج النظام"));
+        check(window.sectionTitle() == QStringLiteral("برامج النظام"),
+              QStringLiteral("and says so above the rows: %1").arg(window.sectionTitle()));
+        check(window.categoryRowCount() == window.categoryCount(),
+              QStringLiteral("every category has a row (%1)").arg(window.categoryRowCount()));
+        check(window.categoryRowText(0).contains(QStringLiteral("برنامج")),
+              QStringLiteral("and each row says how many programs it holds: %1")
+                  .arg(window.categoryRowText(0)));
+
         window.search(QStringLiteral("firefox"));
+        check(window.section() == StoreWindow::Section::Search,
+              QStringLiteral("a search moves to بحث في الحزم"));
         check(window.resultCount() == 2,
               QStringLiteral("a search lists %1 package(s)").arg(window.resultCount()));
         check(window.statusText().contains(QStringLiteral("2")),
@@ -261,6 +274,10 @@ exec "$@"
 
         // A category that finds nothing says so too.
         window.selectCategory(0);
+        check(window.section() == StoreWindow::Section::System,
+              QStringLiteral("a category opens inside برامج النظام"));
+        check(window.sectionTitle() == window.categoryLabel(0),
+              QStringLiteral("with the category named above its rows: %1").arg(window.sectionTitle()));
         check(window.resultCount() >= 0, QStringLiteral("a category opens"));
         if (window.resultCount() == 0)
             check(!window.emptyText().isEmpty(),

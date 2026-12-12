@@ -199,16 +199,22 @@ int main(int argc, char *argv[])
     const QCommandLineOption categoryOption(QStringLiteral("category"),
                                             QStringLiteral("Open this category first."),
                                             QStringLiteral("index"));
+    const QCommandLineOption sectionOption(
+        QStringLiteral("section"), QStringLiteral("Open on this section: system or search."),
+        QStringLiteral("name"), QStringLiteral("system"));
     const QCommandLineOption homeOption(
         QStringLiteral("home"), QStringLiteral("Use this directory as HOME."), QStringLiteral("dir"));
     parser.addOption(screenshotOption);
     parser.addOption(sizeOption);
     parser.addOption(searchOption);
     parser.addOption(categoryOption);
+    parser.addOption(sectionOption);
     parser.addOption(homeOption);
     parser.process(app);
 
     sakhr::store::StoreWindow window;
+    if (parser.value(sectionOption) == QStringLiteral("search"))
+        window.showSection(sakhr::store::StoreWindow::Section::Search);
     if (parser.isSet(categoryOption))
         window.selectCategory(parser.value(categoryOption).toInt());
     else if (parser.isSet(searchOption))

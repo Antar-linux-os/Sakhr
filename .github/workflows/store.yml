@@ -65,7 +65,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import struct
-          names = ["store-01-search", "store-02-category", "store-03-empty"]
+          names = ["store-01-system", "store-02-category", "store-03-search", "store-04-empty"]
           for name in names:
               path = "docs/screenshots/" + name + ".png"
               with open(path, "rb") as fh:

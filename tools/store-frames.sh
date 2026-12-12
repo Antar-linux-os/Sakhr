@@ -68,8 +68,9 @@ shoot() { # name, then the options
     "$APP" --home "$WORK/home" --size "$SIZE" --screenshot "$OUT/$name" "$@" >/dev/null 2>&1
 }
 
-shoot store-01-search.png --search firefox
+shoot store-01-system.png --section system
 shoot store-02-category.png --category 1
-shoot store-03-empty.png --search zzz-nothing
+shoot store-03-search.png --search firefox
+shoot store-04-empty.png --search zzz-nothing
 
 echo "store-frames: wrote $(ls "$OUT" | grep -c '^store-0') frames to $OUT"

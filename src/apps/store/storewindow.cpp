@@ -7,6 +7,7 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QStackedWidget>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -36,6 +37,50 @@ QLabel *text(const QString &content, int pixelSize, const QColor &colour,
 QString ltr(const QString &text)
 {
     return QString(QChar(0x202A)) + text + QChar(0x202C);
+}
+
+// A scrolling column of rows, the shape both sections use.
+QScrollArea *rowScroller(QVBoxLayout **rows, const QString &fill)
+{
+    auto *scroll = new QScrollArea;
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    auto *holder = new QWidget;
+    holder->setStyleSheet(QStringLiteral("background: %1;").arg(fill));
+    *rows = new QVBoxLayout(holder);
+    (*rows)->setContentsMargins(16, 4, 16, 8);
+    (*rows)->setSpacing(0);
+    (*rows)->addStretch(1);
+    scroll->setWidget(holder);
+    // A slim scrollbar in the pane's own greys, on the side the layout puts it.
+    scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    scroll->setStyleSheet(QStringLiteral(
+        "QScrollBar:vertical { background: transparent; width: 8px; margin: 0; }"
+        "QScrollBar::handle:vertical { background: #c2c6cb; border-radius: 4px; min-height: 24px; }"
+        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+        "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }"));
+    return scroll;
+}
+
+// The tab strip and the small buttons are the shell's fields: a light fill, one
+// border, a 5px corner. Selected is the pane's own grey, so the open section
+// reads as joined to what is under it.
+QString tabStyle(bool on)
+{
+    return on ? QStringLiteral("QPushButton { background: #f1f2f4; border: 1px solid #c2c6cb;"
+                               " border-bottom-color: #f1f2f4; border-radius: 5px;"
+                               " color: #2c2f33; padding: 4px 14px; }")
+              : QStringLiteral("QPushButton { background: transparent; border: 1px solid transparent;"
+                               " color: #6f757d; padding: 4px 14px; }"
+                               "QPushButton:hover { background: #e9ebee; border-radius: 5px; }");
+}
+
+QString buttonStyle()
+{
+    return QStringLiteral("QPushButton { background: #f7f8f9; border: 1px solid #c2c6cb;"
+                          " border-radius: 5px; color: #33363a; padding: 3px 14px; }"
+                          "QPushButton:hover { background: #ffffff; }"
+                          "QPushButton:pressed { background: #e6e8ea; }");
 }
 
 QFrame *divider()
@@ -115,7 +160,7 @@ StoreWindow::StoreWindow(QWidget *parent)
     if (!error.isEmpty())
         setStatus(plainApkError(error));
     else
-        setStatus(QStringLiteral("قول اسم الحزمة، أو اختار قسم."));
+        setStatus(QStringLiteral("اختار قسم من برامج النظام، أو دوّر على حزمة."));
 
     if (!packages::available())
         setStatus(QStringLiteral("مفيش apk على الجهاز ده، فمفيش حاجة تتثبت."));
@@ -134,78 +179,91 @@ void StoreWindow::buildChrome()
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
 
-    // ---- search, above everything -----------------------------------------
+    // ---- the two doors, inside the window ---------------------------------
+    // Before this, the choice was a toolkit dialog that appeared first: not our
+    // frame, not our buttons, and the wrong side for Arabic. The choice is a
+    // strip of two tabs now, and the window opens on the first.
+    auto *tabs = new QWidget;
+    tabs->setStyleSheet(QStringLiteral("background: #e2e4e7;"
+                                       "border-bottom: 1px solid #c2c6cb;"));
+    auto *tabLine = new QHBoxLayout(tabs);
+    tabLine->setContentsMargins(tokens::panePaddingH, 6, tokens::panePaddingH, 6);
+    tabLine->setSpacing(6);
+
+    systemTab_ = new QPushButton(QStringLiteral("برامج النظام"));
+    searchTab_ = new QPushButton(QStringLiteral("بحث في الحزم"));
+    for (QPushButton *tab : {systemTab_, searchTab_}) {
+        tab->setFont(theme::arabicFont(tokens::fontRowLabel, QFont::DemiBold));
+        tab->setCursor(Qt::PointingHandCursor);
+        tab->setCheckable(true);
+        tab->setStyleSheet(tabStyle(false));
+        tabLine->addWidget(tab, 0);
+    }
+    tabLine->addStretch(1);
+    connect(systemTab_, &QPushButton::clicked, this, [this]() { showSection(Section::System); });
+    connect(searchTab_, &QPushButton::clicked, this, [this]() { showSection(Section::Search); });
+    outer->addWidget(tabs);
+
+    stack_ = new QStackedWidget;
+
+    // ---- section one: the programs the distro ships -----------------------
+    auto *systemPage = new QWidget;
+    auto *systemOuter = new QVBoxLayout(systemPage);
+    systemOuter->setContentsMargins(0, 0, 0, 0);
+    systemOuter->setSpacing(0);
+
+    auto *systemHead = new QHBoxLayout();
+    systemHead->setContentsMargins(tokens::panePaddingH, 10, tokens::panePaddingH, 2);
+    systemHead->setSpacing(8);
+    systemTitle_ = text(QStringLiteral("برامج النظام"), tokens::fontRowLabel, tokens::paneTitle,
+                        QFont::DemiBold);
+    systemHead->addWidget(systemTitle_, 1);
+    back_ = new QPushButton(QStringLiteral("رجوع"));
+    back_->setFont(theme::arabicFont(tokens::fontNote));
+    back_->setCursor(Qt::PointingHandCursor);
+    back_->setStyleSheet(buttonStyle());
+    back_->hide();
+    connect(back_, &QPushButton::clicked, this, [this]() { showCategories(); });
+    systemHead->addWidget(back_, 0);
+    systemOuter->addLayout(systemHead);
+
+    systemOuter->addWidget(rowScroller(&systemRows_, QStringLiteral("#f1f2f4")), 1);
+    stack_->addWidget(systemPage);
+
+    // ---- section two: search ----------------------------------------------
+    auto *searchPage = new QWidget;
+    auto *searchOuter = new QVBoxLayout(searchPage);
+    searchOuter->setContentsMargins(0, 0, 0, 0);
+    searchOuter->setSpacing(0);
+
     auto *top = new QWidget;
     auto *topLine = new QHBoxLayout(top);
-    topLine->setContentsMargins(tokens::panePaddingH, 8, tokens::panePaddingH, 8);
+    topLine->setContentsMargins(tokens::panePaddingH, 10, tokens::panePaddingH, 6);
     topLine->setSpacing(8);
 
     search_ = new QLineEdit;
     search_->setLayoutDirection(Qt::RightToLeft);
     search_->setAlignment(Qt::AlignRight | Qt::AlignAbsolute);
     search_->setFont(theme::arabicFont(tokens::fontRowLabel));
-    search_->setPlaceholderText(QStringLiteral("دوّر على حزمة"));
+    search_->setPlaceholderText(QStringLiteral("اسم الحزمة"));
     topLine->addWidget(search_, 1);
 
-    refresh_ = new QPushButton(QStringLiteral("حدّث"));
+    refresh_ = new QPushButton(QStringLiteral("حدّث القايمة"));
     refresh_->setFont(theme::arabicFont(tokens::fontRowLabel));
-    refresh_->setStyleSheet(QStringLiteral(
-        "QPushButton { background: #f7f8f9; border: 1px solid #c2c6cb; border-radius: 5px;"
-        " color: #33363a; padding: 4px 12px; }"
-        "QPushButton:hover { background: #ffffff; }"));
+    refresh_->setCursor(Qt::PointingHandCursor);
+    refresh_->setStyleSheet(buttonStyle());
     topLine->addWidget(refresh_, 0);
-    outer->addWidget(top);
+    searchOuter->addWidget(top);
 
     updated_ = text(QStringLiteral("القايمة من apk، ولسه محدّثتهاش."), tokens::fontNote,
                     tokens::rowDesc);
     updated_->setContentsMargins(tokens::panePaddingH, 0, tokens::panePaddingH, 6);
-    outer->addWidget(updated_);
+    searchOuter->addWidget(updated_);
 
-    // ---- sidebar and rows --------------------------------------------------
-    auto *body = new QHBoxLayout();
-    body->setContentsMargins(0, 0, 0, 0);
-    body->setSpacing(0);
+    searchOuter->addWidget(rowScroller(&searchRows_, QStringLiteral("#f1f2f4")), 1);
+    stack_->addWidget(searchPage);
 
-    auto *results = new QScrollArea;
-    results->setWidgetResizable(true);
-    results->setFrameShape(QFrame::NoFrame);
-    auto *holder = new QWidget;
-    holder->setStyleSheet(QStringLiteral("background: #f1f2f4;"));
-    rows_ = new QVBoxLayout(holder);
-    rows_->setContentsMargins(tokens::panePaddingH, 4, tokens::panePaddingH, 8);
-    rows_->setSpacing(0);
-    rows_->addStretch(1);
-    results->setWidget(holder);
-
-    // The categories: one list, in categories.cpp, so a rename is one line.
-    sidebar_ = new QWidget;
-    sidebar_->setFixedWidth(tokens::sidebarWidth);
-    sidebar_->setStyleSheet(QStringLiteral("background: #e2e4e7;"
-                                           "border-left: 1px solid #c2c6cb;"));
-    auto *side = new QVBoxLayout(sidebar_);
-    side->setContentsMargins(6, 8, 6, 8);
-    side->setSpacing(2);
-    const QVector<Category> &list = categories();
-    for (int i = 0; i < list.size(); ++i) {
-        auto *row = new QPushButton(list.at(i).label);
-        row->setFlat(true);
-        row->setCursor(Qt::PointingHandCursor);
-        row->setFont(theme::arabicFont(tokens::fontRowLabel));
-        row->setStyleSheet(QStringLiteral(
-            "QPushButton { text-align: right; padding: 3px 8px; border: none;"
-            " color: #3d4146; background: transparent; }"
-            "QPushButton:hover { background: #e6e8ea; border-radius: 5px; }"));
-        connect(row, &QPushButton::clicked, this, [this, i]() { selectCategory(i); });
-        side->addWidget(row);
-    }
-    side->addStretch(1);
-
-    // Right to left: the sidebar goes in first, so it lands on the right and the
-    // rows take the rest, exactly as the Settings window has them.
-    body->addWidget(sidebar_, 0);
-    body->addWidget(results, 1);
-
-    outer->addLayout(body, 1);
+    outer->addWidget(stack_, 1);
 
     // ---- the line every click answers on -----------------------------------
     status_ = text(QString(), tokens::fontNote, tokens::noteText);
@@ -219,14 +277,113 @@ void StoreWindow::buildChrome()
         search(search_->text());
     });
     connect(refresh_, &QPushButton::clicked, this, [this]() { refreshIndex(); });
+
+    // The first section opens on the categories themselves, which is the
+    // window's front page.
+    showSection(Section::System);
+    showCategories();
 }
 
-void StoreWindow::clearRows()
+void StoreWindow::showSection(Section section)
 {
-    while (rows_->count() > 1) {
-        QLayoutItem *item = rows_->takeAt(0);
-        if (item->widget())
+    section_ = section;
+    stack_->setCurrentIndex(section == Section::System ? 0 : 1);
+    systemTab_->setChecked(section == Section::System);
+    searchTab_->setChecked(section == Section::Search);
+    systemTab_->setStyleSheet(tabStyle(section == Section::System));
+    searchTab_->setStyleSheet(tabStyle(section == Section::Search));
+    if (section == Section::Search) {
+        search_->setFocus();
+        if (results_.isEmpty() && emptyWords_.isEmpty())
+            setStatus(QStringLiteral("اكتب اسم حزمة، أو اختار قسم من برامج النظام."));
+    } else if (currentCategory_ < 0) {
+        setStatus(QStringLiteral("اختار قسم، أو دوّر على حزمة."));
+    }
+}
+
+QString StoreWindow::sectionTitle() const
+{
+    return systemTitle_ ? systemTitle_->text() : QString();
+}
+
+int StoreWindow::categoryRowCount() const
+{
+    return categories().size();
+}
+
+QString StoreWindow::categoryRowText(int index) const
+{
+    const QVector<Category> &list = categories();
+    if (index < 0 || index >= list.size())
+        return QString();
+    return QStringLiteral("%1 · %2 برنامج").arg(list.at(index).label).arg(list.at(index).packages.size());
+}
+
+// The first section's own page: the categories as rows, which is what the store
+// opens on. The list lives in categories.cpp, so a rename is one line there.
+void StoreWindow::showCategories()
+{
+    currentCategory_ = -1;
+    if (systemTitle_)
+        systemTitle_->setText(QStringLiteral("برامج النظام"));
+    if (back_)
+        back_->hide();
+    clearInto(systemRows_);
+    results_.clear();
+    emptyWords_.clear();
+
+    const QVector<Category> &list = categories();
+    for (int i = 0; i < list.size(); ++i) {
+        auto *row = new QWidget;
+        auto *line = new QHBoxLayout(row);
+        line->setContentsMargins(0, 7, 0, 7);
+        line->setSpacing(10);
+
+        // One line per category: the name, then how many programs are in it.
+        // Six of them fit without a scroll, which is the whole point of the
+        // first section being the front page.
+        line->addWidget(text(list.at(i).label, tokens::fontRowLabel, tokens::rowLabel,
+                             QFont::DemiBold),
+                        0, Qt::AlignVCenter);
+        line->addWidget(text(QStringLiteral("%1 برنامج").arg(list.at(i).packages.size()),
+                             tokens::fontRowDesc, tokens::rowDesc),
+                        0, Qt::AlignVCenter);
+        line->addStretch(1);
+
+        auto *open = new QPushButton(QStringLiteral("افتح"));
+        open->setFont(theme::arabicFont(tokens::fontRowDesc));
+        open->setCursor(Qt::PointingHandCursor);
+        open->setStyleSheet(buttonStyle());
+        line->addWidget(open, 0, Qt::AlignVCenter);
+        connect(open, &QPushButton::clicked, this, [this, i]() { selectCategory(i); });
+
+        systemRows_->insertWidget(systemRows_->count() - 1, row);
+        if (i + 1 < list.size())
+            systemRows_->insertWidget(systemRows_->count() - 1, divider());
+    }
+    if (section_ == Section::System)
+        setStatus(QStringLiteral("اختار قسم، أو دوّر على حزمة."));
+}
+
+// The package rows of the open category, in the first section.
+void StoreWindow::renderSystem()
+{
+    renderRows(systemRows_, results_, emptyWords_);
+}
+
+void StoreWindow::clearInto(QVBoxLayout *into)
+{
+    if (!into)
+        return;
+    while (into->count() > 1) {
+        QLayoutItem *item = into->takeAt(0);
+        if (item->widget()) {
+            // Hidden first: deleteLater only runs when the event loop delivers
+            // deferred deletes, and until then a widget taken out of the layout
+            // keeps its old geometry and stays on screen, on top of the new rows.
+            item->widget()->hide();
             item->widget()->deleteLater();
+        }
         delete item;
     }
 }
@@ -248,6 +405,11 @@ void StoreWindow::selectCategory(int index)
     if (index < 0 || index >= list.size())
         return;
     currentCategory_ = index;
+    showSection(Section::System);
+    if (systemTitle_)
+        systemTitle_->setText(list.at(index).label);
+    if (back_)
+        back_->show();
 
     // A category is a handful of names looked up one by one; the first that
     // apk knows is enough to show, and anything it does not know is left out
@@ -272,6 +434,7 @@ void StoreWindow::selectCategory(int index)
 
 void StoreWindow::search(const QString &term)
 {
+    showSection(Section::Search);
     if (search_ && search_->text() != term)
         search_->setText(term);
     if (term.trimmed().isEmpty()) {
@@ -313,26 +476,26 @@ void StoreWindow::showResults(const QVector<packages::Package> &list, const QStr
 {
     results_ = list;
     emptyWords_ = list.isEmpty() ? emptyWords : QString();
-    renderRows();
+    renderRows(section_ == Section::System ? systemRows_ : searchRows_, results_, emptyWords_);
     if (list.isEmpty())
         setStatus(QStringLiteral("0 حزمة."));
     else
         setStatus(QStringLiteral("%1 حزمة.").arg(list.size()));
 }
 
-// Draws the rows from results_ and installedNames_. Called again after a change
+// Draws package rows into one of the two sections. Called again after a change
 // so the row that changed says so, instead of the page going on saying تسطيب
 // about a package that is now on the machine.
-void StoreWindow::renderRows()
+void StoreWindow::renderRows(QVBoxLayout *into, const QVector<packages::Package> &list,
+                             const QString &emptyWords)
 {
-    clearRows();
-    const QVector<packages::Package> list = results_;
+    clearInto(into);
     if (list.isEmpty()) {
         // An empty page looks broken; a sentence does not.
-        auto *label = text(emptyWords_, tokens::fontRowDesc, tokens::rowDesc);
+        auto *label = text(emptyWords, tokens::fontRowDesc, tokens::rowDesc);
         label->setWordWrap(true);
         label->setContentsMargins(0, 14, 0, 14);
-        rows_->insertWidget(0, label);
+        into->insertWidget(0, label);
         return;
     }
 
@@ -374,9 +537,9 @@ void StoreWindow::renderRows()
                 installRow(i);
         });
 
-        rows_->insertWidget(rows_->count() - 1, row);
+        into->insertWidget(into->count() - 1, row);
         if (i + 1 < list.size())
-            rows_->insertWidget(rows_->count() - 1, divider());
+            into->insertWidget(into->count() - 1, divider());
     }
 }
 
@@ -486,7 +649,7 @@ bool StoreWindow::installRow(int index, bool ask)
     }
     if (!installedNames_.contains(package.name))
         installedNames_.append(package.name);
-    renderRows();
+    showResults(results_, emptyWords_);
     setStatus(QStringLiteral("اتسطّبت ") + package.name + QStringLiteral("."));
     return true;
 }
@@ -540,7 +703,7 @@ bool StoreWindow::removeRow(int index, bool ask)
         return false;
     }
     installedNames_.removeAll(package.name);
-    renderRows();
+    showResults(results_, emptyWords_);
     // What depended on it stays: apk del does not remove orphans, and a store
     // that quietly removed them could break a working machine.
     setStatus(QStringLiteral("اتشالت ") + package.name
