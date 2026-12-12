@@ -30,7 +30,7 @@ QVector<Shortcut> Shortcuts::all()
         row("win", "Win", "toggle-menu", "shell", "bound"),
         row("win-e", "Win+E", "launch sakhr-files", "shell", "stub"),
         row("win-d", "Win+D", "show-desktop", "compositor", "bound"),
-        row("win-l", "Win+L", "lock the session", "shell", "stub"),
+        row("win-l", "Win+L", "lock the session", "shell", "bound"),
         row("win-s", "Win+S", "focus-search", "shell", "bound"),
         row("win-i", "Win+I", "launch sakhr-settings", "shell", "stub"),
         row("win-a", "Win+A", "toggle-quick", "shell", "bound"),

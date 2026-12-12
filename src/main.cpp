@@ -392,6 +392,30 @@ int main(int argc, char *argv[])
 
     // One way of saying something out loud, used by everything that fails or is
     // not built yet: the words go on the screen, not into the log.
+    // Locking is the locker's job, not the shell's: slock is X11, needs no
+    // compositor and asks PAM for the password. The shell only starts it.
+    auto lockSession = [&showNotice]() {
+        if (QStandardPaths::findExecutable(QStringLiteral("slock")).isEmpty()) {
+            showNotice(QStringLiteral("مفيش قفل على الجهاز"),
+                       QStringLiteral("slock مش مثبت. القفل مش شغال من غير سِتّ."));
+            return;
+        }
+        if (!QProcess::startDetached(QStringLiteral("slock"), {}))
+            showNotice(QStringLiteral("مش قادر أقفل"), QStringLiteral("slock ما اشتغلش."));
+    };
+
+    // The power actions go through logind, never a raw exec of poweroff: it is
+    // the session manager that knows whether this user may end the session, and
+    // it is what tells every other program on the machine what is happening.
+    auto sessionAction = [&showNotice](const QString &verb, const QString &title) {
+        if (QStandardPaths::findExecutable(QStringLiteral("loginctl")).isEmpty()) {
+            showNotice(title, QStringLiteral("loginctl مش موجود على الجهاز."));
+            return;
+        }
+        if (!QProcess::startDetached(QStringLiteral("loginctl"), {verb}))
+            showNotice(title, QStringLiteral("loginctl ما قبلش الطلب."));
+    };
+
     auto showNotice = [&notice](const QString &title, const QString &body) {
         notice.present(title, body);
     };
@@ -452,7 +476,7 @@ int main(int argc, char *argv[])
         } else if (command.startsWith(QLatin1String("task:"))) {
             qInfo("sakhr-shell: pinned task %s has no entry yet", qUtf8Printable(command.mid(5)));
         } else if (command == QLatin1String("lock")) {
-            qInfo("sakhr-shell: lock is not wired to logind yet");
+            lockSession();
         } else if (command == QLatin1String("screenshot")) {
             qInfo("sakhr-shell: the screenshot tool is not built yet");
         } else if (command == QLatin1String("tools-menu")) {
@@ -488,10 +512,19 @@ int main(int argc, char *argv[])
         else
             qWarning("sakhr-shell: unknown command %s", qUtf8Printable(command));
     });
-    QObject::connect(&menu, &StartMenu::powerActionRequested, &app, [](PowerAction action) {
-        // Milestone 2 wires this to logind. Until then it only records the ask.
-        qInfo("sakhr-shell: session action %d requested, not wired to logind yet",
-              static_cast<int>(action));
+    QObject::connect(&menu, &StartMenu::powerActionRequested, &app,
+                     [&lockSession, &sessionAction](PowerAction action) {
+        switch (action) {
+        case PowerAction::Shutdown:
+            sessionAction(QStringLiteral("poweroff"), QStringLiteral("مش قادر أقفل النظام"));
+            break;
+        case PowerAction::Reboot:
+            sessionAction(QStringLiteral("reboot"), QStringLiteral("مش قادر أعيد التشغيل"));
+            break;
+        case PowerAction::Lock:
+            lockSession();
+            break;
+        }
     });
     QObject::connect(&menu, &StartMenu::appActivated, &app, [showNotice](const QString &id) {
         const LaunchResult result = Launcher::launchApplication(id);
