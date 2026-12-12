@@ -17,6 +17,16 @@ set -e
 SAKHR_DATA="${SAKHR_DATA:-/usr/share/sakhr}"
 SAKHR_COMPOSITOR="${SAKHR_COMPOSITOR:-labwc}"
 
+# A session that ends without reaching its window manager has to say so: the
+# caller sends this script's stderr to the session log, and the absence of windows
+# is not a diagnosis. The exec below replaces this process, so a trap that fires
+# means the session stopped before the window manager was started.
+trap 'rc=$?; echo "sakhr-session: ended before the window manager, rc=$rc" >&2' EXIT
+echo "sakhr-session: compositor=$SAKHR_COMPOSITOR data=$SAKHR_DATA" >&2
+if [ ! -r "$SAKHR_DATA/session/openbox-rc.xml" ]; then
+	echo "sakhr-session: no window manager config at $SAKHR_DATA/session/openbox-rc.xml" >&2
+fi
+
 case "$SAKHR_COMPOSITOR" in
     openbox)
         sakhr-shell &
