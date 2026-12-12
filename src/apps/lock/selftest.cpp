@@ -84,26 +84,57 @@ double inkContrast(QWidget *window, const QString &objectName)
 }
 
 // The edge of a control, read off the screen: the brightest of the first pixels of
-// its left side against the surface around it, away from the rounded corners.
-double edgeContrast(QWidget *window, const QString &objectName)
+// its left side against the surface around it, away from the rounded corners. It
+// carries both references, because a border sits between two surfaces and a ratio
+// that does not name the one it was measured against is a number nobody can check.
+struct EdgeMeasure
+{
+    double againstPage = 0.0;
+    double againstField = 0.0;
+};
+
+EdgeMeasure edgeContrast(QWidget *window, const QString &objectName)
 {
     const QImage image = window->grab().toImage();
-    const QColor background = image.pixelColor(2, 2);
+    const QColor page = image.pixelColor(2, 2);
     const QLineEdit *field = window->findChild<QLineEdit *>(objectName);
     if (!field)
-        return 0.0;
+        return EdgeMeasure{};
     const QRect area = field->geometry().intersected(image.rect());
     const int y = area.center().y();
-    double best = 0.0;
-    for (int x = area.left(); x <= area.left() + 2 && x <= area.right(); ++x)
-        best = std::max(best, contrast(image.pixelColor(x, y), background));
-    return best;
+    QColor border = page;
+    double best = -1.0;
+    for (int x = area.left(); x <= area.left() + 2 && x <= area.right(); ++x) {
+        const QColor pixel = image.pixelColor(x, y);
+        const double light = luminance(pixel);
+        if (light > best) {
+            best = light;
+            border = pixel;
+        }
+    }
+    // A little way in from the edge, so the border is measured against both the
+    // page it sits on and the field it encloses.
+    const QColor interior = image.pixelColor(area.left() + 8, y);
+    return EdgeMeasure{contrast(border, page), contrast(border, interior)};
 }
 
 } // namespace
 
 int runSelfTest(const QString &workDir)
 {
+    // Which of these have been watched to fail, and which are still trusted.
+    //
+    // Watched to fail, each by putting the old value back: the refusal's contrast
+    // (the muted red at 7.2:1 failed three checks), its hierarchy over the count,
+    // the field's edge (the 1px border at 1.59:1), and the caret's end (the
+    // AlignRight bug that mirrored it to the left, found before it was fixed).
+    //
+    // NOT watched to fail: Esc, the whole-screen cover, the field emptied before
+    // the answer, the password reaching the verifier exactly once, and the right
+    // password being the only thing that closes the screen. Those are checks we
+    // trust, which is a different sentence from checks that work. Each gets its
+    // turn when there is an image that can break it on purpose. Do not read
+    // "18 checks, 0 failures" as eighteen proven checks.
     Q_UNUSED(workDir);
     std::printf("sakhr-lock self test\n");
 
@@ -142,10 +173,11 @@ int runSelfTest(const QString &workDir)
 
     // The field's boundary, measured the same way the words were: a control whose
     // edge cannot be seen is a control a person has to guess at.
-    const double edge = edgeContrast(&window, QStringLiteral("passwordField"));
-    check(edge >= 3.0,
-          QStringLiteral("and the field's own edge can be seen: %1:1 against the surface")
-              .arg(edge, 0, 'f', 2));
+    const EdgeMeasure edge = edgeContrast(&window, QStringLiteral("passwordField"));
+    check(edge.againstPage >= 3.0 && edge.againstField >= 3.0,
+          QStringLiteral("and the field's own edge can be seen: %1:1 against the field, "
+                         "%2:1 against the page")
+              .arg(edge.againstField, 0, 'f', 2).arg(edge.againstPage, 0, 'f', 2));
     check(window.isVisible(), QStringLiteral("and it is up"));
     check(window.size() == screenSize,
           QStringLiteral("covering the whole screen: %1x%2 of %3x%4")
