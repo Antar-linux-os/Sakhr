@@ -17,6 +17,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The pane tokens have one home, core/panetokens.h. Three windows read them
+      # from there; this fails if a fourth copy appears in an app.
+      - name: No app keeps its own copy of the pane tokens
+        run: sh tools/no-copied-tokens.sh
+
       - name: Install Qt6 and the toolchain
         run: |
           # The runner image ships a Microsoft apt source that has started

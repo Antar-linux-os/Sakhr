@@ -3,6 +3,7 @@
 #include <QColor>
 
 #include "ui/tokens.h"
+#include "core/panetokens.h"
 
 // The Settings window's own values, from the mockup's CSS. The frame, the title
 // bar and the sidebar come from ui/tokens.h; these are the content pane: the
@@ -27,12 +28,12 @@ inline constexpr int radiusField = sakhr::ui::tokens::radiusField;       // tool
 inline constexpr int windowBorder = sakhr::ui::tokens::windowBorder;     // window-border
 
 // ---- colours: settings pane ------------------------------------------------
-inline const QColor paneBg{0xf1, 0xf2, 0xf4};            // pane-bg
-inline const QColor paneTitle{0x25, 0x28, 0x2b};         // pane-title
-inline const QColor paneSubtitle{0x6f, 0x75, 0x7d};      // pane-subtitle
-inline const QColor rowDivider{0xd5, 0xd8, 0xdc};        // row-divider
-inline const QColor rowLabel{0x2c, 0x2f, 0x33};          // row-label
-inline const QColor rowDesc{0x6f, 0x75, 0x7d};           // row-desc
+inline const QColor paneBg = sakhr::pane::paneBg;
+inline const QColor paneTitle = sakhr::pane::paneTitle;
+inline const QColor paneSubtitle = sakhr::pane::paneSubtitle;
+inline const QColor rowDivider = sakhr::pane::rowDivider;
+inline const QColor rowLabel = sakhr::pane::rowLabel;
+inline const QColor rowDesc = sakhr::pane::rowDesc;
 inline const QColor toggleTrack{0xb3, 0xb8, 0xbe};       // toggle-track
 inline const QColor toggleKnob{0xff, 0xff, 0xff};        // toggle-knob
 inline const QColor toggleState{0x4a, 0x4f, 0x55};       // toggle-state
@@ -41,9 +42,9 @@ inline const QColor sliderFill{0x6f, 0x75, 0x7d};        // slider-fill
 inline const QColor sliderKnob{0xff, 0xff, 0xff};        // slider-knob
 inline const QColor sliderKnobBorder{0x8d, 0x93, 0x9a};  // slider-knob-border
 inline const QColor sliderMarks{0x6f, 0x75, 0x7d};       // slider-marks
-inline const QColor noteBg{0xe6, 0xe8, 0xea};            // note-bg
-inline const QColor noteBorder{0xcf, 0xd3, 0xd8};        // note-border
-inline const QColor noteText{0x4a, 0x4f, 0x55};          // note-text
+inline const QColor noteBg = sakhr::pane::noteBg;
+inline const QColor noteBorder = sakhr::pane::noteBorder;
+inline const QColor noteText = sakhr::pane::noteText;
 
 // The concept draws the switch only in its off state: light track, knob at the
 // right. On, the track takes a full step darker (the slider's fill) and the knob
@@ -64,16 +65,16 @@ constexpr int bodyHeight = 296;            // body-height
 constexpr int sidebarWidth = 126;          // sidebar-width
 
 // ---- content pane ----------------------------------------------------------
-constexpr int panePaddingV = 16;           // pane-padding 16 16 0
-constexpr int panePaddingH = 16;
-constexpr int fontPaneTitle = 14;          // 13.5, weight 600
-constexpr int fontPaneSubtitle = 10;       // 10
-constexpr int fontRowLabel = 12;           // 11.5
-constexpr int fontRowDesc = 10;            // 10
+constexpr int panePaddingV = sakhr::pane::panePaddingV;
+constexpr int panePaddingH = sakhr::pane::panePaddingH;
+constexpr int fontPaneTitle = sakhr::pane::fontPaneTitle;
+constexpr int fontPaneSubtitle = sakhr::pane::fontPaneSubtitle;
+constexpr int fontRowLabel = sakhr::pane::fontRowLabel;
+constexpr int fontRowDesc = sakhr::pane::fontRowDesc;
 constexpr int fontToggleState = 11;        // 10.5
 constexpr int fontSliderMark = 10;         // 9
-constexpr int fontNote = 10;               // 9.5
-constexpr int rowPaddingV = 9;             // row-padding 9 0
+constexpr int fontNote = sakhr::pane::fontNote;
+constexpr int rowPaddingV = sakhr::pane::rowPaddingV;
 constexpr int toggleRowMarginTop = 8;      // toggle-row-margin-top 8
 constexpr int toggleGap = 9;               // toggle-gap 9
 constexpr int toggleTrackWidth = 42;       // toggle-track 42 x 22
@@ -84,14 +85,14 @@ constexpr int sliderMarginTop = 10;        // slider-margin-top 10
 constexpr int sliderRailHeight = 5;        // slider-rail-height 5
 constexpr int sliderKnobSize = 17;         // slider-knob 17
 constexpr int sliderMarkHeight = 18;       // the marks sit under the rail, full line box
-constexpr int notePaddingV = 8;            // note-padding 8 9
-constexpr int notePaddingH = 9;
+constexpr int notePaddingV = sakhr::pane::notePaddingV;
+constexpr int notePaddingH = sakhr::pane::notePaddingH;
 constexpr int noteMarginTop = 14;
 
 // ---- category list ---------------------------------------------------------
-constexpr int categoryItemHeight = 26;
-constexpr int categoryItemPadding = 8;
-constexpr int categoryItemGap = 8;
+constexpr int categoryItemHeight = sakhr::pane::categoryItemHeight;
+constexpr int categoryItemPadding = sakhr::pane::categoryItemPadding;
+constexpr int categoryItemGap = sakhr::pane::categoryItemGap;
 constexpr int categoryItemIcon = 14;
 
 } // namespace sakhr::settings::tokens

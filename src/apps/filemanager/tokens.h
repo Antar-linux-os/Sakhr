@@ -2,6 +2,8 @@
 
 #include <QColor>
 
+#include "core/panetokens.h"
+
 // The design tokens for the file manager window, copied from the mockup's own
 // CSS (sakhr-design-tokens). Every value keeps the token's name, so a reviewer
 // can hold this file next to the token file and check it line by line.
@@ -26,8 +28,8 @@ inline const QColor titlebarDot{0xa8, 0xad, 0xb3};       // titlebar-dot
 inline const QColor toolbarBg{0xe3, 0xe5, 0xe8};         // toolbar-bg
 inline const QColor toolbarBorderBottom{0xc2, 0xc6, 0xcb}; // toolbar-border-bottom
 inline const QColor toolbarIcon{0x5c, 0x62, 0x6a};       // toolbar-icon
-inline const QColor fieldBg{0xf7, 0xf8, 0xf9};           // field-bg
-inline const QColor fieldBorder{0xc2, 0xc6, 0xcb};       // field-border
+inline const QColor fieldBg = sakhr::pane::fieldFill;   // field-bg
+inline const QColor fieldBorder = sakhr::pane::fieldBorder; // field-border
 inline const QColor fieldText{0x33, 0x36, 0x3a};         // field-text
 inline const QColor fieldPlaceholder{0x7a, 0x81, 0x89};  // field-placeholder
 inline const QColor fieldIcon{0x7a, 0x81, 0x89};         // field-icon
@@ -38,10 +40,10 @@ inline const QColor sidebarItemText{0x3d, 0x41, 0x46};   // sidebar-item-text
 inline const QColor sidebarItemIcon{0x5f, 0x65, 0x6d};   // sidebar-item-icon
 inline const QColor sidebarItemSelectedBg{0xcf, 0xd3, 0xd8}; // sidebar-item-selected-bg
 inline const QColor sidebarItemSelectedFg{0x23, 0x26, 0x2a}; // sidebar-item-selected-fg
-inline const QColor gridBg{0xf1, 0xf2, 0xf4};            // grid-bg
+inline const QColor gridBg = sakhr::pane::paneBg;       // grid-bg, the pane's
 inline const QColor folderIcon{0x76, 0x7d, 0x85};        // folder-icon
 inline const QColor fileIcon{0x76, 0x7d, 0x85};          // file-icon
-inline const QColor cellLabel{0x33, 0x36, 0x3a};         // cell-label
+inline const QColor cellLabel = sakhr::pane::rowLabel;  // cell-label, the pane row's
 
 // Not in the token file: the concept never shows a hovered or selected cell,
 // a scrollbar or an inline edit box. Each one below is the nearest value the
@@ -57,7 +59,7 @@ inline const QColor menuSelectedBg{0xcf, 0xd3, 0xd8};    // sidebar-item-selecte
 
 // ---- radii -----------------------------------------------------------------
 constexpr int radiusWindow = 7;        // window
-constexpr int radiusToolbarField = 5;  // toolbar-field
+constexpr int radiusToolbarField = sakhr::pane::radiusField;  // toolbar-field
 constexpr int radiusSidebarItem = 5;   // sidebar-item
 constexpr int radiusTitlebarDot = 2;   // titlebar-dot
 constexpr int radiusIconGlyph = 0;     // icon-glyph

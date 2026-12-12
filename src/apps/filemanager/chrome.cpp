@@ -13,6 +13,8 @@
 #include <QUrl>
 
 #include "core/theme.h"
+#include "core/fieldchrome.h"
+
 #include "tokens.h"
 
 namespace sakhr::fm {
@@ -239,12 +241,10 @@ NavigationBar::NavigationBar(QWidget *parent)
     layout->addWidget(search_);
     layout->addWidget(menu_);
 
-    setStyleSheet(QStringLiteral(
+    // The input chrome comes from core, so the store's button and this field are
+    // the same fill, the same border and the same radius.
+    setStyleSheet(sakhr::pane::inputChrome() + QStringLiteral(
         "QLineEdit {"
-        "  background: #f7f8f9;"
-        "  border: 1px solid #c2c6cb;"
-        "  border-radius: 5px;"
-        "  color: #33363a;"
         "  selection-background-color: #cfd3d8;"
         "  selection-color: #23262a;"
         "}"

@@ -3,12 +3,11 @@
 #include <QColor>
 
 #include "ui/tokens.h"
+#include "core/panetokens.h"
 
-// المتجر's own pane values. They mirror src/apps/settings/tokens.h, because the
-// two windows are read one after the other and a row that is a different height
-// in one of them reads as a different program. The honest follow-up is one
-// shared pane-token header for both apps; until then this file is the second
-// copy and it says so.
+// المتجر's window values. The pane tokens are not here any more: they come from
+// core/panetokens.h, the one copy the settings window and the file manager read
+// too, so a row is the same height in all three.
 namespace sakhr::store::tokens {
 
 inline const QColor winBg = sakhr::ui::tokens::winBg;
@@ -19,29 +18,29 @@ inline const QColor sidebarItemSelectedBg = sakhr::ui::tokens::sidebarItemSelect
 inline const QColor sidebarItemSelectedFg = sakhr::ui::tokens::sidebarItemSelectedFg;
 inline const QColor sidebarItemText = sakhr::ui::tokens::sidebarItemText;
 inline const QColor sidebarItemIcon = sakhr::ui::tokens::sidebarItemIcon;
-inline const QColor rowDivider{0xd5, 0xd8, 0xdc};
-inline const QColor noteBg{0xe6, 0xe8, 0xea};
+inline const QColor rowDivider = sakhr::pane::rowDivider;
+inline const QColor noteBg = sakhr::pane::noteBg;
 
 constexpr int windowWidth = 620;
 constexpr int windowHeight = 440;
 constexpr int sidebarWidth = 150;
-constexpr int panePaddingH = 16;
-constexpr int panePaddingV = 14;
-constexpr int rowPaddingV = 6;
-constexpr int categoryItemHeight = 26;
-constexpr int categoryItemPadding = 8;
+constexpr int panePaddingH = sakhr::pane::panePaddingH;
+constexpr int panePaddingV = sakhr::pane::panePaddingV;
+constexpr int rowPaddingV = sakhr::pane::rowPaddingV;
+constexpr int categoryItemHeight = sakhr::pane::categoryItemHeight;
+constexpr int categoryItemPadding = sakhr::pane::categoryItemPadding;
 
-constexpr int fontPaneTitle = 15;
-constexpr int fontPaneSubtitle = 11;
-constexpr int fontRowLabel = 12;
-constexpr int fontRowDesc = 10;
-constexpr int fontNote = 10;
+constexpr int fontPaneTitle = sakhr::pane::fontPaneTitle;
+constexpr int fontPaneSubtitle = sakhr::pane::fontPaneSubtitle;
+constexpr int fontRowLabel = sakhr::pane::fontRowLabel;
+constexpr int fontRowDesc = sakhr::pane::fontRowDesc;
+constexpr int fontNote = sakhr::pane::fontNote;
 
-inline const QColor paneTitle{0x2f, 0x33, 0x38};
-inline const QColor paneSubtitle{0x7b, 0x81, 0x88};
-inline const QColor paneBg{0xf1, 0xf2, 0xf4};
-inline const QColor rowLabel{0x33, 0x36, 0x3a};
-inline const QColor rowDesc{0x76, 0x7c, 0x83};
-inline const QColor noteText{0x53, 0x58, 0x5e};
+inline const QColor paneTitle = sakhr::pane::paneTitle;
+inline const QColor paneSubtitle = sakhr::pane::paneSubtitle;
+inline const QColor paneBg = sakhr::pane::paneBg;
+inline const QColor rowLabel = sakhr::pane::rowLabel;
+inline const QColor rowDesc = sakhr::pane::rowDesc;
+inline const QColor noteText = sakhr::pane::noteText;
 
 } // namespace sakhr::store::tokens

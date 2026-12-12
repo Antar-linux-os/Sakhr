@@ -12,6 +12,7 @@
 #include <QVBoxLayout>
 
 #include "categories.h"
+#include "core/fieldchrome.h"
 #include "core/theme.h"
 #include "tokens.h"
 
@@ -83,10 +84,9 @@ QString tabStyle(bool on)
 
 QString buttonStyle()
 {
-    return QStringLiteral("QPushButton { background: #f7f8f9; border: 1px solid #c2c6cb;"
-                          " border-radius: 5px; color: #33363a; padding: 3px 14px; }"
-                          "QPushButton:hover { background: #ffffff; }"
-                          "QPushButton:pressed { background: #e6e8ea; }");
+    // The field's chrome comes from core: the same button in another window is
+    // the same button, not a second set of hex values that drifts.
+    return sakhr::pane::buttonChrome();
 }
 
 QFrame *divider()
@@ -578,11 +578,7 @@ void StoreWindow::renderRows(QVBoxLayout *into, const QVector<packages::Package>
         auto *action = new QPushButton(installed ? QStringLiteral("شيل") : QStringLiteral("تسطيب"));
         action->setFont(theme::arabicFont(tokens::fontRowDesc));
         action->setCursor(Qt::PointingHandCursor);
-        action->setStyleSheet(QStringLiteral(
-            "QPushButton { background: #f7f8f9; border: 1px solid #c2c6cb; border-radius: 5px;"
-            " color: #33363a; padding: 3px 14px; }"
-            "QPushButton:hover { background: #ffffff; }"
-            "QPushButton:pressed { background: #e6e8ea; }"));
+        action->setStyleSheet(sakhr::pane::buttonChrome());
         line->addWidget(action, 0, Qt::AlignVCenter);
         connect(action, &QPushButton::clicked, this, [this, i, installed]() {
             if (installed)

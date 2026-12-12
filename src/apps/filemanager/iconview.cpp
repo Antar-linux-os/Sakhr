@@ -22,6 +22,8 @@
 #include "core/glyphs.h"
 #include "fileoperation.h"
 #include "core/theme.h"
+#include "core/fieldchrome.h"
+
 #include "tokens.h"
 
 namespace sakhr::fm {
@@ -353,9 +355,10 @@ void FileIconView::beginRename(const QModelIndex &index)
     editor_->setObjectName(QStringLiteral("renameEditor"));
     editor_->setFont(theme::arabicFont(tokens::fontCellLabel));
     editor_->setAlignment(Qt::AlignHCenter);
-    editor_->setStyleSheet(QStringLiteral(
-        "QLineEdit { background: #f7f8f9; border: 1px solid #9ea3a9; border-radius: 5px;"
-        "  color: #33363a; padding: 0 4px;"
+    // The same field chrome as the path bar: a rename box and a path field are the
+    // same field, and the border here had already drifted a step darker.
+    editor_->setStyleSheet(sakhr::pane::inputChrome() + QStringLiteral(
+        "QLineEdit { padding: 0 4px;"
         "  selection-background-color: #cfd3d8; selection-color: #23262a; }"));
     const auto info = fileInfo(index);
     editor_->setText(info ? info->displayName() : index.data(Qt::DisplayRole).toString());
