@@ -596,7 +596,7 @@ int main(int argc, char *argv[])
             qWarning("sakhr-shell: unknown command %s", qUtf8Printable(command));
     });
     QObject::connect(&menu, &StartMenu::powerActionRequested, &app,
-                     [&lockSession, &sessionAction](PowerAction action) {
+                     [&lockSession, &sessionAction, &confirmThen](PowerAction action) {
         switch (action) {
         case PowerAction::Shutdown:
             confirmThen(QStringLiteral("إغلاق النظام؟"),
