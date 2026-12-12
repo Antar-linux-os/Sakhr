@@ -675,12 +675,17 @@ int main(int argc, char *argv[])
         const QString platform = QGuiApplication::platformName();
         if (platform.startsWith(QLatin1String("xcb"))) {
             QString error;
-            // The shell owns the Windows key: the start menu is the shell's, so
-            // the key that opens it is the shell's. The session's window manager
-            // is configured not to bind it (data/openbox/rc.xml). If another
-            // client already holds the key, the grab reports a conflict and the
-            // shell keeps only its own combos (src/core/superkeygrab.h).
-            if (superKey.install(&error, true)) {
+            // One owner per key. The shell used to grab the bare Windows key, and an
+            // X grab on a key stays active for as long as the key is held: every
+            // Super+<key> combination during the hold went to the shell and never
+            // reached the window manager, so Super+arrow and Super+D - both written
+            // down as working - did nothing at all, and nothing said so. The session's
+            // window manager binds Super_L itself and runs the same command the grab
+            // used to run (data/openbox/rc.xml), so the menu key stays where it was and
+            // snapping and show-desktop go back to the program that owns windows. The
+            // shell keeps its own Super+letter combos, which the window manager does
+            // not bind.
+            if (superKey.install(&error, false)) {
                 QObject::connect(&superKey, &SuperKeyGrab::superPressed, &app,
                                  [&runShortcut]() { runShortcut(QStringLiteral("win")); });
                 QObject::connect(&superKey, &SuperKeyGrab::shortcutTriggered, &app,
