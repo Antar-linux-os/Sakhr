@@ -16,6 +16,8 @@
 #include "core/display.h"
 #include "pages.h"
 #include "settingswindow.h"
+
+#include "core/shortcuts.h"
 #include "tokens.h"
 #include "ui/ink.h"
 #include "ui/tokens.h"
@@ -315,13 +317,34 @@ exit 0
     const QStringList expected{QStringLiteral("عام"), QStringLiteral("المظهر"),
                                QStringLiteral("الشاشة"), QStringLiteral("الشريط"),
                                QStringLiteral("الشبكة"), QStringLiteral("الحساب"),
-                               QStringLiteral("عن صخر")};
+                               QStringLiteral("عن صخر"), QStringLiteral("الاختصارات")};
     QStringList actual;
     for (int i = 0; i < window.categoryCount(); ++i)
         actual.append(window.categoryLabel(i));
     check(actual == expected,
-          QStringLiteral("categories are عام، المظهر، الشاشة، الشريط، الشبكة، الحساب (then عن صخر): %1")
+          QStringLiteral("categories are عام، المظهر، الشاشة، الشريط، الشبكة، الحساب، then عن صخر "
+                         "and الاختصارات: %1")
               .arg(actual.join(QStringLiteral("، "))));
+
+    // ---- الاختصارات is the shell's own table, read, not copied --------------
+    if (ShortcutsPage *page = window.shortcutsPage()) {
+        const QString shortcutsText = allText(window.pageAt(7));
+        const QVector<sakhr::Shortcut> owned = sakhr::Shortcuts::owned();
+        check(page->listedIds().size() == owned.size(),
+              QStringLiteral("every shortcut the shell binds is listed: %1 of %2")
+                  .arg(page->listedIds().size()).arg(owned.size()));
+        check(shortcutsText.contains(QStringLiteral("Win+E"))
+                  && shortcutsText.contains(QStringLiteral("تفتح الملفات")),
+              QStringLiteral("with its keys and what it does in Arabic: %1")
+                  .arg(shortcutsText.left(120)));
+        check(shortcutsText.contains(QStringLiteral("لسه مش متبني")),
+              QStringLiteral("and the ones whose application is not built say so"));
+        check(!page->listedIds().contains(QStringLiteral("alt-tab"))
+                  && !page->listedIds().contains(QStringLiteral("app-clipboard")),
+              QStringLiteral("nothing the shell does not bind is listed"));
+    } else {
+        check(false, QStringLiteral("there is a shortcuts page"));
+    }
 
     // ---- المظهر is what the concept draws ----------------------------------
     window.showCategory(1);

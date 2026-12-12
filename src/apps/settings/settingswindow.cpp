@@ -41,6 +41,9 @@ const QVector<Category> &categories()
         // it wears the interface's own logo, the same file the panel and the
         // start menu draw, instead of a glyph.
         {QStringLiteral("عن صخر"), sakhr::Glyph::Palm},
+        // After the About page, because the five the concept draws stay five and
+        // the About page stays the first thing below the hairline.
+        {QStringLiteral("الاختصارات"), sakhr::Glyph::Hash},
     };
     return list;
 }
@@ -240,6 +243,8 @@ SettingsWindow::SettingsWindow(QWidget *parent)
     account_ = new AccountPage(store_, pages_);
     pages_->addWidget(account_);                                          // 5 الحساب
     pages_->addWidget(about_);                                            // 6 عن صخر
+    shortcuts_ = new ShortcutsPage(pages_);
+    pages_->addWidget(shortcuts_);                                        // 7 الاختصارات
 
     auto *body = new QHBoxLayout();
     body->setContentsMargins(0, 0, 0, 0);

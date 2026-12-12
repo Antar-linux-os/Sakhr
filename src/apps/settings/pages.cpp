@@ -1,5 +1,7 @@
 #include "pages.h"
 
+#include "core/shortcuts.h"
+
 #include "ui/alignment.h"
 
 #include <QComboBox>
@@ -1007,6 +1009,102 @@ void PanelPage::setPinnedChoice(int index, const QString &command)
 }
 
 // ---- StubPage ---------------------------------------------------------------
+
+namespace {
+
+// The words a row reads as. One entry per row the shell's table can own; a row
+// without words is a row this page cannot describe, and the check in the
+// selftest fails rather than the page inventing a sentence.
+QString actionWords(const QString &id)
+{
+    if (id == QLatin1String("win"))
+        return QStringLiteral("تفتح قائمة صخر");
+    if (id == QLatin1String("win-e"))
+        return QStringLiteral("تفتح الملفات");
+    if (id == QLatin1String("win-l"))
+        return QStringLiteral("تقفل الجلسة");
+    if (id == QLatin1String("win-s"))
+        return QStringLiteral("تودّي الكتابة لخانة البحث");
+    if (id == QLatin1String("win-i"))
+        return QStringLiteral("تفتح الإعدادات");
+    if (id == QLatin1String("win-a"))
+        return QStringLiteral("تفتح الإعدادات السريعة");
+    if (id == QLatin1String("win-x"))
+        return QStringLiteral("تفتح قائمة الأدوات");
+    if (id == QLatin1String("win-1..9"))
+        return QStringLiteral("تفتح المهمة المثبتة في المكان ده");
+    if (id == QLatin1String("ctrl-shift-esc"))
+        return QStringLiteral("تفتح مدير المهام");
+    if (id == QLatin1String("print"))
+        return QStringLiteral("تاخد صورة للشاشة");
+    if (id == QLatin1String("lang-win-space"))
+        return QStringLiteral("تغيّر لغة الكتابة");
+    return QString();
+}
+
+// A key combination is a Latin run inside an Arabic line.
+QString keysFor(const QString &keys)
+{
+    return QStringLiteral("\u202A") + keys + QStringLiteral("\u202C");
+}
+
+} // namespace
+
+ShortcutsPage::ShortcutsPage(QWidget *parent)
+    : SettingsPage(QStringLiteral("الاختصارات"),
+                   QStringLiteral("اللي جلسة صخر بتربطه فعلاً، مش اللي التطبيقات بتربطه لنفسها."),
+                   parent)
+{
+    addDivider();
+    // Two groups, the ones that work first: a person opening this page should see
+    // what they can use before they see what they cannot. The table is read once
+    // and split, so the page still lists exactly what the shell binds.
+    const QVector<sakhr::Shortcut> owned = sakhr::Shortcuts::owned();
+    const auto addShortcutRow = [this](const sakhr::Shortcut &shortcut) {
+        const QString words = actionWords(shortcut.id);
+        if (words.isEmpty())
+            return false; // a row this page has no words for is not shown at all
+        auto *value = text(words, tokens::fontRowDesc, tokens::rowDesc);
+        value->setWordWrap(false);
+        value->setAlignment(sakhr::ui::rightMiddle());
+        auto *keys = text(keysFor(shortcut.keys), tokens::fontRowLabel, tokens::rowLabel,
+                          QFont::DemiBold);
+        keys->setWordWrap(false);
+        auto *row = new QHBoxLayout();
+        row->setContentsMargins(0, 2, 0, 2);
+        row->setSpacing(tokens::toggleGap);
+        // The words are the row's label and sit on the right, where an Arabic row
+        // starts; the keys are its value and sit on the left, like every other
+        // page's control.
+        row->addWidget(value, 1);
+        row->addWidget(keys, 0, Qt::AlignVCenter);
+        column_->addLayout(row);
+        listed_.append(shortcut.id);
+        return true;
+    };
+
+    for (const sakhr::Shortcut &shortcut : owned)
+        if (shortcut.state != QLatin1String("stub"))
+            addShortcutRow(shortcut);
+
+    bool headed = false;
+    for (const sakhr::Shortcut &shortcut : owned) {
+        if (shortcut.state != QLatin1String("stub"))
+            continue;
+        if (!headed) {
+            column_->addSpacing(tokens::rowPaddingV);
+            addDivider();
+            auto *heading = text(QStringLiteral("لسه مش متبني"), tokens::fontRowDesc,
+                                 tokens::rowDesc, QFont::DemiBold);
+            heading->setAlignment(sakhr::ui::rightMiddle());
+            column_->addWidget(heading);
+            headed = true;
+        }
+        addShortcutRow(shortcut);
+    }
+    column_->addStretch(1);
+
+}
 
 StubPage::StubPage(const QString &title, const QString &subtitle, const QString &what,
                    QWidget *parent)

@@ -17,7 +17,8 @@ add_library(sakhr_core STATIC
     recentfiles.cpp recentfiles.h
     programs.cpp programs.h
     packages.cpp packages.h
-    arabiccount.cpp arabiccount.h)
+    arabiccount.cpp arabiccount.h
+    processes.cpp processes.h)
 
 target_include_directories(sakhr_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
