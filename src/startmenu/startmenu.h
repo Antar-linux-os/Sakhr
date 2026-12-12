@@ -61,6 +61,13 @@ public:
     // when the menu is closed or the results are not showing files.
     QString recentGeometry() const;
 
+    // Where the "كل التطبيقات" row is on the screen. The probe used to click a
+    // point typed from a frame, which is a test of that number rather than of the
+    // menu: when the row moved, the click landed on whatever was there and the run
+    // reported that the list had not opened. The row says where it is, and the
+    // probe clicks the row that was drawn.
+    QString allAppsGeometry() const;
+
 signals:
     void powerActionRequested(PowerAction action);
     void appActivated(const QString &id);
@@ -104,6 +111,7 @@ private:
     int m_panelTop = 0;
     int m_rightEdge = 0;
     QWidget *m_recentRow = nullptr;
+    QWidget *m_allAppsRow = nullptr;
     QVector<RecentFile> m_recent;
     bool m_resultsAreFiles = false;
 };

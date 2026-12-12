@@ -241,8 +241,9 @@ void StartMenu::buildUi()
 
     m_rowsLayout = new QVBoxLayout();
     m_rowsLayout->setSpacing(2);
-    m_rowsLayout->addWidget(new ClickableRow(QStringLiteral("كل التطبيقات"), Glyph::Grid,
-                                             [this]() { showAllApps(); }, m_body));
+    m_allAppsRow = new ClickableRow(QStringLiteral("كل التطبيقات"), Glyph::Grid,
+                                   [this]() { showAllApps(); }, m_body);
+    m_rowsLayout->addWidget(m_allAppsRow);
     // The recent files row reads the machine's own recently-used list. When that
     // list is empty or absent the row is not there at all: an empty box promises
     // content it does not have.
@@ -397,6 +398,18 @@ void StartMenu::setCaptureMode(bool on)
 void StartMenu::focusSearch()
 {
     m_search->setFocus(Qt::PopupFocusReason);
+}
+
+QString StartMenu::allAppsGeometry() const
+{
+    if (!isVisible() || !m_allAppsRow || !m_allAppsRow->isVisible())
+        return QString();
+    const QRect row(m_allAppsRow->mapToGlobal(QPoint(0, 0)), m_allAppsRow->size());
+    return QStringLiteral("all-apps=%1,%2,%3,%4")
+        .arg(row.left())
+        .arg(row.top())
+        .arg(row.width())
+        .arg(row.height());
 }
 
 QString StartMenu::recentGeometry() const

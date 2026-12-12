@@ -577,7 +577,8 @@ int main(int argc, char *argv[])
             .arg(menu.resultCount())
             .arg(notice.isVisible() ? 1 : 0)
             .arg(panel.describe())
-            .arg(menu.recentCount()) + QLatin1Char(' ') + menu.recentGeometry();
+            .arg(menu.recentCount()) + QLatin1Char(' ') + menu.recentGeometry()
+            + QLatin1Char(' ') + menu.allAppsGeometry();
     });
 
     QObject::connect(&ipc, &ShellIpc::commandReceived, &menu, [&](const QString &command) {
