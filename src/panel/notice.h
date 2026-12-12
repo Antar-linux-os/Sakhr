@@ -21,6 +21,10 @@ public:
     // Puts one message on the screen, centred, replacing whatever it was saying.
     void present(const QString &title, const QString &body, bool animated = true);
 
+    // What it is saying right now, so a walk can assert that a key which cannot do
+    // its job said why instead of failing in silence. Empty when nothing is shown.
+    QString title() const { return isVisible() ? m_title : QString(); }
+
 protected:
     void paintEvent(QPaintEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;

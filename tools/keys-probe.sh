@@ -122,7 +122,15 @@ for row in "win-e:launch:sakhr-files" "win-i:launch:sakhr-settings" "win-x:tools
     cmd=${row#*:}
     timeout 5 xdotool key --clearmodifiers "super+$(echo "$id" | cut -d- -f2)"; sleep 1
     if log_has "shortcut $id -> $cmd"; then
-        pass "$id" "dispatched ($cmd)"
+        # Dispatched is not the same as honoured: the program these rows need is not
+        # shipped, so the key has to say why. A key that is grabbed and silent is the
+        # failure this asserts against, and the sentence it said is printed as evidence.
+        said=$(state | sed -n 's/.*notice_title=\(.*\)$/\1/p')
+        if [ -n "$said" ]; then
+            pass "$id" "dispatched ($cmd), notice: $said"
+        else
+            fail "$id" "dispatched ($cmd) and said nothing: no notice on screen"
+        fi
     else
         fail "$id" "the shell never saw it"
     fi
