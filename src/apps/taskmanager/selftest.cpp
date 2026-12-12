@@ -145,6 +145,7 @@ int runSelfTest(const QString &root)
         makeProcess(procRoot, 300, "nochka", "S", 20, 10, "-", "/usr/bin/nochka\0");
         makeProcess(procRoot, 400, "Xorg", "S", 5, 5, "1024", "/usr/lib/Xorg\0");
         makeProcess(procRoot, 1, "init", "S", 5, 5, "-", "/sbin/init\0");
+        makeProcess(procRoot, 500, "newcomer", "S", 7, 7, "4096", "/usr/bin/newcomer\0");
         window.refresh();
         check(!window.statusText().contains(QStringLiteral("لسه مش معروف")),
               QStringLiteral("after a second reading the percentage is known: %1")
@@ -238,7 +239,7 @@ int runSelfTest(const QString &root)
 
         // ---- the order, and the filter ------------------------------------
         window.sortByColumn(processes::SortKey::Memory);
-        check(window.rowText(0).startsWith(QStringLiteral("busy"))
+        check(window.rowText(0).startsWith(QStringLiteral("newcomer"))
                   && window.statusText().contains(QStringLiteral("الذاكرة")),
               QStringLiteral("ordering by memory puts the biggest first: %1")
                   .arg(window.statusText()));
@@ -258,25 +259,39 @@ int runSelfTest(const QString &root)
         window.setFilterText(QStringLiteral("quiet"));
         check(window.rowCount() == 1 && window.rowText(0).startsWith(QStringLiteral("quiet")),
               QStringLiteral("the filter keeps only what matches: %1").arg(window.rowCount()));
-        check(window.statusText().contains(QStringLiteral("١ من ٥")),
-              QStringLiteral("and the footer says one of five: %1").arg(window.statusText()));
+        check(window.statusText().contains(QStringLiteral("١ من ٦")),
+              QStringLiteral("and the footer says one of six: %1").arg(window.statusText()));
         window.setFilterText(QStringLiteral("zzzz"));
         check(window.rowCount() == 0
                   && window.statusText().contains(QStringLiteral("مفيش عملية")),
               QStringLiteral("a filter that matches nothing says so: %1").arg(window.statusText()));
         window.setFilterText(QString());
-        check(window.rowCount() == 5,
-              QStringLiteral("clearing the filter brings all five back: %1").arg(window.rowCount()));
+        check(window.rowCount() == 6,
+              QStringLiteral("clearing the filter brings all six back: %1").arg(window.rowCount()));
         // A filter that matches nothing still says how much it is hiding.
         window.setFilterText(QStringLiteral("zzzz"));
         check(window.statusText().contains(QStringLiteral("مفيش عملية"))
-                  && window.statusText().contains(QStringLiteral("٥ عمليات")),
+                  && window.statusText().contains(QStringLiteral("٦ عمليات")),
               QStringLiteral("a filter that matches nothing still carries the total: %1")
                   .arg(window.statusText()));
         window.setFilterText(QString());
-        check(window.statusText().startsWith(QStringLiteral("٥ عمليات")),
+        check(window.statusText().startsWith(QStringLiteral("٦ عمليات")),
               QStringLiteral("and with no filter it is the whole list again: %1")
                   .arg(window.statusText()));
+
+        // A process with no earlier sample has nothing to compare with: a dash,
+        // never a zero. A zero would claim it was measured and was idle.
+        int newcomerRow = -1;
+        for (int i = 0; i < window.rowCount(); ++i)
+            if (window.rowText(i).startsWith(QStringLiteral("newcomer")))
+                newcomerRow = i;
+        check(newcomerRow >= 0
+                  && window.rowText(newcomerRow).endsWith(QStringLiteral("—")),
+              QStringLiteral("a process with no second sample shows a dash, not a zero: %1")
+                  .arg(newcomerRow >= 0 ? window.rowText(newcomerRow) : QString()));
+        check(newcomerRow >= 0
+                  && !window.rowText(newcomerRow).contains(QStringLiteral("٠.٠")),
+              QStringLiteral("and never a zero that means «not measured»"));
 
         // ---- the rows nothing should end in one click -----------------------
         int xorgRow = -1;
