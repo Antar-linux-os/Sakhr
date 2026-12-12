@@ -6,7 +6,9 @@
 #include <QImage>
 #include <QPainter>
 #include <QFile>
+#include <QMessageBox>
 #include <QProcess>
+#include <QPushButton>
 #include <QScreen>
 #include <QTimer>
 #include <QStandardPaths>
@@ -459,6 +461,36 @@ int main(int argc, char *argv[])
     // The power actions go through logind, never a raw exec of poweroff: it is
     // the session manager that knows whether this user may end the session, and
     // it is what tells every other program on the machine what is happening.
+    // Three buttons the same size in a row, one of which stops the machine, is one
+    // misclick away from losing whatever was open, and nothing stood between the
+    // click and loginctl poweroff. Shutting down and restarting ask first, in the
+    // words of the action rather than "are you sure", and the answer that does the
+    // destructive thing is not the default. A restart throws away unsaved work
+    // exactly as a shutdown does, so both ask. The lock does not: it costs nothing.
+    auto confirmThen = [&showNotice](const QString &question, const QString &detail,
+                                     const QString &verb, const QString &title) {
+        QMessageBox box;
+        box.setWindowTitle(question);
+        box.setText(question);
+        box.setInformativeText(detail);
+        box.setIcon(QMessageBox::Question);
+        QPushButton *go = box.addButton(verb == QStringLiteral("poweroff")
+                                            ? QStringLiteral("إغلاق النظام")
+                                            : QStringLiteral("إعادة التشغيل"),
+                                        QMessageBox::DestructiveRole);
+        QPushButton *back = box.addButton(QStringLiteral("رجوع"), QMessageBox::RejectRole);
+        box.setDefaultButton(back);
+        box.exec();
+        if (box.clickedButton() != go)
+            return;
+        if (QStandardPaths::findExecutable(QStringLiteral("loginctl")).isEmpty()) {
+            showNotice(title, QStringLiteral("loginctl مش موجود على الجهاز."));
+            return;
+        }
+        if (!QProcess::startDetached(QStringLiteral("loginctl"), {verb}))
+            showNotice(title, QStringLiteral("loginctl ما قبلش الطلب."));
+    };
+
     auto sessionAction = [&showNotice](const QString &verb, const QString &title) {
         if (QStandardPaths::findExecutable(QStringLiteral("loginctl")).isEmpty()) {
             showNotice(title, QStringLiteral("loginctl مش موجود على الجهاز."));
@@ -567,10 +599,14 @@ int main(int argc, char *argv[])
                      [&lockSession, &sessionAction](PowerAction action) {
         switch (action) {
         case PowerAction::Shutdown:
-            sessionAction(QStringLiteral("poweroff"), QStringLiteral("مش قادر أقفل النظام"));
+            confirmThen(QStringLiteral("إغلاق النظام؟"),
+                        QStringLiteral("هيتقفل كل حاجة مفتوحة."),
+                        QStringLiteral("poweroff"), QStringLiteral("مش قادر أقفل النظام"));
             break;
         case PowerAction::Reboot:
-            sessionAction(QStringLiteral("reboot"), QStringLiteral("مش قادر أعيد التشغيل"));
+            confirmThen(QStringLiteral("إعادة التشغيل؟"),
+                        QStringLiteral("هيتقفل كل حاجة مفتوحة وتشتغل من الأول."),
+                        QStringLiteral("reboot"), QStringLiteral("مش قادر أعيد التشغيل"));
             break;
         case PowerAction::Lock:
             lockSession();
