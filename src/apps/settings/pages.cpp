@@ -1056,14 +1056,14 @@ ShortcutsPage::ShortcutsPage(QWidget *parent)
                    parent)
 {
     addDivider();
-    // A compact row each: the keys on the right, what they do on the left. The
-    // list is long and a settings page has one screen to fit in.
-    for (const sakhr::Shortcut &shortcut : sakhr::Shortcuts::owned()) {
-        QString words = actionWords(shortcut.id);
+    // Two groups, the ones that work first: a person opening this page should see
+    // what they can use before they see what they cannot. The table is read once
+    // and split, so the page still lists exactly what the shell binds.
+    const QVector<sakhr::Shortcut> owned = sakhr::Shortcuts::owned();
+    const auto addShortcutRow = [this](const sakhr::Shortcut &shortcut) {
+        const QString words = actionWords(shortcut.id);
         if (words.isEmpty())
-            continue; // a row this page has no words for is not shown at all
-        if (shortcut.state == QLatin1String("stub"))
-            words += QStringLiteral(" · لسه مش متبني");
+            return false; // a row this page has no words for is not shown at all
         auto *value = text(words, tokens::fontRowDesc, tokens::rowDesc);
         value->setWordWrap(false);
         value->setAlignment(sakhr::ui::rightMiddle());
@@ -1073,14 +1073,34 @@ ShortcutsPage::ShortcutsPage(QWidget *parent)
         auto *row = new QHBoxLayout();
         row->setContentsMargins(0, 2, 0, 2);
         row->setSpacing(tokens::toggleGap);
-        // The words are the row's label and sit on the right, where an Arabic
-        // row starts; the keys are its value and sit on the left, like every
-        // other page's control.
-        value->setAlignment(sakhr::ui::rightMiddle());
+        // The words are the row's label and sit on the right, where an Arabic row
+        // starts; the keys are its value and sit on the left, like every other
+        // page's control.
         row->addWidget(value, 1);
         row->addWidget(keys, 0, Qt::AlignVCenter);
         column_->addLayout(row);
         listed_.append(shortcut.id);
+        return true;
+    };
+
+    for (const sakhr::Shortcut &shortcut : owned)
+        if (shortcut.state != QLatin1String("stub"))
+            addShortcutRow(shortcut);
+
+    bool headed = false;
+    for (const sakhr::Shortcut &shortcut : owned) {
+        if (shortcut.state != QLatin1String("stub"))
+            continue;
+        if (!headed) {
+            column_->addSpacing(tokens::rowPaddingV);
+            addDivider();
+            auto *heading = text(QStringLiteral("لسه مش متبني"), tokens::fontRowDesc,
+                                 tokens::rowDesc, QFont::DemiBold);
+            heading->setAlignment(sakhr::ui::rightMiddle());
+            column_->addWidget(heading);
+            headed = true;
+        }
+        addShortcutRow(shortcut);
     }
     column_->addStretch(1);
 

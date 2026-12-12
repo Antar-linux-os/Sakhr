@@ -24,6 +24,18 @@ Shortcut row(const char *id, const char *keys, const char *action, const char *o
 
 } // namespace
 
+// ---- when a row flips from "stub" to "bound" -------------------------------
+//
+// Not when the application appears in this tree. Three things, all of them true
+// at once: the application is installed in the image, the name the shell launches
+// is the name that exists there, and someone has booted the image as antar and
+// pressed the keys and got the window. The store taught us the cost of the other
+// rule: it was in the tree for a week while the image did not have it, and the
+// launcher pointed at a name that was not there.
+//
+// The commit that flips a row carries the walk: which image, which keys, which
+// window. A row that has not been walked stays "stub", and the shortcuts page in
+// settings says «لسه مش متبني» beside it.
 QVector<Shortcut> Shortcuts::all()
 {
     return {
