@@ -17,6 +17,11 @@ constexpr auto kWeakMode = "appearance/weak_mode";
 constexpr auto kPanelHeight = "panel/height";
 constexpr auto kFirstRun = "general/first_run_done";
 constexpr auto kDisplayName = "account/name";
+// Latin digits are the decided default, not Arabic-Indic ones: a person arriving
+// from Windows has Latin digits everywhere, and an Arabic-first system that opens
+// with ٥ and ٣ in its file sizes reads as harder, not more Arabic. Arabic-Indic
+// stays a choice in the settings window, not the opening state. Do not flip this
+// default on a hunch.
 constexpr auto kArabicDigits = "language/arabic_digits";
 constexpr auto kHijriCalendar = "language/hijri_calendar";
 
