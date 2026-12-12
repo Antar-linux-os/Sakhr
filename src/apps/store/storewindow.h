@@ -68,6 +68,8 @@ public:
     int resultCount() const;
     QString rowText(int index) const;
     QString statusText() const;
+    // The count in its corner, kept while the read failure is on screen.
+    QString countText() const;
     QString emptyText() const;
     // Whether the installed state was actually read. False means "I could not
     // ask", which is not the same as "nothing is installed", and the window
@@ -113,6 +115,7 @@ private:
     QVBoxLayout *systemRows_ = nullptr;
     QVBoxLayout *searchRows_ = nullptr;
     QLabel *status_ = nullptr;
+    QLabel *failure_ = nullptr;
     QLabel *updated_ = nullptr;
     QWidget *sidebar_ = nullptr;
     QPushButton *refresh_ = nullptr;

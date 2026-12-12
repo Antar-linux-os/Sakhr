@@ -304,23 +304,33 @@ void StoreWindow::buildChrome()
     status_ = text(QString(), tokens::fontNote, tokens::noteText);
     status_->setWordWrap(true);
     status_->setAlignment(Qt::AlignRight | Qt::AlignVCenter | Qt::AlignAbsolute);
-    status_->setContentsMargins(tokens::panePaddingH, 6, 0, 8);
+    status_->setContentsMargins(tokens::panePaddingH, 6, tokens::panePaddingH, 8);
 
     // A way out of a failed read that does not mean closing the window. It is
     // only on screen while the read is failing, so the ordinary footer is still
     // one line of words.
+    // The sentence and its way out are one thing and sit together: a retry at the
+    // far end of an empty window from the sentence it answers reads as a stray.
+    failure_ = text(QString(), tokens::fontNote, tokens::noteText);
+    failure_->setWordWrap(true);
+    failure_->setAlignment(Qt::AlignRight | Qt::AlignVCenter | Qt::AlignAbsolute);
+    failure_->hide();
+
     retry_ = new QPushButton(QStringLiteral("جرّب تاني"));
     retry_->setFont(theme::arabicFont(tokens::fontNote));
     retry_->setCursor(Qt::PointingHandCursor);
     retry_->setStyleSheet(sakhr::pane::buttonChrome());
-    retry_->setContentsMargins(0, 0, tokens::panePaddingH, 0);
     retry_->hide();
     connect(retry_, &QPushButton::clicked, this, [this]() { retryInstalledState(); });
 
     auto *foot = new QHBoxLayout();
     foot->setContentsMargins(0, 0, 0, 0);
     foot->setSpacing(8);
-    foot->addWidget(status_, 1);
+    // Right to left: the count keeps its corner, then the failure and its button
+    // together, so neither state displaces the other.
+    foot->addWidget(status_, 0, Qt::AlignVCenter);
+    foot->addStretch(1);
+    foot->addWidget(failure_, 0, Qt::AlignVCenter);
     foot->addWidget(retry_, 0, Qt::AlignVCenter);
     outer->addLayout(foot);
 
@@ -568,14 +578,10 @@ void StoreWindow::showResults(const QVector<packages::Package> &list, const QStr
     results_ = list;
     emptyWords_ = list.isEmpty() ? emptyWords : QString();
     renderRows(section_ == Section::System ? systemRows_ : searchRows_, results_, emptyWords_);
-    // While the installed state cannot be read, the footer carries that instead of
-    // the count: the count of a list whose rows all say «مش معروف» is the less
-    // important of the two, and one sentence is the promise.
-    if (!installedKnown_ && packages::available())
-        setStatus(QStringLiteral("معرفتش أقرا حالة الحزم من apk."));
-    else
-        setStatus(arabic::counted(list.size(), packageForms, settings_.arabicDigits())
-                  + QStringLiteral("."));
+    // The count is the list counting itself, and a failed read of the machine has
+    // nothing to do with it, so it stays in its corner whatever else is said.
+    setStatus(arabic::counted(list.size(), packageForms, settings_.arabicDigits())
+              + QStringLiteral("."));
 }
 
 // Draws package rows into one of the two sections. Called again after a change
@@ -627,6 +633,22 @@ void StoreWindow::renderRows(QVBoxLayout *into, const QVector<packages::Package>
         action->setFont(theme::arabicFont(tokens::fontRowDesc));
         action->setEnabled(rowActionEnabled(i));
         action->setCursor(known ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        if (!known) {
+            // A disabled control dims its own text, and on the screens this distro
+            // is built for that grey reads as an empty button rather than as a
+            // state. The chrome and the arrow cursor carry "you cannot press
+            // this"; the words stay legible at a glance, so the disabled text
+            // colour is the row's own ink rather than the platform's grey.
+            action->setStyleSheet(
+                QStringLiteral("QPushButton:disabled { background: %1; border: 1px solid %2;"
+                               " border-radius: %3px; padding: 4px 14px; }")
+                    .arg(sakhr::pane::noteBg.name(), sakhr::pane::fieldBorder.name())
+                    .arg(sakhr::pane::radiusField));
+            QPalette palette = action->palette();
+            palette.setColor(QPalette::Disabled, QPalette::ButtonText, sakhr::pane::rowLabel);
+            palette.setColor(QPalette::Disabled, QPalette::WindowText, sakhr::pane::rowLabel);
+            action->setPalette(palette);
+        }
         action->setStyleSheet(sakhr::pane::buttonChrome());
         line->addWidget(action, 0, Qt::AlignVCenter);
         connect(action, &QPushButton::clicked, this, [this, i, installed]() {
@@ -671,20 +693,21 @@ void StoreWindow::readInstalledState()
     installedKnown_ = error.isEmpty();
     if (retry_)
         retry_->setVisible(!installedKnown_);
-    if (!installedKnown_)
-        setStatus(QStringLiteral("معرفتش أقرا حالة الحزم من apk."));
+    if (failure_) {
+        failure_->setText(installedKnown_ ? QString()
+                                          : QStringLiteral("معرفتش أقرا حالة الحزم من apk."));
+        failure_->setVisible(!installedKnown_);
+    }
 }
 
 void StoreWindow::retryInstalledState()
 {
     readInstalledState();
     repaintRows();
+    // A retry that fails says the same sentence again; it never quietly turns into
+    // a claim that everything is uninstalled. A retry that works says so.
     if (installedKnown_)
         setStatus(QStringLiteral("قرأت حالة الحزم من apk."));
-    else
-        // The same sentence again. A retry that fails must not quietly turn into
-        // a claim that everything is uninstalled.
-        setStatus(QStringLiteral("معرفتش أقرا حالة الحزم من apk."));
 }
 
 void StoreWindow::repaintRows()
@@ -738,6 +761,14 @@ bool StoreWindow::event(QEvent *event)
 }
 
 QString StoreWindow::statusText() const
+{
+    // What the person reads: the failure when there is one, otherwise the count.
+    if (failure_ && !failure_->isHidden() && !failure_->text().isEmpty())
+        return failure_->text();
+    return status_ ? status_->text() : QString();
+}
+
+QString StoreWindow::countText() const
 {
     return status_ ? status_->text() : QString();
 }

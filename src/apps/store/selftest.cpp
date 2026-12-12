@@ -205,6 +205,10 @@ exit 0
               QStringLiteral("and the footer says so with the reason: %1").arg(window.statusText()));
         check(window.retryButtonText() == QStringLiteral("جرّب تاني") && window.retryButtonVisible(),
               QStringLiteral("with one way out: %1").arg(window.retryButtonText()));
+        // The count is the list counting itself; a failed read of the machine does
+        // not stop it being true, so it keeps its corner.
+        check(window.countText() == QStringLiteral("حزمة واحدة."),
+              QStringLiteral("and the count keeps its corner: %1").arg(window.countText()));
         check(window.rowActionText(0) == QStringLiteral("مش معروف"),
               QStringLiteral("the row says مش معروف where تسطيب would sit: %1")
                   .arg(window.rowActionText(0)));
