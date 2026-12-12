@@ -15,3 +15,6 @@ add_subdirectory(settings)
 
 # المتجر: a thin window over apk.
 add_subdirectory(store)
+
+# مدير المهام: the machine's processes, read from /proc.
+add_subdirectory(taskmanager)

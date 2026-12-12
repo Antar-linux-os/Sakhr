@@ -1,0 +1,210 @@
+#include "selftest.h"
+
+#include <QApplication>
+#include <QDir>
+#include <QFile>
+#include <QProcess>
+#include <QRegularExpression>
+
+#include <unistd.h>
+
+#include <cstdio>
+
+#include "core/processes.h"
+#include "taskwindow.h"
+
+namespace sakhr::taskmanager {
+namespace {
+
+int failures = 0;
+int checks = 0;
+
+void check(bool ok, const QString &what)
+{
+    ++checks;
+    if (!ok)
+        ++failures;
+    std::printf("%s  %s\n", ok ? "ok  " : "FAIL", qUtf8Printable(what));
+}
+
+void write(const QString &path, const QByteArray &content)
+{
+    QFile file(path);
+    file.open(QIODevice::WriteOnly | QIODevice::Text);
+    file.write(content);
+    file.close();
+}
+
+// A /proc shaped the way the kernel writes it, with the fields this window reads
+// in the positions the kernel puts them.
+QByteArray statLine(const QByteArray &name, const QByteArray &state, qint64 utime, qint64 stime,
+                    const QByteArray &rss)
+{
+    // After the parenthesised name: state, ppid, pgrp, session, tty, tpgid, flags,
+    // minflt, cminflt, majflt, cmajflt, utime, stime, cutime, cstime, priority,
+    // nice, threads, itreal, start, vsize, rss.
+    QByteArray line = "(" + name + ") " + state + " 1 1 1 0 -1 4194560 100 0 0 0 ";
+    line += QByteArray::number(utime) + " " + QByteArray::number(stime) + " 0 0 20 0 1 0 1000 4096 ";
+    line += rss + "\n";
+    return line;
+}
+
+void makeProcess(const QString &procRoot, int pid, const QByteArray &name, const QByteArray &state,
+                 qint64 utime, qint64 stime, const QByteArray &rss, const QByteArray &cmdline)
+{
+    const QString dir = procRoot + QStringLiteral("/%1").arg(pid);
+    QDir().mkpath(dir);
+    write(dir + QStringLiteral("/stat"), statLine(name, state, utime, stime, rss));
+    write(dir + QStringLiteral("/comm"), name + "\n");
+    write(dir + QStringLiteral("/cmdline"), cmdline);
+}
+
+} // namespace
+
+int runSelfTest(const QString &root)
+{
+    failures = 0;
+    checks = 0;
+
+    QDir(root).removeRecursively();
+    QDir().mkpath(root);
+    const QString procRoot = root + QStringLiteral("/proc");
+    QDir().mkpath(procRoot);
+
+    // The machine's own total, then three processes: one busy, one quiet, and one
+    // whose memory the kernel does not report.
+    write(procRoot + QStringLiteral("/stat"),
+          "cpu  1000 0 1000 8000 0 0 0 0 0 0\ncpu0 500 0 500 4000 0 0 0 0 0 0\n");
+    makeProcess(procRoot, 100, "busy", "R", 500, 200, "2048", "/usr/bin/busy --work\0");
+    makeProcess(procRoot, 200, "quiet", "S", 10, 5, "512", "/usr/bin/quiet\0");
+    makeProcess(procRoot, 300, "nochka", "S", 20, 10, "-", "/usr/bin/nochka\0");
+    // Not a pid: /proc holds these too, and none of them may become a row.
+    QDir().mkpath(procRoot + QStringLiteral("/self"));
+    QDir().mkpath(procRoot + QStringLiteral("/net"));
+
+    {
+        TaskWindow window;
+        window.setProcRoot(procRoot);
+        check(window.rowCount() == 3,
+              QStringLiteral("three processes in the fixture, three rows: %1").arg(window.rowCount()));
+        check(window.headerText() == QStringLiteral("العملية | الذاكرة | المعالج"),
+              QStringLiteral("the columns are named in Arabic: %1").arg(window.headerText()));
+        check(window.statusText().contains(QStringLiteral("المعالج لسه مش معروف")),
+              QStringLiteral("one reading cannot give a percentage, and the window says so: %1")
+                  .arg(window.statusText()));
+
+        // A row whose memory the kernel does not report says so rather than 0.
+        int noMemoryRow = -1;
+        for (int i = 0; i < window.rowCount(); ++i)
+            if (window.rowText(i).startsWith(QStringLiteral("nochka")))
+                noMemoryRow = i;
+        check(noMemoryRow >= 0 && window.rowText(noMemoryRow).contains(QStringLiteral("مش معروف")),
+              QStringLiteral("memory the machine will not report is مش معروف, not zero: %1")
+                  .arg(noMemoryRow >= 0 ? window.rowText(noMemoryRow) : QString()));
+        check(window.statusText().contains(QStringLiteral("مش معروف ذاكرتها")),
+              QStringLiteral("and the footer counts them: %1").arg(window.statusText()));
+
+        // The second reading has real deltas, so the percentages are real and the
+        // busy process sorts first.
+        write(procRoot + QStringLiteral("/stat"),
+              "cpu  1100 0 1100 8200 0 0 0 0 0 0\ncpu0 550 0 550 4100 0 0 0 0 0 0\n");
+        makeProcess(procRoot, 100, "busy", "R", 560, 230, "2048", "/usr/bin/busy --work\0");
+        makeProcess(procRoot, 200, "quiet", "S", 11, 5, "512", "/usr/bin/quiet\0");
+        makeProcess(procRoot, 300, "nochka", "S", 20, 10, "-", "/usr/bin/nochka\0");
+        window.refresh();
+        check(!window.statusText().contains(QStringLiteral("لسه مش معروف")),
+              QStringLiteral("after a second reading the percentage is known: %1")
+                  .arg(window.statusText()));
+        check(window.rowText(0).startsWith(QStringLiteral("busy")),
+              QStringLiteral("and the busiest process is first: %1").arg(window.rowText(0)));
+        check(window.rowText(0).contains(QStringLiteral("%")),
+              QStringLiteral("with a percentage that came from two readings: %1")
+                  .arg(window.rowText(0)));
+        check(!window.rowText(0).contains(QStringLiteral("—")),
+              QStringLiteral("and no dash where a number exists"));
+
+        // A value under one tenth of a percent is a number, and it has to read
+        // like one: «٠.٠%» keeps its zero, «.٠%» is not a number.
+        int quietRow = -1;
+        for (int i = 0; i < window.rowCount(); ++i)
+            if (window.rowText(i).startsWith(QStringLiteral("quiet")))
+                quietRow = i;
+        const QRegularExpression leadingZero(QStringLiteral("[٠-٩]\\.[٠-٩]%"));
+        check(quietRow >= 0 && leadingZero.match(window.rowText(quietRow)).hasMatch(),
+              QStringLiteral("a percentage keeps its digit in front of the point: %1")
+                  .arg(quietRow >= 0 ? window.rowText(quietRow) : QString()));
+        check(quietRow < 0 || !window.rowText(quietRow).contains(QStringLiteral(".٠%")),
+              QStringLiteral("and never comes out as a bare point: %1")
+                  .arg(quietRow >= 0 ? window.rowText(quietRow) : QString()));
+
+        // The confirmation carries the numbers a person is agreeing to lose.
+        check(window.confirmText(0).contains(QStringLiteral("رقم"))
+                  && window.confirmText(0).contains(QStringLiteral("هيتضيع")),
+              QStringLiteral("the confirmation names the process and what is lost: %1")
+                  .arg(window.confirmText(0)));
+        check(window.confirmText(noMemoryRow).contains(QStringLiteral("مش معروف")),
+              QStringLiteral("and says so when the memory is unknown: %1")
+                  .arg(window.confirmText(noMemoryRow)));
+    }
+
+    // ---- a real process, ended for real ------------------------------------
+    // Only where /proc belongs to this process's own pid namespace. In a rig that
+    // binds another namespace's /proc, a pid from here and the pid that /proc
+    // lists are two different processes, and a kill test would prove nothing
+    // either way. The line says which happened.
+    bool procIsOurs = false;
+    {
+        QFile self(QStringLiteral("/proc/self/stat"));
+        if (self.open(QIODevice::ReadOnly)) {
+            const QByteArray line = self.readAll();
+            const QByteArray head = line.left(line.indexOf(' '));
+            procIsOurs = head.toInt() == static_cast<int>(::getpid());
+        }
+    }
+    if (!procIsOurs) {
+        check(true, QStringLiteral("this rig's /proc belongs to another pid namespace, so ending a "
+                                   "real process is not exercised here"));
+    } else {
+        // The window is driven through the same endProcess() the button calls,
+        // against the real /proc, because a fixture cannot prove a signal landed.
+        QProcess sleeper;
+        sleeper.start(QStringLiteral("sleep"), {QStringLiteral("300")});
+        const bool started = sleeper.waitForStarted(5000);
+        check(started, QStringLiteral("a real process to end was started"));
+        if (started) {
+            const qint64 pid = sleeper.processId();
+            const processes::EndResult result =
+                processes::endProcess(static_cast<int>(pid), QStringLiteral("sleep"));
+            check(result.found && result.ended,
+                  QStringLiteral("ending a real process says it ended: %1").arg(result.words));
+            sleeper.waitForFinished(5000);
+            check(sleeper.state() == QProcess::NotRunning,
+                  QStringLiteral("and the process is really gone"));
+
+            const processes::EndResult missing =
+                processes::endProcess(static_cast<int>(pid), QStringLiteral("sleep"));
+            check(!missing.found,
+                  QStringLiteral("a process that is already gone is not reported as ended: %1")
+                      .arg(missing.words));
+            const processes::EndResult first =
+                processes::endProcess(1, QStringLiteral("init"));
+            check(!first.ended,
+                  QStringLiteral("and pid 1 is refused: %1").arg(first.words));
+        }
+    }
+
+    // ---- a machine with no /proc to read -----------------------------------
+    {
+        TaskWindow window;
+        window.setProcRoot(root + QStringLiteral("/nowhere"));
+        check(window.rowCount() == 0,
+              QStringLiteral("no /proc means no rows, not a made-up list"));
+        check(window.statusText().contains(QStringLiteral("معرفتش أقرا")),
+              QStringLiteral("and the window says why: %1").arg(window.statusText()));
+    }
+
+    std::printf("%d checks, %d failures\n", checks, failures);
+    return failures == 0 ? 0 : 1;
+}
+
+} // namespace sakhr::taskmanager
