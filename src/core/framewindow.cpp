@@ -1,5 +1,6 @@
 #include "core/framewindow.h"
 
+#include <QColor>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QVBoxLayout>
@@ -31,6 +32,36 @@ QVector<QRect> dotRects(const QRect &bar)
         x += kDotSize + kDotGap;
     }
     return rects;
+}
+
+// The three marks, drawn the way the window manager's theme draws them
+// (data/themes/Sakhr/openbox-3/iconify.xbm, max.xbm, close.xbm): a line, a box
+// and a cross, five pixels across, inset two from each edge of a nine-pixel
+// box. The bar was three identical grey squares, which is a bar nobody can
+// read; a window that draws its own frame has to wear the same marks as every
+// window the window manager draws, or the desktop has two languages.
+void paintControl(QPainter &painter, const QRect &box, int index, const QColor &ink)
+{
+    const int x = box.left() + 2;
+    const int y = box.top() + 2;
+    painter.setBrush(ink);
+    painter.setPen(Qt::NoPen);
+    switch (index) {
+    case 0: // minimise: the line the theme draws on the seventh row of nine
+        painter.drawRect(QRect(x, box.top() + 6, 5, 1));
+        break;
+    case 1: // maximise: a five-pixel outline
+        painter.drawRect(QRect(x, y, 5, 1));
+        painter.drawRect(QRect(x, y + 4, 5, 1));
+        painter.drawRect(QRect(x, y, 1, 5));
+        painter.drawRect(QRect(x + 4, y, 1, 5));
+        break;
+    default: // close: the cross, corner to corner
+        painter.setPen(QPen(ink, 1));
+        painter.drawLine(x, y, x + 4, y + 4);
+        painter.drawLine(x + 4, y, x, y + 4);
+        break;
+    }
 }
 
 } // namespace
@@ -104,11 +135,11 @@ void FrameWindow::paintEvent(QPaintEvent *)
     painter.fillRect(QRect(bar.left(), bar.bottom(), bar.width(), kBorder),
                      theme::windowTitlebarBorderBottom());
 
-    // The three dots, left to right: minimise, maximise, close.
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(theme::windowTitlebarDot());
-    for (const QRect &dot : dotRects(bar))
-        painter.drawRect(dot);
+    // The three controls, left to right: minimise, maximise, close, as the same
+    // glyphs the window manager draws. The boxes stay the hit areas they were.
+    const QVector<QRect> controls = dotRects(bar);
+    for (int i = 0; i < controls.size(); ++i)
+        paintControl(painter, controls.at(i), i, theme::windowTitlebarDot());
 
     // The title at the right end of the bar, drawn here so it cannot depend on
     // when the layout runs.
