@@ -1,11 +1,15 @@
 # Sakhr - the decoration theme for windows that are not ours.
 #
 # One openbox-3 theme, read by both labwc (Wayland) and openbox (X11), so a
-# window wears the same frame on either session. The controls are the mockup's
-# three dots at the left end of the title bar, drawn as identical 9x9 rounded
-# square masks (radius 2, gap 5) and coloured per state from here. Left to right
-# they are minimise, maximise, close. Values are the window tokens in
-# docs/design-tokens.md: titlebar #d9dbde, title #3a3d41, dots #a8adb3.
+# window wears the same frame on either session. The controls sit at the left end
+# of the title bar, in the mirrored order a right-to-left desktop uses, so the
+# close button is the outermost one. They were three identical grey squares, which
+# is a placeholder that survived into a release-candidate image: a person could not
+# tell which square closed the window. They are glyphs now, 9x9: a line for
+# minimise, a square for maximise, a cross for close, and a restore mark for a
+# maximised window. The close button's hover turns red, because it is the one that
+# loses work. Values are the window tokens in docs/design-tokens.md: titlebar
+# #d9dbde, title #3a3d41, glyphs #a8adb3.
 #
 # Grey palette, matching the shell: surface #1e1f21, border #34383d,
 # text #e6e6e6, muted #8d949b.
@@ -50,6 +54,14 @@ window.active.button.hover.image.color: #8d939a
 window.active.button.pressed.bg: flat solid
 window.active.button.pressed.bg.color: #c2c6cb
 window.active.button.pressed.image.color: #7c828a
+
+# The close button is the destructive one: its hover is the only red in the theme.
+window.active.button.close.hover.bg: flat solid
+window.active.button.close.hover.bg.color: #c0392b
+window.active.button.close.hover.image.color: #ffffff
+window.active.button.close.pressed.bg: flat solid
+window.active.button.close.pressed.bg.color: #a5281b
+window.active.button.close.pressed.image.color: #ffffff
 window.active.icon.bg: flat solid
 window.active.icon.bg.color: #d9dbde
 window.active.icon.color: #d9dbde
