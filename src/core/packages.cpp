@@ -1,5 +1,6 @@
 #include "core/packages.h"
 
+#include <QFileInfo>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
@@ -72,7 +73,20 @@ void splitNameVersion(const QString &head, Package *package)
 
 QString tool()
 {
-    return QStandardPaths::findExecutable(QStringLiteral("apk"));
+    // PATH first, then the places apk actually lives. apk is /sbin/apk on
+    // Alpine, and a graphical session does not inherit a login shell's PATH, so
+    // a store that looked only at PATH could say "no apk" on a machine that has
+    // one and then be decoration for the whole desktop.
+    const QString fromPath = QStandardPaths::findExecutable(QStringLiteral("apk"));
+    if (!fromPath.isEmpty())
+        return fromPath;
+    for (const QString &dir : {QStringLiteral("/sbin"), QStringLiteral("/usr/sbin"),
+                               QStringLiteral("/bin"), QStringLiteral("/usr/bin")}) {
+        const QString candidate = dir + QStringLiteral("/apk");
+        if (QFileInfo(candidate).isExecutable())
+            return candidate;
+    }
+    return QString();
 }
 
 bool available()

@@ -178,6 +178,37 @@ exec "$@"
         }
     }
 
+    // ---- a machine with no apk still has a catalogue ----------------------
+    // Asked with an empty PATH, so the stand-in apk this check installed above
+    // is not what answers. On a machine that keeps apk in /sbin the window still
+    // finds it, which is the other half of the rule, and the line says so.
+    const QByteArray pathBefore = qgetenv("PATH");
+    const QString emptyBin = QDir(QStringLiteral("/tmp")).filePath(QStringLiteral("sakhr-no-apk-$$"));
+    QDir().mkpath(emptyBin);
+    qputenv("PATH", emptyBin.toUtf8());
+    const bool apkFoundWithoutPath = !packages::tool().isEmpty();
+    if (!apkFoundWithoutPath) {
+        // No package manager: the list is still worth reading, nothing is
+        // announced before it is needed, and the reason appears where the person
+        // hits it — opening a category, or pressing تسطيب.
+        StoreWindow window;
+        check(window.categoryRowCount() == categories().size(),
+              QStringLiteral("with no apk the catalogue still lists its %1 categories")
+                  .arg(window.categoryRowCount()));
+        check(!window.statusText().contains(QStringLiteral("مفيش apk")),
+              QStringLiteral("and nothing is announced before it is needed: %1")
+                  .arg(window.statusText()));
+        window.selectCategory(0);
+        check(window.emptyText().contains(QStringLiteral("مفيش apk")),
+              QStringLiteral("opening a category says why it is empty: %1")
+                  .arg(window.emptyText()));
+    } else {
+        check(true, QStringLiteral("apk was found at %1 without PATH, so the no-apk window is not "
+                                   "exercised on this machine").arg(packages::tool()));
+    }
+    qputenv("PATH", pathBefore);
+    QDir(emptyBin).removeRecursively();
+
     // ---- the digits follow the person's setting ---------------------------
     {
         // The boundary this has to cross: the settings window writes the choice,

@@ -144,6 +144,10 @@ QLabel *makeRowLabel(const QString &content)
 // apk's text, because an unknown failure is better shown than guessed at.
 QString plainApkError(const QString &error)
 {
+    // apk not being on the machine is not apk refusing a request, and dressing
+    // it up as a refusal makes a missing package manager look like a bad package.
+    if (error.contains(QStringLiteral("مفيش apk")))
+        return QStringLiteral("مفيش apk على الجهاز ده، فمفيش حاجة تتثبت.");
     const QString lower = error.toLower();
     if (lower.contains(QLatin1String("no such package"))
         || lower.contains(QLatin1String("unable to select")))
@@ -180,13 +184,16 @@ StoreWindow::StoreWindow(QWidget *parent)
     const QVector<packages::Package> installed = packages::installed(&error);
     for (const packages::Package &package : installed)
         installedNames_.append(package.name);
-    if (!error.isEmpty())
+    if (!packages::available())
+        setStatus(QStringLiteral("اختار قسم من برامج النظام، أو دوّر على حزمة."));
+    else if (!error.isEmpty())
         setStatus(plainApkError(error));
     else
         setStatus(QStringLiteral("اختار قسم من برامج النظام، أو دوّر على حزمة."));
 
-    if (!packages::available())
-        setStatus(QStringLiteral("مفيش apk على الجهاز ده، فمفيش حاجة تتثبت."));
+    // No permanent line here about a missing apk. The catalogue is still worth
+    // reading, and the sentence belongs at the moment the person tries to
+    // install, not across the bottom of a window that otherwise works.
 }
 
 void StoreWindow::buildChrome()
@@ -666,6 +673,13 @@ bool StoreWindow::installRow(int index, bool ask)
     if (index < 0 || index >= results_.size())
         return false;
     const packages::Package package = results_.at(index);
+
+    // Said where it bites: the list stays browsable, and this is what the person
+    // gets when they press تسطيب on a machine with no package manager.
+    if (!packages::available()) {
+        setStatus(QStringLiteral("مفيش apk على الجهاز ده، فمفيش حاجة تتثبت."));
+        return false;
+    }
 
     // The confirmation, in the same frame as the rest of the shell, with the
     // numbers the person needs to say yes to a real thing.
