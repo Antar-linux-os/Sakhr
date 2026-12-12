@@ -178,6 +178,57 @@ exec "$@"
         }
     }
 
+    // ---- a read that fails is not a fact about the machine ----------------
+    {
+        // The fixture the defect was found with: an apk that answers a search and
+        // fails to say what is installed. The window must say it does not know,
+        // must not draw تسطيب as if the package were absent, and must offer a way
+        // to ask again.
+        const QString brokenBin = root + QStringLiteral("/broken-bin");
+        QDir().mkpath(brokenBin);
+        write(brokenBin + QStringLiteral("/apk"), R"SH(#!/bin/sh
+case "$1" in
+  search) printf 'firefox-128.5.0-r0 - Fast, private browser\n' ;;
+  info) if [ "$2" = "-v" ]; then echo 'ERROR: cannot read the installed database' >&2; exit 1; fi ;;
+esac
+exit 0
+)SH", true);
+
+        const QByteArray pathWithApk = qgetenv("PATH");
+        qputenv("PATH", brokenBin.toUtf8() + ':' + pathWithApk);
+
+        StoreWindow window;
+        window.search(QStringLiteral("firefox"));
+        check(!window.installedStateKnown(),
+              QStringLiteral("a failed read of the installed list is not knowing, not knowing nothing"));
+        check(window.statusText() == QStringLiteral("معرفتش أقرا حالة الحزم من apk."),
+              QStringLiteral("and the footer says so with the reason: %1").arg(window.statusText()));
+        check(window.retryButtonText() == QStringLiteral("جرّب تاني") && window.retryButtonVisible(),
+              QStringLiteral("with one way out: %1").arg(window.retryButtonText()));
+        check(window.rowActionText(0) == QStringLiteral("مش معروف"),
+              QStringLiteral("the row says مش معروف where تسطيب would sit: %1")
+                  .arg(window.rowActionText(0)));
+        check(!window.rowActionEnabled(0),
+              QStringLiteral("and the button does not offer to install what it cannot see"));
+        check(!window.rowText(0).contains(QStringLiteral("متسطّبة")),
+              QStringLiteral("nor does the row claim it is installed: %1").arg(window.rowText(0)));
+
+        // Asking again while it still fails says the same thing. A retry must
+        // never degrade into "everything is uninstalled".
+        window.retryInstalledState();
+        check(window.rowActionText(0) == QStringLiteral("مش معروف")
+                  && window.statusText() == QStringLiteral("معرفتش أقرا حالة الحزم من apk."),
+              QStringLiteral("a retry that fails again says the same thing: %1").arg(window.statusText()));
+
+        // And when apk can answer, the same window stops saying it.
+        qputenv("PATH", pathWithApk);
+        window.retryInstalledState();
+        check(window.installedStateKnown() && window.rowActionText(0) == QStringLiteral("تسطيب"),
+              QStringLiteral("a retry that works reads the state: %1").arg(window.rowActionText(0)));
+        check(!window.retryButtonVisible(),
+              QStringLiteral("and the way out goes away when it is not needed"));
+    }
+
     // ---- a machine with no apk still has a catalogue ----------------------
     // Asked with an empty PATH, so the stand-in apk this check installed above
     // is not what answers. On a machine that keeps apk in /sbin the window still

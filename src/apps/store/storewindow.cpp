@@ -1,6 +1,7 @@
 #include "storewindow.h"
 
 #include <QDialog>
+#include <QEvent>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -180,15 +181,8 @@ StoreWindow::StoreWindow(QWidget *parent)
     // The installed list is read once when the window opens. The index is not
     // refreshed here: on a slow machine that is a freeze on the first click, so
     // it happens when the person asks for it.
-    QString error;
-    const QVector<packages::Package> installed = packages::installed(&error);
-    for (const packages::Package &package : installed)
-        installedNames_.append(package.name);
-    if (!packages::available())
-        setStatus(QStringLiteral("اختار قسم من برامج النظام، أو دوّر على حزمة."));
-    else if (!error.isEmpty())
-        setStatus(plainApkError(error));
-    else
+    readInstalledState();
+    if (installedKnown_ || !packages::available())
         setStatus(QStringLiteral("اختار قسم من برامج النظام، أو دوّر على حزمة."));
 
     // No permanent line here about a missing apk. The catalogue is still worth
@@ -310,8 +304,25 @@ void StoreWindow::buildChrome()
     status_ = text(QString(), tokens::fontNote, tokens::noteText);
     status_->setWordWrap(true);
     status_->setAlignment(Qt::AlignRight | Qt::AlignVCenter | Qt::AlignAbsolute);
-    status_->setContentsMargins(tokens::panePaddingH, 6, tokens::panePaddingH, 8);
-    outer->addWidget(status_);
+    status_->setContentsMargins(tokens::panePaddingH, 6, 0, 8);
+
+    // A way out of a failed read that does not mean closing the window. It is
+    // only on screen while the read is failing, so the ordinary footer is still
+    // one line of words.
+    retry_ = new QPushButton(QStringLiteral("جرّب تاني"));
+    retry_->setFont(theme::arabicFont(tokens::fontNote));
+    retry_->setCursor(Qt::PointingHandCursor);
+    retry_->setStyleSheet(sakhr::pane::buttonChrome());
+    retry_->setContentsMargins(0, 0, tokens::panePaddingH, 0);
+    retry_->hide();
+    connect(retry_, &QPushButton::clicked, this, [this]() { retryInstalledState(); });
+
+    auto *foot = new QHBoxLayout();
+    foot->setContentsMargins(0, 0, 0, 0);
+    foot->setSpacing(8);
+    foot->addWidget(status_, 1);
+    foot->addWidget(retry_, 0, Qt::AlignVCenter);
+    outer->addLayout(foot);
 
     connect(search_, &QLineEdit::returnPressed, this, [this]() {
         currentCategory_ = -1;
@@ -557,8 +568,14 @@ void StoreWindow::showResults(const QVector<packages::Package> &list, const QStr
     results_ = list;
     emptyWords_ = list.isEmpty() ? emptyWords : QString();
     renderRows(section_ == Section::System ? systemRows_ : searchRows_, results_, emptyWords_);
-    setStatus(arabic::counted(list.size(), packageForms, settings_.arabicDigits())
-              + QStringLiteral("."));
+    // While the installed state cannot be read, the footer carries that instead of
+    // the count: the count of a list whose rows all say «مش معروف» is the less
+    // important of the two, and one sentence is the promise.
+    if (!installedKnown_ && packages::available())
+        setStatus(QStringLiteral("معرفتش أقرا حالة الحزم من apk."));
+    else
+        setStatus(arabic::counted(list.size(), packageForms, settings_.arabicDigits())
+                  + QStringLiteral("."));
 }
 
 // Draws package rows into one of the two sections. Called again after a change
@@ -588,7 +605,12 @@ void StoreWindow::renderRows(QVBoxLayout *into, const QVector<packages::Package>
         words->setSpacing(2);
         words->addWidget(text(list.at(i).name, tokens::fontRowLabel, tokens::rowLabel,
                               QFont::DemiBold));
-        const bool installed = installedNames_.contains(list.at(i).name);
+        // Three states, and the third one is not a shade of the second: a row
+        // whose installed state could not be read says «مش معروف» and offers no
+        // button, because a تسطيب that installs something already installed is a
+        // worse answer than "I do not know".
+        const bool known = installedKnown_;
+        const bool installed = known && installedNames_.contains(list.at(i).name);
         // The state is the word a person is looking for, so it goes first, at
         // the right where an Arabic line starts. apk's own metadata follows as
         // one Latin run, so the bidi algorithm cannot push the Arabic to the end.
@@ -601,9 +623,10 @@ void StoreWindow::renderRows(QVBoxLayout *into, const QVector<packages::Package>
         words->addWidget(text(detail, tokens::fontRowDesc, tokens::rowDesc));
         line->addLayout(words, 1);
 
-        auto *action = new QPushButton(installed ? QStringLiteral("شيل") : QStringLiteral("تسطيب"));
+        auto *action = new QPushButton(rowActionText(i));
         action->setFont(theme::arabicFont(tokens::fontRowDesc));
-        action->setCursor(Qt::PointingHandCursor);
+        action->setEnabled(rowActionEnabled(i));
+        action->setCursor(known ? Qt::PointingHandCursor : Qt::ArrowCursor);
         action->setStyleSheet(sakhr::pane::buttonChrome());
         line->addWidget(action, 0, Qt::AlignVCenter);
         connect(action, &QPushButton::clicked, this, [this, i, installed]() {
@@ -623,6 +646,95 @@ void StoreWindow::setStatus(const QString &message)
 {
     if (status_)
         status_->setText(message);
+}
+
+// The installed state is a fact about the machine, read from apk. When that read
+// fails the window must not fall back on "nothing is installed": an empty list
+// with an error is not knowing, and drawing it as a fact is how a person ends up
+// pressing تسطيب on a package they already have.
+void StoreWindow::readInstalledState()
+{
+    installedNames_.clear();
+    if (!packages::available()) {
+        // No package manager at all: that is said where it bites, when a category
+        // is opened or تسطيب is pressed, not as a line under every screen.
+        installedKnown_ = false;
+        if (retry_)
+            retry_->hide();
+        return;
+    }
+
+    QString error;
+    const QVector<packages::Package> installed = packages::installed(&error);
+    for (const packages::Package &package : installed)
+        installedNames_.append(package.name);
+    installedKnown_ = error.isEmpty();
+    if (retry_)
+        retry_->setVisible(!installedKnown_);
+    if (!installedKnown_)
+        setStatus(QStringLiteral("معرفتش أقرا حالة الحزم من apk."));
+}
+
+void StoreWindow::retryInstalledState()
+{
+    readInstalledState();
+    repaintRows();
+    if (installedKnown_)
+        setStatus(QStringLiteral("قرأت حالة الحزم من apk."));
+    else
+        // The same sentence again. A retry that fails must not quietly turn into
+        // a claim that everything is uninstalled.
+        setStatus(QStringLiteral("معرفتش أقرا حالة الحزم من apk."));
+}
+
+void StoreWindow::repaintRows()
+{
+    if (section_ == Section::System && currentCategory_ >= 0) {
+        selectCategory(currentCategory_);
+        return;
+    }
+    renderRows(section_ == Section::System ? systemRows_ : searchRows_, results_, emptyWords_);
+}
+
+QString StoreWindow::rowActionText(int index) const
+{
+    if (index < 0 || index >= results_.size())
+        return QString();
+    if (!installedKnown_)
+        return QStringLiteral("مش معروف");
+    return installedNames_.contains(results_.at(index).name) ? QStringLiteral("شيل")
+                                                             : QStringLiteral("تسطيب");
+}
+
+bool StoreWindow::rowActionEnabled(int index) const
+{
+    return index >= 0 && index < results_.size() && installedKnown_;
+}
+
+QString StoreWindow::retryButtonText() const
+{
+    return retry_ ? retry_->text() : QString();
+}
+
+bool StoreWindow::retryButtonVisible() const
+{
+    // isHidden(), not isVisible(): the checks ask a window that was never shown,
+    // and a widget in a hidden window is "not visible" without being hidden.
+    return retry_ && !retry_->isHidden();
+}
+
+bool StoreWindow::event(QEvent *event)
+{
+    // Coming back to the window is when somebody else's install shows up: a
+    // terminal, the installer, anything that is not this window.
+    if (event->type() == QEvent::WindowActivate) {
+        const QStringList before = installedNames_;
+        const bool knewBefore = installedKnown_;
+        readInstalledState();
+        if (installedNames_ != before || installedKnown_ != knewBefore)
+            repaintRows();
+    }
+    return FrameWindow::event(event);
 }
 
 QString StoreWindow::statusText() const

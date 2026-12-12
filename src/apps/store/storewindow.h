@@ -69,6 +69,15 @@ public:
     QString rowText(int index) const;
     QString statusText() const;
     QString emptyText() const;
+    // Whether the installed state was actually read. False means "I could not
+    // ask", which is not the same as "nothing is installed", and the window
+    // must not draw one as the other.
+    bool installedStateKnown() const { return installedKnown_; }
+    QString rowActionText(int index) const;
+    bool rowActionEnabled(int index) const;
+    QString retryButtonText() const;
+    bool retryButtonVisible() const;
+    void retryInstalledState();
     // The words the confirmation carries, built without showing a dialog.
     QString confirmSummary(int index) const;
     // Installs or removes the row, with the same path the buttons take. `ask`
@@ -79,6 +88,10 @@ public:
     int refreshCount() const { return refreshes_; }
     void refreshIndex();
 
+protected:
+    // Coming back to the window is when another program's install shows up.
+    bool event(QEvent *event) override;
+
 private:
     void buildChrome();
     void showResults(const QVector<packages::Package> &list, const QString &emptyWords);
@@ -86,6 +99,8 @@ private:
     void renderSystem();
     void setStatus(const QString &text);
     void clearInto(QVBoxLayout *into);
+    void readInstalledState();
+    void repaintRows();
     void renderRows(QVBoxLayout *into, const QVector<packages::Package> &list,
                     const QString &emptyWords);
 
@@ -101,6 +116,7 @@ private:
     QLabel *updated_ = nullptr;
     QWidget *sidebar_ = nullptr;
     QPushButton *refresh_ = nullptr;
+    QPushButton *retry_ = nullptr;
 
     // The person's own answers, from the one file every window reads, so the
     // store writes ٣ where the panel writes ٣ and 3 where it writes 3.
@@ -108,6 +124,7 @@ private:
 
     QVector<packages::Package> results_;
     QStringList installedNames_;
+    bool installedKnown_ = false;
     QString emptyWords_;
     Section section_ = Section::System;
     int currentCategory_ = -1;
