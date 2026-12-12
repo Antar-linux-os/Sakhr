@@ -12,13 +12,25 @@
 set -eu
 
 # The settings the shell keeps, as the accessor each one is read through.
-KEYS="effectsEnabled transparencyPercent weakMode weakModeNow arabicDigits hijriCalendar displayName pinnedCommand"
+#
+# This list used to be the only list, and panelHeight was not on it: the panel and
+# main.cpp both read it, and the check never looked, so it reported "every setting is
+# read" while a setting went unexamined. A hand-kept list is a blind spot that reports
+# itself as a clean result, so the store's own declarations are read below and any
+# setting missing from here fails.
+KEYS="effectsEnabled transparencyPercent weakMode weakModeNow arabicDigits hijriCalendar displayName pinnedCommand panelHeight"
 
-# Written and not read yet, with who is making it real. An entry here must be
-# removed as soon as its reader lands, and the last check below fails if it is
-# not: a list of exceptions that quietly stays correct is how this rots.
-KNOWN_UNREAD="hijriCalendar:the panel date reads it in the Home agent's pass
-displayName:the lock screen shows it, and there is no lock screen yet"
+# Written and not read yet, with the surface that will read it and the date it was
+# last confirmed unread. An entry here must be removed as soon as its reader lands,
+# and the check below fails if it is not: a list of exceptions that quietly stays
+# correct is how this rots.
+#
+# On 12 December this list had hijriCalendar on it, and the panel had been reading
+# it for a while (dateText() renders the Hijri date). The check was red on every
+# commit for a defect that no longer existed, so nobody could see the compile error
+# that landed behind it. An exception that is no longer needed is worse than none:
+# it is a red light everyone learns to walk past.
+KNOWN_UNREAD="displayName:the lock screen shows it, and there is no lock screen yet (still unread 2026-12-12)"
 
 # A reader is a call on a settings object, not any line containing the word:
 # libfm's own displayName() is not a reader of our display name, and a grep that
@@ -33,6 +45,20 @@ readers_of() {
 
 unread=0
 failed=0
+
+# Every getter the store declares has to be on the list above. This is what the check
+# looked at, said out loud: a setting the store adds and this file does not name would
+# otherwise pass by being invisible.
+declared=$(sed -n 's/^ *[A-Za-z][A-Za-z0-9_:<> ]* \([a-zA-Z]*\)() const;.*/\1/p' \
+	src/core/settingsstore.h | sort -u)
+for key in $declared; do
+	if ! printf '%s\n' $KEYS | grep -qx "$key"; then
+		echo "FAIL    $key is declared by the store and missing from KEYS"
+		failed=1
+	fi
+done
+echo "declared by the store: $(printf '%s\n' "$declared" | grep -c .) settings; checked: $(printf '%s\n' $KEYS | grep -c .)"
+
 for key in $KEYS; do
     found=$(readers_of "$key")
     if [ -n "$found" ]; then
@@ -54,6 +80,11 @@ for key in $KEYS; do
         fi
     fi
 done
+
+# The debt, counted. A list that is allowed to be any length is a list that grows;
+# this prints the number so that it has to shrink rather than merely stay valid.
+exceptions=$(printf '%s\n' "$KNOWN_UNREAD" | grep -c ':' || true)
+echo "exceptions: $exceptions (a key may sit here only until its reader lands)"
 
 if [ "$failed" -ne 0 ]; then
     echo
