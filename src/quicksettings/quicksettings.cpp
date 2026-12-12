@@ -206,14 +206,21 @@ void QuickSettings::syncFromSystem()
     if (!SystemState::mixerAvailable()) {
         m_volume->setEnabled(false);
         m_mute->setEnabled(false);
-        m_volumeState->setText(QStringLiteral("مفيش خلاط صوت على الجهاز"));
+        m_volumeState->setText(QStringLiteral("الصوت غير متاح"));
+        qWarning("sakhr-shell: no mixer tool on this machine (wpctl, pactl)");
         return;
     }
     if (!state.knownVolume) {
+        // A machine with no sound card has a mixer that answers nothing. That is
+        // not a crash and must not read like one: the panel says the sound is
+        // unavailable, the slider is off, and the mixer's own words go to the log
+        // where someone looking for a fault will find them.
         m_volume->setEnabled(false);
         m_mute->setEnabled(true);
         m_mute->setChecked(state.muted);
-        m_volumeState->setText(QStringLiteral("الخلاط مش بيرد"));
+        m_volumeState->setText(QStringLiteral("الصوت غير متاح"));
+        qWarning("sakhr-shell: the mixer is installed but reports no level; "
+                 "the machine probably has no sound card");
         return;
     }
     m_volume->setEnabled(true);
