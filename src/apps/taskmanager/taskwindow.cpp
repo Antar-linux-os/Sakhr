@@ -132,17 +132,21 @@ void TaskWindow::buildChrome()
                         QFont::DemiBold);
     headMemory_ = text(QStringLiteral("الذاكرة"), tokens::fontNote, tokens::rowDesc,
                        QFont::DemiBold);
-    headMemory_->setFixedWidth(tokens::columnMemory);
-    headMemory_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    headMemory_->setFixedWidth(tokens::columnData);
+    headMemory_->setAlignment(sakhr::ui::rightMiddle());
     headCpu_ = text(QStringLiteral("المعالج"), tokens::fontNote, tokens::rowDesc, QFont::DemiBold);
-    headCpu_->setFixedWidth(tokens::columnCpu);
-    headCpu_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    headCpu_->setFixedWidth(tokens::columnData);
+    headCpu_->setAlignment(sakhr::ui::rightMiddle());
+    headProcess_->setAlignment(sakhr::ui::rightMiddle());
     columnLine->addWidget(headProcess_, 1);
+    columnLine->addSpacing(tokens::columnGap);
     columnLine->addWidget(headMemory_, 0);
+    columnLine->addSpacing(tokens::columnGap);
     columnLine->addWidget(headCpu_, 0);
     // The button column, named by nothing: it needs no heading.
+    columnLine->addSpacing(tokens::columnGap);
     auto *buttonSpacer = new QWidget();
-    buttonSpacer->setFixedWidth(64);
+    buttonSpacer->setFixedWidth(tokens::columnButton);
     columnLine->addWidget(buttonSpacer, 0);
     outer->addWidget(columns);
     outer->addWidget(divider());
@@ -185,7 +189,10 @@ QString TaskWindow::cpuText(double percent) const
     if (percent < 0)
         return QStringLiteral("—");
     const int tenths = static_cast<int>(percent * 10);
-    return tenthsText(tenths, settings_.arabicDigits()) + QStringLiteral("%");
+    // The Arabic percent sign beside Arabic-Indic digits; a Latin sign next to
+    // them is a mixture, not a number.
+    return tenthsText(tenths, settings_.arabicDigits())
+           + (settings_.arabicDigits() ? QStringLiteral("٪") : QStringLiteral("%"));
 }
 
 int TaskWindow::refresh()
@@ -258,13 +265,6 @@ void TaskWindow::renderRows()
         line->setContentsMargins(0, tokens::rowPaddingV, 0, tokens::rowPaddingV);
         line->setSpacing(10);
 
-        auto *words = new QVBoxLayout();
-        words->setContentsMargins(0, 0, 0, 0);
-        words->setSpacing(2);
-        auto *nameLabel = text(process.name, tokens::fontRowLabel, tokens::rowLabel,
-                               QFont::DemiBold);
-        nameLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-        words->addWidget(nameLabel);
         QString shownCommand = process.command;
         if (shownCommand.size() > 48)
             shownCommand = shownCommand.left(47) + QStringLiteral("…");
@@ -273,24 +273,42 @@ void TaskWindow::renderRows()
                                          .arg(arabic::digits(process.pid,
                                                              settings_.arabicDigits()))
                                    : ltr(shownCommand);
-        auto *detailLabel = text(detail, tokens::fontRowDesc, tokens::rowDesc);
-        detailLabel->setWordWrap(false);
-        detailLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-        words->addWidget(detailLabel);
-        line->addLayout(words, 1);
+        // One cell, two lines of rich text: the name and the command under it.
+        // A nested layout kept its children at their own width, so the name sat
+        // in the middle of its column instead of at the right edge under its
+        // heading. A single label with the same stretch as the heading cannot
+        // drift from it.
+        auto *cell = new QLabel;
+        cell->setObjectName(QStringLiteral("rowCell"));
+        cell->setTextFormat(Qt::RichText);
+        cell->setText(QStringLiteral("<div dir=\"rtl\"><span style=\"font-size:%1px;"
+                                     "font-weight:600;color:%2\">%3</span><br/>"
+                                     "<span style=\"font-size:%4px;color:%5\">%6</span></div>")
+                          .arg(QString::number(tokens::fontRowLabel),
+                               tokens::rowLabel.name(),
+                               process.name.toHtmlEscaped(),
+                               QString::number(tokens::fontRowDesc),
+                               tokens::rowDesc.name(),
+                               detail.toHtmlEscaped()));
+        cell->setAlignment(sakhr::ui::rightMiddle());
+        cell->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        line->addWidget(cell, 1);
 
         auto *memory = text(memoryText(process.rssBytes), tokens::fontRowDesc, tokens::rowDesc);
-        memory->setFixedWidth(tokens::columnMemory);
-        memory->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        memory->setFixedWidth(tokens::columnData);
+        memory->setAlignment(sakhr::ui::rightMiddle());
+        line->addSpacing(tokens::columnGap);
         line->addWidget(memory, 0);
 
         auto *cpu = text(cpuText(process.cpuPercent), tokens::fontRowDesc, tokens::rowDesc);
-        cpu->setFixedWidth(tokens::columnCpu);
-        cpu->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        cpu->setFixedWidth(tokens::columnData);
+        cpu->setAlignment(sakhr::ui::rightMiddle());
+        line->addSpacing(tokens::columnGap);
         line->addWidget(cpu, 0);
 
         auto *end = new QPushButton(QStringLiteral("إنهاء"));
-        end->setMinimumWidth(64);
+        line->addSpacing(tokens::columnGap);
+        end->setMinimumWidth(tokens::columnButton);
         end->setFont(theme::arabicFont(tokens::fontRowDesc));
         end->setCursor(Qt::PointingHandCursor);
         end->setStyleSheet(sakhr::pane::buttonChrome());
@@ -345,15 +363,25 @@ QWidget *TaskWindow::confirmCard(int index)
                                        " border-radius: 8px; }")
                             .arg(tokens::paneBg.name(), tokens::fieldBorder.name()));
     card->setObjectName(QStringLiteral("confirmCard"));
+    // Wide enough for the facts line to stay one line: a wrapped «شغالة على»
+    // reads as a broken sentence.
+    card->setMinimumWidth(380);
     auto *layout = new QVBoxLayout(card);
     layout->setContentsMargins(16, 14, 16, 14);
     layout->setSpacing(10);
-    auto *title = new QLabel(QStringLiteral("تنهي ") + process.name + QStringLiteral("؟"));
+    auto *title = new QLabel(QStringLiteral("تنهي العملية؟"));
     title->setFont(theme::arabicFont(14, QFont::DemiBold));
     title->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
     title->setAlignment(sakhr::ui::rightMiddle());
     layout->addWidget(title);
-    auto *body = new QLabel(confirmText(index));
+    const QStringList lines = confirmText(index).split(QLatin1Char('\n'));
+    auto *facts = new QLabel(lines.value(0));
+    facts->setFont(theme::arabicFont(tokens::fontRowDesc, QFont::DemiBold));
+    facts->setWordWrap(true);
+    facts->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
+    facts->setAlignment(sakhr::ui::rightMiddle());
+    layout->addWidget(facts);
+    auto *body = new QLabel(lines.value(1));
     body->setFont(theme::arabicFont(tokens::fontRowDesc));
     body->setWordWrap(true);
     body->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
@@ -412,15 +440,14 @@ QString TaskWindow::confirmText(int index) const
     if (index < 0 || index >= rows_.size())
         return QString();
     const processes::Process &process = rows_.at(index);
-    QString words = QStringLiteral("%1، رقم %2.")
-                        .arg(process.name,
-                             arabic::digits(process.pid, settings_.arabicDigits()));
-    if (process.rssBytes >= 0)
-        words += QStringLiteral(" شغالة على %1 من الذاكرة.").arg(memoryText(process.rssBytes));
-    else
-        words += QStringLiteral(" مش معروف قد إيه ذاكرتها.");
-    words += QStringLiteral(" أي شغل مش محفوظ فيها هيتضيع.");
-    return words;
+    // The facts sit on their own line, so a Latin process name never lands in
+    // the middle of an Arabic sentence: name · pid · memory, then the sentence.
+    QString facts = process.name + QStringLiteral(" · رقم ")
+                    + arabic::digits(process.pid, settings_.arabicDigits());
+    facts += process.rssBytes >= 0
+                 ? QStringLiteral(" · شغالة على %1").arg(memoryText(process.rssBytes))
+                 : QStringLiteral(" · ذاكرتها مش معروفة");
+    return facts + QLatin1Char('\n') + QStringLiteral("أي شغل مش محفوظ فيها هيتضيع.");
 }
 
 bool TaskWindow::endRow(int index, bool ask)

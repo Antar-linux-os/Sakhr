@@ -33,7 +33,10 @@ constexpr int windowHeight = 540;
 
 // The columns, in the order they are read from the right: the process, then what
 // it is using, then the button at the far left.
-constexpr int columnMemory = 110;
-constexpr int columnCpu = 104;
+// Two data columns of the same width, and a gap wide enough that the
+// percentage never touches the button beside it.
+constexpr int columnData = 120;
+constexpr int columnGap = 18;
+constexpr int columnButton = 64;
 
 } // namespace sakhr::taskmanager::tokens

@@ -3,6 +3,8 @@
 #include <QApplication>
 #include <QDir>
 #include <QFile>
+#include <QLabel>
+#include <QScrollArea>
 #include <QProcess>
 #include <QRegularExpression>
 
@@ -18,6 +20,28 @@ namespace {
 
 int failures = 0;
 int checks = 0;
+
+// Where the letters actually land, not where the widget box is. A geometry
+// check passed while «العملية» sat 400 pixels from the name it headed, because
+// the box was right and the text inside it was not.
+QPair<int, int> inkSpan(QWidget *widget, QWidget *root)
+{
+    const QImage image = widget->grab().toImage();
+    int first = -1;
+    int last = -1;
+    for (int x = 0; x < image.width(); ++x) {
+        for (int y = 0; y < image.height(); ++y) {
+            if (image.pixelColor(x, y).lightness() < 150) {
+                if (first < 0)
+                    first = x;
+                last = x;
+                break;
+            }
+        }
+    }
+    const QPoint at = widget->mapTo(root, QPoint(0, 0));
+    return {first < 0 ? -1 : at.x() + first, last < 0 ? -1 : at.x() + last};
+}
 
 void check(bool ok, const QString &what)
 {
@@ -117,7 +141,7 @@ int runSelfTest(const QString &root)
                   .arg(window.statusText()));
         check(window.rowText(0).startsWith(QStringLiteral("busy")),
               QStringLiteral("and the busiest process is first: %1").arg(window.rowText(0)));
-        check(window.rowText(0).contains(QStringLiteral("%")),
+        check(window.rowText(0).contains(QStringLiteral("٪")),
               QStringLiteral("with a percentage that came from two readings: %1")
                   .arg(window.rowText(0)));
         check(!window.rowText(0).contains(QStringLiteral("—")),
@@ -129,13 +153,55 @@ int runSelfTest(const QString &root)
         for (int i = 0; i < window.rowCount(); ++i)
             if (window.rowText(i).startsWith(QStringLiteral("quiet")))
                 quietRow = i;
-        const QRegularExpression leadingZero(QStringLiteral("[٠-٩]\\.[٠-٩]%"));
+        const QRegularExpression leadingZero(QStringLiteral("[٠-٩]\\.[٠-٩]٪"));
         check(quietRow >= 0 && leadingZero.match(window.rowText(quietRow)).hasMatch(),
               QStringLiteral("a percentage keeps its digit in front of the point: %1")
                   .arg(quietRow >= 0 ? window.rowText(quietRow) : QString()));
         check(quietRow < 0 || !window.rowText(quietRow).contains(QStringLiteral(".٠%")),
               QStringLiteral("and never comes out as a bare point: %1")
                   .arg(quietRow >= 0 ? window.rowText(quietRow) : QString()));
+
+        // The heading and the value it names share an edge on the screen.
+        window.show();
+        QApplication::processEvents();
+        // Rows from earlier readings are deleted later, not at once; measure the
+        // ones on the screen, not the ones waiting to go.
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QApplication::processEvents();
+        const auto inkRight = [&window](const QString &content) {
+            for (QLabel *label : window.findChildren<QLabel *>()) {
+                if (label->isVisible() && label->text() == content)
+                    return inkSpan(label, &window).second;
+            }
+            return -1;
+        };
+        const QStringList row0 = window.rowText(0).split(QStringLiteral(" | "));
+        // The first row's cell is the visible rowCell with the smallest y.
+        QLabel *firstCell = nullptr;
+        for (QLabel *label : window.findChildren<QLabel *>(QStringLiteral("rowCell"))) {
+            if (!label->isVisible())
+                continue;
+            if (!firstCell || label->mapTo(&window, QPoint(0, 0)).y()
+                                  < firstCell->mapTo(&window, QPoint(0, 0)).y())
+                firstCell = label;
+        }
+        const int headName = inkRight(QStringLiteral("العملية"));
+        const int rowName = firstCell ? inkSpan(firstCell, &window).second : -1;
+        const int headMemory = inkRight(QStringLiteral("الذاكرة"));
+        const int rowMemory = inkRight(row0.value(1));
+        const int headCpu = inkRight(QStringLiteral("المعالج"));
+        const int rowCpu = inkRight(row0.value(2));
+        check(headName > 0 && rowName > 0 && qAbs(headName - rowName) <= 3,
+              QStringLiteral("العملية and the process name share a right edge: %1 / %2")
+                  .arg(headName).arg(rowName));
+        check(headMemory > 0 && rowMemory > 0 && qAbs(headMemory - rowMemory) <= 3,
+              QStringLiteral("الذاكرة and the memory figure share a right edge: %1 / %2")
+                  .arg(headMemory).arg(rowMemory));
+        // Eight pixels, not three: «٪» carries more right bearing than «ج», and a
+        // bearing is not a misalignment.
+        check(headCpu > 0 && rowCpu > 0 && qAbs(headCpu - rowCpu) <= 8,
+              QStringLiteral("المعالج and the percentage share a right edge: %1 / %2")
+                  .arg(headCpu).arg(rowCpu));
 
         // The confirmation carries the numbers a person is agreeing to lose.
         check(window.confirmText(0).contains(QStringLiteral("رقم"))
