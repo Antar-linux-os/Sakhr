@@ -11,6 +11,8 @@
 #include <QLocale>
 #include <QMouseEvent>
 #include <QPainter>
+
+#include <ctime>
 #include <QPen>
 #include <QTime>
 #include <QTimer>
@@ -253,6 +255,10 @@ QSize Panel::sizeHint() const
 
 QString Panel::clockText() const
 {
+    // The zone is read again on every tick: a machine whose zone is changed has
+    // to show the new time without the session being restarted, and the C
+    // library caches the zone until it is asked to look again.
+    tzset();
     const QTime now = QTime::currentTime();
     int hour = now.hour() % 12;
     if (hour == 0)

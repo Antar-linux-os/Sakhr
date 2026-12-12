@@ -192,8 +192,12 @@ void StartMenu::buildUi()
     m_search = new QLineEdit(m_body);
     m_search->setPlaceholderText(QStringLiteral("ابحث عن تطبيق"));
     m_search->setFixedHeight(kSearchHeight);
-    m_search->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    // Right to left, so the box reads the way the menu does. The alignment is
+    // asked for on the left because Qt flips left and right for a right-to-left
+    // widget: asking for the right put the placeholder at the far left while the
+    // caret sat at the right, and one of them had to move.
     m_search->setLayoutDirection(Qt::RightToLeft);
+    m_search->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     connect(m_search, &QLineEdit::textChanged, this, &StartMenu::applyFilter);
     // Enter starts what the search found first, the way Windows does: the list
     // is already ordered the way it is shown, so the first row is the answer.
