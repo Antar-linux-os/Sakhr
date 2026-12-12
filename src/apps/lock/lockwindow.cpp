@@ -37,7 +37,12 @@ const QColor lockWrong{0xff, 0xb3, 0xa3};
 // hue, less light, still clear of the body text at 7.9:1.
 const QColor lockTries{0xd6, 0xa7, 0x9b};
 const QColor fieldBg{0x24, 0x27, 0x2b};
-const QColor fieldBorder{0x3a, 0x3f, 0x45};
+// The field is the only thing on this screen that can be typed into, so its edge
+// has to be visible: the fill alone measured 1.1:1 against the surface around it,
+// which on this hardware means a person sees a title, a sentence and a void, and
+// only a blinking caret to say where the typing goes. The edge measures 4.2:1, and
+// it is two pixels wide because a one-pixel line on a 2006 panel is a suggestion.
+const QColor fieldBorder{0x78, 0x80, 0x8a};
 
 QLabel *words(const QString &content, int size, const QColor &colour,
               QFont::Weight weight = QFont::Normal)
@@ -100,7 +105,7 @@ LockWindow::LockWindow(Authenticator *auth, QWidget *parent)
     field_->setLayoutDirection(Qt::RightToLeft);
     field_->setAlignment(Qt::AlignRight | Qt::AlignVCenter | Qt::AlignAbsolute);
     field_->setStyleSheet(QStringLiteral(
-                              "QLineEdit { background: %1; border: 1px solid %2; border-radius: 6px;"
+                              "QLineEdit { background: %1; border: 2px solid %2; border-radius: 6px;"
                               " color: %3; }")
                               .arg(fieldBg.name(), fieldBorder.name(), lockTitle.name()));
     connect(field_, &QLineEdit::returnPressed, this, [this]() { verify(); });

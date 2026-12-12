@@ -83,6 +83,23 @@ double inkContrast(QWidget *window, const QString &objectName)
     return contrast(brightest, background);
 }
 
+// The edge of a control, read off the screen: the brightest of the first pixels of
+// its left side against the surface around it, away from the rounded corners.
+double edgeContrast(QWidget *window, const QString &objectName)
+{
+    const QImage image = window->grab().toImage();
+    const QColor background = image.pixelColor(2, 2);
+    const QLineEdit *field = window->findChild<QLineEdit *>(objectName);
+    if (!field)
+        return 0.0;
+    const QRect area = field->geometry().intersected(image.rect());
+    const int y = area.center().y();
+    double best = 0.0;
+    for (int x = area.left(); x <= area.left() + 2 && x <= area.right(); ++x)
+        best = std::max(best, contrast(image.pixelColor(x, y), background));
+    return best;
+}
+
 } // namespace
 
 int runSelfTest(const QString &workDir)
@@ -122,6 +139,13 @@ int runSelfTest(const QString &workDir)
     } else {
         check(false, QStringLiteral("there is a password field"));
     }
+
+    // The field's boundary, measured the same way the words were: a control whose
+    // edge cannot be seen is a control a person has to guess at.
+    const double edge = edgeContrast(&window, QStringLiteral("passwordField"));
+    check(edge >= 3.0,
+          QStringLiteral("and the field's own edge can be seen: %1:1 against the surface")
+              .arg(edge, 0, 'f', 2));
     check(window.isVisible(), QStringLiteral("and it is up"));
     check(window.size() == screenSize,
           QStringLiteral("covering the whole screen: %1x%2 of %3x%4")
