@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFile>
 #include <QLabel>
+#include <QLineEdit>
 #include <QScrollArea>
 #include <QProcess>
 #include <QPushButton>
@@ -112,8 +113,13 @@ int runSelfTest(const QString &root)
         window.setProcRoot(procRoot);
         check(window.rowCount() == 3,
               QStringLiteral("three processes in the fixture, three rows: %1").arg(window.rowCount()));
-        check(window.headerText() == QStringLiteral("العملية | الذاكرة | المعالج"),
+        check(window.headerText().contains(QStringLiteral("العملية"))
+                  && window.headerText().contains(QStringLiteral("الذاكرة"))
+                  && window.headerText().contains(QStringLiteral("المعالج")),
               QStringLiteral("the columns are named in Arabic: %1").arg(window.headerText()));
+        check(window.headerText().contains(QStringLiteral("المعالج ▼")),
+              QStringLiteral("and the column ordering the list carries the arrow: %1")
+                  .arg(window.headerText()));
         check(window.statusText().contains(QStringLiteral("المعالج لسه مش معروف")),
               QStringLiteral("one reading cannot give a percentage, and the window says so: %1")
                   .arg(window.statusText()));
@@ -209,6 +215,23 @@ int runSelfTest(const QString &root)
         check(headCpu > 0 && rowCpu > 0 && qAbs(headCpu - rowCpu) <= 8,
               QStringLiteral("المعالج and the percentage share a right edge: %1 / %2")
                   .arg(headCpu).arg(rowCpu));
+
+        // The one field a person types in starts at the right. Asked of the
+        // pixels: one letter typed, and where it lands.
+        if (QLineEdit *field = window.filterField()) {
+            field->setText(QStringLiteral("q"));
+            field->setFocus();
+            QApplication::processEvents();
+            const QPair<int, int> typed = inkSpan(field, field);
+            check(typed.first > field->width() / 2,
+                  QStringLiteral("the filter's text and caret sit at the right of the field: %1 "
+                                 "of %2")
+                      .arg(typed.first).arg(field->width()));
+            field->clear();
+            QApplication::processEvents();
+        } else {
+            check(false, QStringLiteral("there is a filter field"));
+        }
 
         // ---- the order, and the filter ------------------------------------
         window.sortByColumn(processes::SortKey::Memory);

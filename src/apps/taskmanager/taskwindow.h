@@ -48,6 +48,8 @@ public:
     // Type into the filter as the field does.
     void setFilterText(const QString &text);
     int totalCount() const { return all_.size(); }
+    // The filter field itself, so a check can ask where the caret sits.
+    QLineEdit *filterField() const { return filter_; }
     // The words the confirmation carries, built without showing a dialog.
     QString confirmText(int index) const;
     // Ends the row's process. `ask` is the confirmation; the checks pass false.

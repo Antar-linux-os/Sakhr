@@ -206,6 +206,10 @@ void TaskWindow::buildChrome()
     filter_->setPlaceholderText(QStringLiteral("دوّر على عملية بالاسم أو الأمر"));
     filter_->setFont(theme::arabicFont(tokens::fontRowDesc));
     filter_->setLayoutDirection(Qt::RightToLeft);
+    // AlignAbsolute, because plain AlignRight mirrors to the visual left under an
+    // RTL layout, which put the caret at the wrong end of the one field a person
+    // types in.
+    filter_->setAlignment(Qt::AlignRight | Qt::AlignVCenter | Qt::AlignAbsolute);
     filter_->setFixedHeight(tokens::filterHeight);
     filter_->setStyleSheet(sakhr::pane::inputChrome());
     filter_->setClearButtonEnabled(true);
@@ -354,21 +358,24 @@ QString TaskWindow::statusLine() const
 
 void TaskWindow::markSortedColumn()
 {
-    const auto mark = [this](QLabel *button, processes::SortKey key) {
+    // An arrow beside the sorted heading, pointing the way the list runs, and
+    // nothing but weight on the others. An underline would read as a link.
+    const auto mark = [this](QLabel *button, processes::SortKey key, const QString &words) {
         if (!button)
             return;
-        QFont font = theme::arabicFont(tokens::fontNote,
-                                       key == sortKey_ ? QFont::Bold : QFont::DemiBold);
-        font.setUnderline(key == sortKey_);
-        button->setFont(font);
+        const bool sorted = key == sortKey_;
+        button->setText(sorted ? words + (sortDescending_ ? QStringLiteral(" ▼")
+                                                          : QStringLiteral(" ▲"))
+                               : words);
+        button->setFont(theme::arabicFont(tokens::fontNote,
+                                          sorted ? QFont::Bold : QFont::DemiBold));
         QPalette palette = button->palette();
-        palette.setColor(QPalette::WindowText,
-                         key == sortKey_ ? tokens::rowLabel : tokens::rowDesc);
+        palette.setColor(QPalette::WindowText, sorted ? tokens::rowLabel : tokens::rowDesc);
         button->setPalette(palette);
     };
-    mark(headProcess_, processes::SortKey::Name);
-    mark(headMemory_, processes::SortKey::Memory);
-    mark(headCpu_, processes::SortKey::Cpu);
+    mark(headProcess_, processes::SortKey::Name, QStringLiteral("العملية"));
+    mark(headMemory_, processes::SortKey::Memory, QStringLiteral("الذاكرة"));
+    mark(headCpu_, processes::SortKey::Cpu, QStringLiteral("المعالج"));
 }
 
 void TaskWindow::sortByColumn(processes::SortKey key)
