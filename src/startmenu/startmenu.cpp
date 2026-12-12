@@ -182,7 +182,10 @@ void StartMenu::buildUi()
     title->setFont(theme::arabicFont(14.5, QFont::DemiBold));
     auto *version = new QLabel(QCoreApplication::applicationVersion(), m_body);
     version->setFont(theme::arabicFont(9.5));
-    version->setStyleSheet(QStringLiteral("color:#7f858b;"));
+    // The version is how we know what he was running when he reports something, so
+    // it is ink like any other: #9aa0a6 on the menu surface is 4.90:1, where #7f858b
+    // was 2.73:1 and read as a smudge.
+    version->setStyleSheet(QStringLiteral("color:#9aa0a6;"));
     header->addWidget(logo);
     header->addWidget(title);
     header->addStretch(1);
