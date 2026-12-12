@@ -36,9 +36,15 @@ case "$SAKHR_COMPOSITOR" in
         # is chosen per install since the display manager reads one file for it, so this is
         # the second fact that varies and it is decided in the same place - here, from the
         # language the session already has, into a copy openbox is started with.
+        # The letters are openbox's own: N is the window icon and I is iconify. This wrote N,
+        # which is why every window carried the application's icon in the slot where the minimise
+        # button belongs and no frame ever showed a minimise mark - the icon was drawn there
+        # instead, at its own size, over the button. Windows puts close outermost at the leading
+        # edge in a right-to-left language and minimise outermost in a left-to-right one, so the
+        # two layouts are C M I L and I M C L.
         case "${LANG%%.*}" in
-            ar|ar_*) layout=CMNL ;;
-            *) layout=NMCL ;;
+            ar|ar_*) layout=CMIL ;;
+            *) layout=IMCL ;;
         esac
         rc="$SAKHR_DATA/session/openbox-rc.xml"
         if [ -w "${XDG_RUNTIME_DIR:-/tmp}" ] && [ -r "$rc" ]; then

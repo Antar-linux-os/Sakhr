@@ -15,7 +15,7 @@
 
   <theme>
     <name>Sakhr</name>
-    <titleLayout>NMCL</titleLayout>
+    <titleLayout>IMCL</titleLayout>
     <font place="ActiveWindow">
       <name>Noto Sans Arabic</name>
       <size>10</size>

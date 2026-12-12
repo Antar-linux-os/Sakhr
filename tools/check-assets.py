@@ -107,8 +107,8 @@ def check_xml():
     if os.path.isfile(session_script):
         session_text = open(session_script, encoding="utf-8").read()
         for needed, why in (
-            ("layout=CMNL", "the Arabic caption order"),
-            ("layout=NMCL", "the other caption order"),
+            ("layout=CMIL", "the Arabic caption order"),
+            ("layout=IMCL", "the other caption order"),
             ("${LANG%%.*}", "reading the language"),
         ):
             if needed not in session_text:
@@ -131,7 +131,7 @@ def check_xml():
         # The caption order follows the language, and sakhr-session writes the runtime copy with
         # CMNL for Arabic and NMCL otherwise, so either is a valid static value here. What must
         # not happen is a layout with no order at all, or a session that stopped deciding it.
-        if "NMCL" not in text and "CMNL" not in text:
+        if "CMIL" not in text and "IMCL" not in text:
             problems.append("%s does not put the buttons at the left end" % relative)
 
 
