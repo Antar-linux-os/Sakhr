@@ -186,10 +186,14 @@ void sortBy(QVector<Process> *list, SortKey key, bool descending)
                 return descending ? a.cpuPercent > b.cpuPercent : a.cpuPercent < b.cpuPercent;
             break;
         }
-        case SortKey::Name:
-            if (a.name != b.name)
-                return descending ? a.name > b.name : a.name < b.name;
+        case SortKey::Name: {
+            // Case-insensitive, so a capital does not jump the queue: Xorg belongs
+            // between quiet and the next name, not before busy.
+            const int order = QString::compare(a.name, b.name, Qt::CaseInsensitive);
+            if (order != 0)
+                return descending ? order > 0 : order < 0;
             break;
+        }
         case SortKey::Pid:
             if (a.pid != b.pid)
                 return descending ? a.pid > b.pid : a.pid < b.pid;

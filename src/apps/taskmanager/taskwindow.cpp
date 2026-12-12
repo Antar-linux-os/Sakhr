@@ -334,11 +334,16 @@ QString TaskWindow::statusLine() const
     };
     const int shown = rows_.size();
     const int total = all_.size();
+    // While a filter is on, the footer always carries both numbers: a filtered
+    // list that reports its own count as the whole is a lie of omission, and the
+    // case that bites is the filter that happens to match everything.
+    const bool filtering = filter_ && !filter_->text().trimmed().isEmpty();
     QString line;
-    if (shown == total)
-        line = counted(shown);
+    if (!filtering)
+        line = counted(total);
     else if (shown == 0)
-        line = QStringLiteral("مفيش عملية بالاسم أو الأمر ده");
+        line = QStringLiteral("مفيش عملية بالاسم أو الأمر ده · ") + counted(total)
+               + QStringLiteral(" في القايمة");
     else
         line = arabic::digits(shown, settings_.arabicDigits()) + QStringLiteral(" من ")
                + counted(total);
@@ -470,16 +475,28 @@ void TaskWindow::renderRows()
         line->addSpacing(tokens::columnGap);
         line->addWidget(cpu, 0);
 
-        auto *end = new QPushButton(QStringLiteral("إنهاء"));
+        const QString guarded = protectedReason(process);
+        auto *end = new QPushButton(guarded.isEmpty() ? QStringLiteral("إنهاء")
+                                                      : QStringLiteral("محمية"));
         line->addSpacing(tokens::columnGap);
         end->setMinimumWidth(tokens::columnButton);
         end->setFont(theme::arabicFont(tokens::fontRowDesc));
         end->setCursor(Qt::PointingHandCursor);
         end->setStyleSheet(sakhr::pane::buttonChrome());
         line->addWidget(end, 0, Qt::AlignVCenter);
-        connect(end, &QPushButton::clicked, this, [this, i]() { endRow(i); });
+        if (guarded.isEmpty()) {
+            connect(end, &QPushButton::clicked, this, [this, i]() { endRow(i); });
+        } else {
+            // Not a destructive button: it opens the sentence that says why.
+            end->setStyleSheet(sakhr::pane::buttonChrome());
+            end->setToolTip(guarded);
+            connect(end, &QPushButton::clicked, this, [this, i]() { showGuarded(i); });
+        }
 
         list_->insertWidget(list_->count() - 1, row);
+        // Shown as it is added: the old rows are hidden at once, so a row that
+        // waits for the event loop to appear leaves a gap on the screen.
+        row->show();
         if (i + 1 < rows_.size())
             list_->insertWidget(list_->count() - 1, divider());
     }
@@ -622,11 +639,95 @@ QString TaskWindow::confirmText(int index) const
     return facts + QLatin1Char('\n') + QStringLiteral("أي شغل مش محفوظ فيها هيتضيع.");
 }
 
+QString TaskWindow::protectedReason(const processes::Process &process) const
+{
+    if (process.pid == 1)
+        return QStringLiteral("دي أول عملية في النظام، وإنهاؤها بيوقف كل حاجة.");
+    if (process.pid == QCoreApplication::applicationPid())
+        return QStringLiteral("ده مدير المهام نفسه.");
+    if (process.name == QLatin1String("Xorg") || process.name == QLatin1String("Xwayland"))
+        return QStringLiteral("ده خادم الرسومات اللي الديسكتوب شغال عليه.");
+    if (process.name == QLatin1String("sakhr-session")
+        || process.name == QLatin1String("sakhr-shell"))
+        return QStringLiteral("دي جلسة صخر نفسها.");
+    return QString();
+}
+
+QWidget *TaskWindow::guardedCard(int index)
+{
+    const processes::Process process = rows_.at(index);
+    auto *card = new QWidget;
+    card->setObjectName(QStringLiteral("guardedCard"));
+    card->setLayoutDirection(Qt::RightToLeft);
+    card->setStyleSheet(QStringLiteral("QWidget#guardedCard { background: %1; border: 1px solid %2;"
+                                       " border-radius: 8px; }")
+                            .arg(tokens::paneBg.name(), tokens::fieldBorder.name()));
+    card->setMinimumWidth(380);
+    auto *layout = new QVBoxLayout(card);
+    layout->setContentsMargins(16, 14, 16, 14);
+    layout->setSpacing(10);
+    auto *title = new QLabel(QStringLiteral("محمية"));
+    title->setFont(theme::arabicFont(14, QFont::DemiBold));
+    title->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
+    title->setAlignment(sakhr::ui::rightMiddle());
+    layout->addWidget(title);
+    auto *facts = new QLabel(process.name + QStringLiteral(" · رقم ")
+                             + arabic::digits(process.pid, settings_.arabicDigits()));
+    facts->setFont(theme::arabicFont(tokens::fontRowDesc, QFont::DemiBold));
+    facts->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
+    facts->setAlignment(sakhr::ui::rightMiddle());
+    layout->addWidget(facts);
+    auto *body = new QLabel(protectedReason(process)
+                            + QStringLiteral(" مش هقدر أنهيها من هنا."));
+    body->setFont(theme::arabicFont(tokens::fontRowDesc));
+    body->setWordWrap(true);
+    body->setStyleSheet(QStringLiteral("background: transparent; border: none;"));
+    body->setAlignment(sakhr::ui::rightMiddle());
+    layout->addWidget(body);
+    auto *buttons = new QHBoxLayout();
+    auto *close = new QPushButton(QStringLiteral("تمام"));
+    close->setFont(theme::arabicFont(tokens::fontRowDesc));
+    close->setCursor(Qt::PointingHandCursor);
+    close->setMinimumWidth(72);
+    close->setStyleSheet(sakhr::pane::buttonChrome());
+    close->setDefault(true);
+    buttons->addStretch(1);
+    buttons->addWidget(close);
+    layout->addLayout(buttons);
+    connect(close, &QPushButton::clicked, card, [card]() { card->hide(); });
+    return card;
+}
+
+void TaskWindow::showGuarded(int index)
+{
+    if (index < 0 || index >= rows_.size() || !contentArea())
+        return;
+    auto *scrim = new QWidget(contentArea());
+    scrim->setObjectName(QStringLiteral("guardedScrim"));
+    scrim->setStyleSheet(QStringLiteral("background: rgba(0, 0, 0, 70);"));
+    scrim->setGeometry(contentArea()->rect());
+    scrim->show();
+    QWidget *card = guardedCard(index);
+    card->setParent(contentArea());
+    card->adjustSize();
+    const QRect area = contentArea()->rect();
+    card->move(area.center() - QPoint(card->width() / 2, card->height() / 2));
+    card->show();
+    card->raise();
+}
+
 bool TaskWindow::endRow(int index, bool ask)
 {
     if (index < 0 || index >= rows_.size())
         return false;
     const processes::Process process = rows_.at(index);
+    // The guard is here as well as on the button: a row that must not end cannot
+    // end, whatever called it.
+    const QString guarded = protectedReason(process);
+    if (!guarded.isEmpty()) {
+        setStatus(guarded + QStringLiteral(" مش هقدر أنهيها من هنا."));
+        return false;
+    }
     if (ask) {
         QDialog confirm(this);
         confirm.setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);

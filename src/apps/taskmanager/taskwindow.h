@@ -60,6 +60,11 @@ public:
     void previewConfirm(int index);
     // The card the confirmation shows, built without waiting on a dialog.
     QWidget *confirmCard(int index);
+    // Why this row must not be ended from here, or empty when it may be.
+    QString protectedReason(const processes::Process &process) const;
+    // The card a protected row shows instead of a confirmation.
+    QWidget *guardedCard(int index);
+    void showGuarded(int index);
 
 private:
     void buildChrome();

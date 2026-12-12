@@ -144,6 +144,18 @@ int main(int argc, char *argv[])
         QCoreApplication::processEvents();
     }
 
+    if (parser.value(stateOption) == QLatin1String("guarded")) {
+        // The first row the window refuses to end, whatever it is.
+        for (int i = 0; i < window.rowCount(); ++i) {
+            const QStringList parts = window.rowText(i).split(QStringLiteral(" | "));
+            if (parts.value(0) == QLatin1String("Xorg")) {
+                window.showGuarded(i);
+                QCoreApplication::processEvents();
+                break;
+            }
+        }
+    }
+
     if (parser.value(stateOption) == QLatin1String("confirm")) {
         window.previewConfirm(0);
         QCoreApplication::processEvents();

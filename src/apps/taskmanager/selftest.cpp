@@ -112,7 +112,8 @@ int runSelfTest(const QString &root)
         TaskWindow window;
         window.setProcRoot(procRoot);
         check(window.rowCount() == 3,
-              QStringLiteral("three processes in the fixture, three rows: %1").arg(window.rowCount()));
+              QStringLiteral("three processes in the first reading, three rows: %1")
+                  .arg(window.rowCount()));
         check(window.headerText().contains(QStringLiteral("العملية"))
                   && window.headerText().contains(QStringLiteral("الذاكرة"))
                   && window.headerText().contains(QStringLiteral("المعالج")),
@@ -142,6 +143,8 @@ int runSelfTest(const QString &root)
         makeProcess(procRoot, 100, "busy", "R", 560, 230, "2048", "/usr/bin/busy --work\0");
         makeProcess(procRoot, 200, "quiet", "S", 11, 5, "512", "/usr/bin/quiet\0");
         makeProcess(procRoot, 300, "nochka", "S", 20, 10, "-", "/usr/bin/nochka\0");
+        makeProcess(procRoot, 400, "Xorg", "S", 5, 5, "1024", "/usr/lib/Xorg\0");
+        makeProcess(procRoot, 1, "init", "S", 5, 5, "-", "/sbin/init\0");
         window.refresh();
         check(!window.statusText().contains(QStringLiteral("لسه مش معروف")),
               QStringLiteral("after a second reading the percentage is known: %1")
@@ -255,15 +258,50 @@ int runSelfTest(const QString &root)
         window.setFilterText(QStringLiteral("quiet"));
         check(window.rowCount() == 1 && window.rowText(0).startsWith(QStringLiteral("quiet")),
               QStringLiteral("the filter keeps only what matches: %1").arg(window.rowCount()));
-        check(window.statusText().contains(QStringLiteral("١ من ٣")),
-              QStringLiteral("and the footer says one of three: %1").arg(window.statusText()));
+        check(window.statusText().contains(QStringLiteral("١ من ٥")),
+              QStringLiteral("and the footer says one of five: %1").arg(window.statusText()));
         window.setFilterText(QStringLiteral("zzzz"));
         check(window.rowCount() == 0
                   && window.statusText().contains(QStringLiteral("مفيش عملية")),
               QStringLiteral("a filter that matches nothing says so: %1").arg(window.statusText()));
         window.setFilterText(QString());
-        check(window.rowCount() == 3,
-              QStringLiteral("clearing the filter brings all three back: %1").arg(window.rowCount()));
+        check(window.rowCount() == 5,
+              QStringLiteral("clearing the filter brings all five back: %1").arg(window.rowCount()));
+        // A filter that matches nothing still says how much it is hiding.
+        window.setFilterText(QStringLiteral("zzzz"));
+        check(window.statusText().contains(QStringLiteral("مفيش عملية"))
+                  && window.statusText().contains(QStringLiteral("٥ عمليات")),
+              QStringLiteral("a filter that matches nothing still carries the total: %1")
+                  .arg(window.statusText()));
+        window.setFilterText(QString());
+        check(window.statusText().startsWith(QStringLiteral("٥ عمليات")),
+              QStringLiteral("and with no filter it is the whole list again: %1")
+                  .arg(window.statusText()));
+
+        // ---- the rows nothing should end in one click -----------------------
+        int xorgRow = -1;
+        int initRow = -1;
+        for (int i = 0; i < window.rowCount(); ++i) {
+            if (window.rowText(i).startsWith(QStringLiteral("Xorg")))
+                xorgRow = i;
+            if (window.rowText(i).startsWith(QStringLiteral("init")))
+                initRow = i;
+        }
+        int guardedButtons = 0;
+        for (QPushButton *button : window.findChildren<QPushButton *>()) {
+            if (button->isVisible() && button->text() == QStringLiteral("محمية"))
+                ++guardedButtons;
+        }
+        check(guardedButtons >= 2,
+              QStringLiteral("the display server and pid 1 are marked, not offered: %1 buttons")
+                  .arg(guardedButtons));
+        check(xorgRow >= 0 && !window.endRow(xorgRow, false),
+              QStringLiteral("and the window refuses to end the display server"));
+        check(window.statusText().contains(QStringLiteral("مش هقدر"))
+                  && window.statusText().contains(QStringLiteral("الديسكتوب")),
+              QStringLiteral("saying why: %1").arg(window.statusText()));
+        check(initRow >= 0 && !window.endRow(initRow, false),
+              QStringLiteral("and refuses pid 1 as well: %1").arg(window.statusText()));
 
         // The confirmation carries the numbers a person is agreeing to lose.
         check(window.confirmText(0).contains(QStringLiteral("رقم"))
