@@ -1,5 +1,7 @@
 #include "pages.h"
 
+#include "ui/alignment.h"
+
 #include <QComboBox>
 #include <QDir>
 #include <QFile>
@@ -37,7 +39,7 @@ QLabel *text(const QString &content, int pixelSize, const QColor &colour,
     QPalette palette = label->palette();
     palette.setColor(QPalette::WindowText, colour);
     label->setPalette(palette);
-    label->setAlignment(Qt::AlignRight | Qt::AlignTop);
+    label->setAlignment(sakhr::ui::rightTop());
     // Off by default: a wrapping label reports the height of its narrowest
     // layout, which pushes the page past the concept's 330px window and makes
     // the layout squeeze every row. The note and the stub paragraphs turn it
@@ -65,6 +67,11 @@ QFrame *divider()
 }
 
 } // namespace
+
+QLabel *makeRowLabel(const QString &content)
+{
+    return text(content, tokens::fontRowLabel, tokens::rowLabel, QFont::DemiBold);
+}
 
 // ---- SettingsPage -----------------------------------------------------------
 

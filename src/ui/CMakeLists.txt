@@ -3,6 +3,8 @@
 # so it lives in one place instead of being copied into each app.
 add_library(sakhr_ui STATIC
     frame.cpp frame.h
+    alignment.h
+    ink.cpp ink.h
     tokens.h)
 
 target_include_directories(sakhr_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)

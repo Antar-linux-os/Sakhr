@@ -16,6 +16,7 @@
 #include "pages.h"
 #include "settingswindow.h"
 #include "tokens.h"
+#include "ui/ink.h"
 #include "ui/tokens.h"
 #include "widgets.h"
 
@@ -62,6 +63,21 @@ QSettings conf()
 
 int runSelfTest(const QString &root)
 {
+    // A settings row's label sits at the physical right of its column. Qt
+    // mirrors AlignRight to the visual left in a right-to-left layout, so this
+    // renders the app's own label and looks at the pixels rather than at the
+    // flags, which say AlignRight either way.
+    {
+        QLabel *label = makeRowLabel(QStringLiteral("صخر"));
+        label->setLayoutDirection(Qt::RightToLeft);
+        label->resize(240, 24);
+        const QRect ink = sakhr::ui::inkBounds(label);
+        check(ink.width() > 0 && ink.left() > 120 && ink.right() >= 232,
+              QStringLiteral("a row's label hugs the physical right (%1,%2)")
+                  .arg(ink.left()).arg(ink.right()));
+        delete label;
+    }
+
     failures = 0;
     checks = 0;
 

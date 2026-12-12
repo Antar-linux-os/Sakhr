@@ -18,6 +18,7 @@
 #include <functional>
 
 #include "chrome.h"
+#include "ui/ink.h"
 #include "core/filepath.h"
 #include "filemanagerwindow.h"
 #include "iconview.h"
@@ -152,6 +153,28 @@ int runSelfTest(const QString &root)
         ::exit(3);
     });
     watchdog.start(70000);
+
+    // A path field's text sits at the physical right of its box. Qt mirrors
+    // AlignRight to the visual left in a right-to-left layout, so this renders
+    // the navigation bar's own field and looks at the pixels.
+    {
+        NavigationBar bar;
+        bar.setLayoutDirection(Qt::RightToLeft);
+        QLineEdit *field = bar.pathEdit();
+        field->setLayoutDirection(Qt::RightToLeft);
+        field->resize(240, 24);
+        field->setText(QStringLiteral("/home/antar"));
+        // The field's own frame and fill are ink too. Rendering it twice, with
+        // the text and without, leaves only the text: the app's own paint and
+        // the alignment it set are untouched.
+        field->show();
+        const QRect ink = sakhr::ui::inkChange(field, [field]() { field->clear(); });
+        // The right edge is what settles it: a left-aligned path in a 240px
+        // field ends around 100, and this short string cannot fill the width.
+        check(ink.width() > 0 && ink.right() >= 225,
+              QStringLiteral("the path field's text hugs the physical right (%1,%2)")
+                  .arg(ink.left()).arg(ink.right()));
+    }
 
     // Nothing in this check should leave a modal dialog up except the
     // Shift+Delete confirmation, which is answered where it is expected. If one

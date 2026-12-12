@@ -37,6 +37,7 @@ endforeach()
 # the window is drawn with the shell's own hand and links nothing of the panel.
 target_link_libraries(sakhr-filemanager PRIVATE
     sakhr_core
+    sakhr_ui
     PkgConfig::FMQT6
     PkgConfig::FMQT6_DEPS
     Qt6::Widgets

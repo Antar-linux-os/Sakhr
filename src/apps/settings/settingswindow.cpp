@@ -159,6 +159,7 @@ void CategoryList::paintEvent(QPaintEvent *)
         const qreal textRight = iconBox.left() - tokens::categoryItemGap;
         const QRectF textRect(item.left() + tokens::categoryItemPadding, item.top(),
                               textRight - item.left() - tokens::categoryItemPadding, item.height());
+        painter.setLayoutDirection(Qt::LeftToRight);
         painter.drawText(textRect, Qt::AlignRight | Qt::AlignVCenter, row.label);
     }
 }
