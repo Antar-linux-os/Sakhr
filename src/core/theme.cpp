@@ -1,6 +1,7 @@
 #include "core/theme.h"
 
 #include <QApplication>
+#include <QByteArray>
 #include <QFont>
 #include <QPalette>
 #include <QStringList>
@@ -75,12 +76,56 @@ QColor withTransparency(const QColor &solid, int transparencyPercent)
     return out;
 }
 
+// The direction and the typeface follow the language, the same way the window manager's
+// caption order does, because the language is chosen per install and both of these are facts
+// about how the person reads. They used to be constants: every session was right to left with
+// an Arabic family list first, so an English install would have got a mirrored desktop drawn in
+// a font chosen for Arabic.
+//
+// The variable is read here rather than QLocale::system() because QLocale is built on
+// setlocale, and setlocale depends on a locale path the session sets; the variable the session
+// set is the thing this program can actually see.
+QByteArray sessionLanguage()
+{
+    QByteArray tag = qgetenv("LANGUAGE");
+    if (tag.isEmpty())
+        tag = qgetenv("LANG");
+    tag = tag.split(':').value(0);
+    const int dot = tag.indexOf('.');
+    if (dot > 0)
+        tag = tag.left(dot);
+    if (dot == 0)
+        tag.clear();
+    return tag;
+}
+
+bool readsRightToLeft()
+{
+    const QByteArray tag = sessionLanguage().toLower();
+    if (tag.isEmpty() || tag == "c" || tag == "posix")
+        return false;
+    const QByteArray primary = tag.split('_').value(0);
+    static const char *const rtl[] = {"ar", "arc", "ckb", "dv", "fa", "he", "iw", "ku",
+                                      "nqo", "ps", "sd", "ug", "ur", "yi"};
+    for (const char *code : rtl) {
+        if (primary == QByteArray(code))
+            return true;
+    }
+    return false;
+}
+
 QFont arabicFont(int pixelSize, int weight)
 {
     QFont font;
-    font.setFamilies(QStringList{QStringLiteral("Noto Sans Arabic UI"),
-                                 QStringLiteral("Noto Sans Arabic"),
-                                 QStringLiteral("DejaVu Sans")});
+    if (readsRightToLeft()) {
+        font.setFamilies(QStringList{QStringLiteral("Noto Sans Arabic UI"),
+                                     QStringLiteral("Noto Sans Arabic"),
+                                     QStringLiteral("DejaVu Sans")});
+    } else {
+        font.setFamilies(QStringList{QStringLiteral("Noto Sans"),
+                                     QStringLiteral("DejaVu Sans"),
+                                     QStringLiteral("Noto Sans Arabic UI")});
+    }
     font.setPixelSize(pixelSize);
     font.setWeight(static_cast<QFont::Weight>(weight));
     return font;
@@ -88,7 +133,7 @@ QFont arabicFont(int pixelSize, int weight)
 
 void applyApplicationDefaults(QApplication &app)
 {
-    app.setLayoutDirection(Qt::RightToLeft);
+    app.setLayoutDirection(readsRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight);
     app.setFont(arabicFont(12));
 
     QPalette palette = app.palette();
