@@ -25,6 +25,7 @@ class GeneralPage;
 class NetworkPage;
 class PanelPage;
 class ScreenPage;
+class ShortcutsPage;
 
 // The concept's window: the three-dot title bar, the category list on the right
 // (عام، المظهر، الشاشة، الشبكة، الحساب) and the content pane on the left. The
@@ -89,6 +90,7 @@ public:
     AppearancePage *appearancePage() const { return appearance_; }
     GeneralPage *generalPage() const { return general_; }
     AboutPage *aboutPage() const { return about_; }
+    ShortcutsPage *shortcutsPage() const { return shortcuts_; }
     ScreenPage *screenPage() const { return screen_; }
     NetworkPage *networkPage() const { return network_; }
     PanelPage *panelPage() const { return panel_; }
@@ -103,6 +105,7 @@ private:
     AppearancePage *appearance_ = nullptr;
     GeneralPage *general_ = nullptr;
     AboutPage *about_ = nullptr;
+    ShortcutsPage *shortcuts_ = nullptr;
     ScreenPage *screen_ = nullptr;
     NetworkPage *network_ = nullptr;
     PanelPage *panel_ = nullptr;

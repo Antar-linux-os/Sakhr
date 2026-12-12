@@ -237,6 +237,22 @@ private:
     QVector<sakhr::programs::Program> programs_;
 };
 
+// الاختصارات: what the shell actually binds. It reads the table the shell
+// installs its grabs from (core/shortcuts.h), so the page cannot list a shortcut
+// the desktop does not answer to. A row that cannot be read from that table is
+// not on this page.
+class ShortcutsPage : public SettingsPage
+{
+    Q_OBJECT
+public:
+    explicit ShortcutsPage(QWidget *parent = nullptr);
+    // The ids it listed, so a check can compare them with the shell's table.
+    QStringList listedIds() const { return listed_; }
+
+private:
+    QStringList listed_;
+};
+
 // A page that is not built yet, and says so.
 class StubPage : public SettingsPage
 {
