@@ -65,6 +65,11 @@ QColor windowBorder();
 // Surfaces keep a flat fill; the mockup has no transparency anywhere on them.
 QColor withTransparency(const QColor &solid, int transparencyPercent);
 
+// True when the session reads right to left. The language decides it, and it is exported
+// because the window's own controls follow the same rule as the window manager's caption:
+// close outermost when the person reads right to left, close innermost otherwise.
+bool readsRightToLeft();
+
 QFont arabicFont(int pixelSize, int weight = QFont::Normal);
 
 void applyApplicationDefaults(QApplication &app);

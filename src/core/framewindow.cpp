@@ -34,6 +34,19 @@ QVector<QRect> dotRects(const QRect &bar)
     return rects;
 }
 
+// Which control sits in which of the three boxes, left to right. The window manager puts
+// close at the outer edge for a right-to-left reader and at the inner edge otherwise, and a
+// window that draws its own bar has to agree with it: the store and the terminal were
+// mirroring each other the moment the caption order changed.
+enum class Control { Minimise, Maximise, Close };
+
+QVector<Control> controlsInOrder()
+{
+    if (theme::readsRightToLeft())
+        return {Control::Close, Control::Maximise, Control::Minimise};
+    return {Control::Minimise, Control::Maximise, Control::Close};
+}
+
 // The three marks, drawn the way the window manager's theme draws them
 // (data/themes/Sakhr/openbox-3/iconify.xbm, max.xbm, close.xbm): a line, a box
 // and a cross, five pixels across, inset two from each edge of a nine-pixel
@@ -137,9 +150,11 @@ void FrameWindow::paintEvent(QPaintEvent *)
 
     // The three controls, left to right: minimise, maximise, close, as the same
     // glyphs the window manager draws. The boxes stay the hit areas they were.
-    const QVector<QRect> controls = dotRects(bar);
-    for (int i = 0; i < controls.size(); ++i)
-        paintControl(painter, controls.at(i), i, theme::windowTitlebarDot());
+    const QVector<QRect> boxes = dotRects(bar);
+    const QVector<Control> order = controlsInOrder();
+    for (int i = 0; i < boxes.size() && i < order.size(); ++i)
+        paintControl(painter, boxes.at(i), static_cast<int>(order.at(i)),
+                     theme::windowTitlebarDot());
 
     // The title at the right end of the bar, drawn here so it cannot depend on
     // when the layout runs.
@@ -260,17 +275,22 @@ void FrameWindow::mousePressEvent(QMouseEvent *event)
         return;
     }
     const QVector<QRect> dots = dotRects(m_bar->geometry());
-    if (dots.at(0).adjusted(-6, -8, 6, 8).contains(pos)) {
-        showMinimized();
-        return;
-    }
-    if (dots.at(1).adjusted(-6, -8, 6, 8).contains(pos)) {
-        toggleMaximised();
-        return;
-    }
-    if (dots.at(2).adjusted(-6, -8, 6, 8).contains(pos)) {
-        emit closeRequested();
-        close();
+    const QVector<Control> order = controlsInOrder();
+    for (int i = 0; i < dots.size() && i < order.size(); ++i) {
+        if (!dots.at(i).adjusted(-6, -8, 6, 8).contains(pos))
+            continue;
+        switch (order.at(i)) {
+        case Control::Minimise:
+            showMinimized();
+            break;
+        case Control::Maximise:
+            toggleMaximised();
+            break;
+        case Control::Close:
+            emit closeRequested();
+            close();
+            break;
+        }
         return;
     }
     if (m_bar->geometry().contains(pos)) {
