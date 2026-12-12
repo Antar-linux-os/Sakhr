@@ -1,0 +1,4 @@
+# The service sakhr-lock asks PAM for. The system decides what a password check
+# means on this machine; the lock screen only asks and waits for the answer.
+auth     include  system-auth
+account  include  system-auth
