@@ -43,7 +43,7 @@ Program parseEntry(const QString &text)
             // than showing an empty row.
             const int close = line.indexOf(QLatin1Char(']'));
             if (arabicName.isEmpty() && close > 5 && line.mid(5, close - 5).startsWith(QLatin1String("ar")))
-                arabicName = line.mid(close + 1).trimmed();
+                arabicName = line.mid(close + 2).trimmed();
         } else if (line.startsWith(QLatin1String("Name="))) {
             if (plainName.isEmpty())
                 plainName = line.mid(5).trimmed();

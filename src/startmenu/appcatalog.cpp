@@ -48,7 +48,7 @@ QVector<AppEntry> AppCatalog::load()
                         const int close = trimmed.indexOf(QLatin1Char(']'));
                         if (close > 5
                             && trimmed.mid(5, close - 5).startsWith(QLatin1String("ar"))) {
-                            name = trimmed.mid(close + 1).trimmed();
+                            name = trimmed.mid(close + 2).trimmed();
                             break;
                         }
                     }
