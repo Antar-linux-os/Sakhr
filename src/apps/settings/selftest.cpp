@@ -12,6 +12,7 @@
 #include <QThread>
 
 #include "core/settingsstore.h"
+#include "core/theme.h"
 #include "core/display.h"
 #include "pages.h"
 #include "settingswindow.h"
@@ -368,6 +369,34 @@ exit 0
         QSettings file = conf();
         check(file.value(QStringLiteral("appearance/transparency"), -1).toInt() == 60,
               QStringLiteral("appearance/transparency is 60 in settings.conf"));
+    }
+
+    // ---- and the other side reads it: the panel paints with this ----------
+    // The panel does not read the percentage for itself; it asks core for the
+    // colour it should paint (panel.cpp: theme::withTransparency(panelBg,
+    // transparencyPercent)). That is the reader this check crosses to, so a
+    // slider that writes 60 has to come out as a see-through panel colour.
+    {
+        const QColor solid = sakhr::theme::panelBg();
+        const QColor painted = sakhr::theme::withTransparency(solid, store.transparencyPercent());
+        check(painted.alpha() < 255,
+              QStringLiteral("the panel's own paint colour is see-through at 60 (%1)")
+                  .arg(painted.alpha()));
+        check(sakhr::theme::withTransparency(solid, 0).alpha() == 255,
+              QStringLiteral("and opaque at 0"));
+    }
+
+    // ---- a second reader sees the same values ------------------------------
+    // The panel and the start menu build their own SettingsStore at startup, so
+    // what the window wrote has to be readable by a store that was not the one
+    // that wrote it.
+    {
+        SettingsStore reader;
+        check(!reader.effectsEnabled(),
+              QStringLiteral("a fresh reader sees effects off, as the switch left it"));
+        check(reader.transparencyPercent() == 60,
+              QStringLiteral("and transparency 60 (reader says %1)")
+                  .arg(reader.transparencyPercent()));
     }
 
     // ---- weak mode overrules both -----------------------------------------
