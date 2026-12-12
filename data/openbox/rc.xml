@@ -9,7 +9,11 @@
 <openbox_config xmlns="http://openbox.org/3.4/rc">
   <theme>
     <name>Sakhr</name>
-    <titleLayout>NMCL</titleLayout>
+    <!-- Right to left, so close is the outermost control: Windows in Arabic mirrors its
+         caption buttons to the left edge in the mirrored order, and the desktop was drawing
+         them at the left in the left-to-right order, which puts close innermost - the one
+         button a person reaches for by position was the one furthest from the edge. -->
+    <titleLayout>CMNL</titleLayout>
     <keepBorder>yes</keepBorder>
     <animateIconify>no</animateIconify>
     <font place="ActiveWindow">
