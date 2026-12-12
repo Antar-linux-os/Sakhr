@@ -393,6 +393,10 @@ int main(int argc, char *argv[])
 
     // One way of saying something out loud, used by everything that fails or is
     // not built yet: the words go on the screen, not into the log.
+    auto showNotice = [&notice](const QString &title, const QString &body) {
+        notice.present(title, body);
+    };
+
     // A live system's user has no password, and slock on a passwordless account
     // is opened by Enter: that is not a lock, and offering it would tell a person
     // their machine is protected when it is not. The live session says so and
@@ -447,9 +451,6 @@ int main(int argc, char *argv[])
             showNotice(title, QStringLiteral("loginctl ما قبلش الطلب."));
     };
 
-    auto showNotice = [&notice](const QString &title, const QString &body) {
-        notice.present(title, body);
-    };
 
     auto toggleMenuPopup = [&menu, &panel, menuRightEdge]() {
         if (menu.isVisible())
