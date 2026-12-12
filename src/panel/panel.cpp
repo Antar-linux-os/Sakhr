@@ -18,6 +18,7 @@
 #include <QTimer>
 
 #include "core/assets.h"
+#include "core/hijricalendar.h"
 #include "core/glyphs.h"
 #include "core/settingsstore.h"
 #include "core/systemstate.h"
@@ -105,6 +106,10 @@ Panel::Panel(SettingsStore *settings, QWidget *parent)
     // to notice, rarely enough to stay invisible on a weak machine.
     m_trayTimer = new QTimer(this);
     connect(m_trayTimer, &QTimer::timeout, this, &Panel::refreshTray);
+    if (m_settings) {
+        connect(m_settings, &SettingsStore::arabicDigitsChanged, this, qOverload<>(&QWidget::update));
+        connect(m_settings, &SettingsStore::hijriCalendarChanged, this, qOverload<>(&QWidget::update));
+    }
     m_trayTimer->start(3000);
     refreshTray();
 }
@@ -253,6 +258,23 @@ QSize Panel::sizeHint() const
     return QSize(1024, m_settings ? m_settings->panelHeight() : 46);
 }
 
+namespace {
+// The digits the panel draws. Arabic Windows ships with 0-9 and Arabic-Indic
+// digits are a choice, so this is off unless the settings say otherwise.
+QString inDigits(const QString &text, bool arabicDigits)
+{
+    if (!arabicDigits)
+        return text;
+    QString out = text;
+    static const QChar western[] = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    for (int i = 0; i < 10; ++i) {
+        const QChar eastern(0x0660 + i);
+        out.replace(western[i], eastern);
+    }
+    return out;
+}
+} // namespace
+
 QString Panel::clockText() const
 {
     // The zone is read again on every tick: a machine whose zone is changed has
@@ -264,9 +286,10 @@ QString Panel::clockText() const
     if (hour == 0)
         hour = 12;
     const QString suffix = now.hour() >= 12 ? QStringLiteral("م") : QStringLiteral("ص");
+    const bool arabicDigits = m_settings && m_settings->arabicDigits();
     return QStringLiteral("%1:%2 %3")
-        .arg(hour)
-        .arg(now.minute(), 2, 10, QLatin1Char('0'))
+        .arg(inDigits(QString::number(hour), arabicDigits))
+        .arg(inDigits(QStringLiteral("%1").arg(now.minute(), 2, 10, QLatin1Char('0')), arabicDigits))
         .arg(suffix);
 }
 
@@ -274,13 +297,32 @@ QString Panel::dateText() const
 {
     const QDate today = QDate::currentDate();
     static const QLocale arabic(QLocale::Arabic, QLocale::Egypt);
+    const bool arabicDigits = m_settings && m_settings->arabicDigits();
     QString day = arabic.dayName(today.dayOfWeek(), QLocale::LongFormat);
-    QString month = arabic.monthName(today.month(), QLocale::LongFormat);
     if (day.isEmpty())
         day = QLocale(QLocale::English).dayName(today.dayOfWeek(), QLocale::LongFormat);
+
+    // The Hijri line is the same shape as the Gregorian one: day name, day,
+    // month, year, from the tables the calendar popup already draws with.
+    if (m_settings && m_settings->hijriCalendar()) {
+        const HijriDate hijri = hijriDate(today);
+        return inDigits(QStringLiteral("%1 %2 %3 %4")
+                            .arg(day)
+                            .arg(hijri.day)
+                            .arg(hijriMonthName(hijri.month))
+                            .arg(hijri.year),
+                        arabicDigits);
+    }
+
+    QString month = arabic.monthName(today.month(), QLocale::LongFormat);
     if (month.isEmpty())
         month = QLocale(QLocale::English).monthName(today.month(), QLocale::LongFormat);
-    return QStringLiteral("%1 %2 %3 %4").arg(day).arg(today.day()).arg(month).arg(today.year());
+    return inDigits(QStringLiteral("%1 %2 %3 %4")
+                        .arg(day)
+                        .arg(today.day())
+                        .arg(month)
+                        .arg(today.year()),
+                    arabicDigits);
 }
 
 void Panel::paintEvent(QPaintEvent *)
