@@ -33,15 +33,14 @@
   </theme>
 
   <keyboard>
-    <!-- The window manager owns the Windows key on X11, the same way labwc owns
-         it on Wayland: the shell's own grab backs off when it sees the key is
-         taken (src/core/superkeygrab.cpp), so this binding is the one that
-         runs, and Super+arrow stays the window manager's. -->
-    <keybind key="Super_L">
-      <action name="Execute">
-        <command>sakhr-shell --toggle-menu</command>
-      </action>
-    </keybind>
+    <!-- The Windows key is the shell's, not the window manager's. The start menu
+         is the shell's own surface, so the key that opens it belongs to the shell:
+         it grabs Super when it starts (src/core/superkeygrab.cpp) and openbox does
+         not take it. A window manager that owns the key makes the shell back off,
+         and then the menu opens only if the window manager happens to run the right
+         command - two paths to one key, and the weaker one wins. Super+arrow and the
+         Super+letter rows are the shell's too; Alt+Tab, Alt+F4 and snapping stay
+         here, because those are the window manager's own. -->
     <!-- Alt+Tab, Alt+F4, snap and show-desktop belong to the window manager;
          the Super+letter rows are grabbed by the shell itself, so they are not
          repeated here. -->
