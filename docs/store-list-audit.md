@@ -71,3 +71,19 @@ app starts, and a check that counts those passes for a program that never drew.
    category rather than an error, which is why this has to be checked by hand.
 2. An entry that installs but cannot open on this machine does not go on the
    list, whatever its reputation elsewhere.
+
+## Traps this window has taught us
+
+- **A value set and then overwritten is the same bug as a guard checked and then
+  ignored.** `renderRows()` styled the «مش معروف» chip and then called
+  `setStyleSheet(buttonChrome())` two lines later, which put the button face back.
+  The check passed, the frame looked plausible, and the state was still drawn as a
+  control people would press. When a style, a key or a guard matters, look at the
+  last write to it, not the first.
+- **An absence of data drawn as a fact.** A failed `apk info -v` used to mean
+  "nothing is installed", so every row offered تسطيب on a machine that might have
+  had the package. The window now has a third state for "I could not ask", and a
+  retry that repeats itself rather than degrading.
+- **Anything that depends on PATH can fail on a graphical session.** `apk` is
+  `/sbin/apk`, and a session started by a display manager does not necessarily
+  carry `/sbin`. `packages::tool()` looks in the standard places as well.
