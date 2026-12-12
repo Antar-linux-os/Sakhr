@@ -133,19 +133,36 @@ case "$LEFT" in
     *) fail "no-app-icon" "something is drawn at the left edge ($LEFT)" ;;
 esac
 
-# 4. Three dots, in the bar, at the left, and only three.
-DOT_PIXELS=$(convert "$WORK/window.png" -crop "90x30+0+0" txt:- | grep -c "$DOT")
-if [ "$DOT_PIXELS" -ge 200 ] && [ "$DOT_PIXELS" -le 300 ]; then
-    pass "three-dots" "$DOT_PIXELS dot pixels (three 9x9 squares)"
+# 4. Three marks in the bar at the left, and each one different: a line, a box and a cross,
+#    the same nine-pixel glyphs the window manager's theme draws. The bar used to hold three
+#    identical squares, so "three dots" is not the property - three *different* marks is, and
+#    the probe counts the ink in each box rather than the ink in the row.
+ink() {   # $1 = x of a 9x9 box, at the bar's vertical centre
+    convert "$WORK/window.png" -crop "9x9+$1+12" txt:- | grep -c "$DOT"
+}
+GLYPH_MIN=$(ink 10)
+GLYPH_MAX=$(ink 31)
+GLYPH_CLOSE=$(ink 52)
+echo "glyph_ink: minimise=$GLYPH_MIN maximise=$GLYPH_MAX close=$GLYPH_CLOSE"
+if [ "$GLYPH_MIN" = "5" ]; then
+    pass "glyph-minimise" "the minimise control is a five-pixel line"
 else
-    fail "three-dots" "$DOT_PIXELS dot pixels, expected 243 for three 9x9 squares"
+    fail "glyph-minimise" "$GLYPH_MIN pixels of ink, expected 5 (a line)"
 fi
-
-RUNS=$(convert "$WORK/window.png" -crop "90x1+0+15" txt:- | grep -c "$DOT")
-if [ "$RUNS" -ge 27 ] && [ "$RUNS" -le 27 ]; then
-    pass "dot-row" "one row of the bar holds exactly 27 dot pixels"
+if [ "$GLYPH_MAX" = "16" ]; then
+    pass "glyph-maximise" "the maximise control is a five-pixel box outline"
 else
-    fail "dot-row" "$RUNS dot pixels across one row, expected 27 (three dots of 9)"
+    fail "glyph-maximise" "$GLYPH_MAX pixels of ink, expected 16 (a box)"
+fi
+if [ "$GLYPH_CLOSE" = "9" ]; then
+    pass "glyph-close" "the close control is a cross"
+else
+    fail "glyph-close" "$GLYPH_CLOSE pixels of ink, expected 9 (a cross)"
+fi
+if [ "$GLYPH_MIN" != "$GLYPH_MAX" ] && [ "$GLYPH_MAX" != "$GLYPH_CLOSE" ]; then
+    pass "glyphs-differ" "the three controls are three different marks"
+else
+    fail "glyphs-differ" "two controls draw the same number of pixels: they are the same mark"
 fi
 
 # 5. Only one bar: the body below it is not the bar colour.

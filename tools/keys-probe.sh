@@ -154,7 +154,10 @@ timeout 5 xdotool key --clearmodifiers Escape; sleep 1
 close_popups
 
 # 7: quick settings open.
-timeout 5 close_popups
+# `close_popups` is a shell function: `timeout` can only run a program, so
+# `timeout 5 close_popups` failed with "No such file or directory" and the popups stayed
+# open for the rows that followed. The function's own calls are bounded.
+close_popups
 timeout 5 xdotool key --clearmodifiers super+a; sleep 1
 AFTER_Q=$(state)
 case "$AFTER_Q" in
