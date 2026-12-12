@@ -1,6 +1,7 @@
 #include "startmenu/appcatalog.h"
 
 #include <QDir>
+#include <QFile>
 #include <QSettings>
 #include <QStandardPaths>
 
@@ -31,6 +32,28 @@ QVector<AppEntry> AppCatalog::load()
                 continue;
 
             QString name = entry.value(QStringLiteral("Name[ar]")).toString();
+            if (name.isEmpty()) {
+                // A bracketed key is not guaranteed to come back from every
+                // reader, so the file is read for it directly before falling
+                // back to the plain name. An entry with no Arabic name keeps
+                // its own, rather than showing an empty row.
+                QFile raw(applications.filePath(file));
+                if (raw.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                    const QStringList lines = QString::fromUtf8(raw.readAll())
+                                                  .split(QLatin1Char('\n'));
+                    for (const QString &line : lines) {
+                        const QString trimmed = line.trimmed();
+                        if (!trimmed.startsWith(QLatin1String("Name[ar")))
+                            continue;
+                        const int close = trimmed.indexOf(QLatin1Char(']'));
+                        if (close > 5
+                            && trimmed.mid(5, close - 5).startsWith(QLatin1String("ar"))) {
+                            name = trimmed.mid(close + 1).trimmed();
+                            break;
+                        }
+                    }
+                }
+            }
             if (name.isEmpty())
                 name = entry.value(QStringLiteral("Name")).toString();
             if (name.isEmpty())
