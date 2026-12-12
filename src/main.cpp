@@ -559,9 +559,16 @@ int main(int argc, char *argv[])
         } else if (command == QLatin1String("lock")) {
             lockSession();
         } else if (command == QLatin1String("screenshot")) {
-            qInfo("sakhr-shell: the screenshot tool is not built yet");
+            // A key that is grabbed and says nothing is a key that looks broken. The
+            // rows that cannot do their job yet already say so - a launch that fails
+            // shows the reason, the lock explains the live system - but these two only
+            // wrote to the log, so Print Screen and Win+X did nothing a person could
+            // see. The notice is the smallest honest answer until the program exists.
+            showNotice(QStringLiteral("التصوير لسه مش مبني"),
+                       QStringLiteral("أداة التصوير لسه مش موجودة في النسخة دي."));
         } else if (command == QLatin1String("tools-menu")) {
-            qInfo("sakhr-shell: the tools menu is not built yet");
+            showNotice(QStringLiteral("قائمة الأدوات لسه مش مبنية"),
+                       QStringLiteral("الأدوات هتيجي في مرحلة بعد كده."));
         } else {
             qWarning("sakhr-shell: no action for shortcut %s", qUtf8Printable(id));
         }
