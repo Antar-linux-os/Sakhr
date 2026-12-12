@@ -6,6 +6,7 @@
 #include "startmenu/appcatalog.h"
 
 class QLabel;
+class QPushButton;
 class QLineEdit;
 class QListWidget;
 class QVBoxLayout;
@@ -40,6 +41,11 @@ public:
     void setCaptureMode(bool on);
 
     void focusSearch();
+
+    // A lock on a system with no password is not a lock: Enter opens it. When the
+    // live session has no password the button says so and is off, rather than
+    // offering a control that protects nothing.
+    void setLockAvailable(bool available, const QString &reason);
 
     // How many rows the search is showing: the state query reports it so the
     // probe can tell "filtered" from "still showing everything".
@@ -79,6 +85,7 @@ private:
     QLabel *m_empty = nullptr;
     QVBoxLayout *m_rowsLayout = nullptr;
     QVector<AppEntry> m_apps;
+    QPushButton *m_lockButton = nullptr;
     int m_panelTop = 0;
     int m_rightEdge = 0;
 };

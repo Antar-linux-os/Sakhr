@@ -5,6 +5,7 @@
 #include <QGuiApplication>
 #include <QImage>
 #include <QPainter>
+#include <QFile>
 #include <QProcess>
 #include <QScreen>
 #include <QTimer>
@@ -392,9 +393,39 @@ int main(int argc, char *argv[])
 
     // One way of saying something out loud, used by everything that fails or is
     // not built yet: the words go on the screen, not into the log.
+    // A live system's user has no password, and slock on a passwordless account
+    // is opened by Enter: that is not a lock, and offering it would tell a person
+    // their machine is protected when it is not. The live session says so and
+    // leaves the button off; an installed system, where the installer set a
+    // password, gets the real thing.
+    auto liveSession = []() {
+        QFile mounts(QStringLiteral("/proc/mounts"));
+        if (!mounts.open(QIODevice::ReadOnly | QIODevice::Text))
+            return false;
+        const QStringList lines = QString::fromUtf8(mounts.readAll()).split(QLatin1Char('\n'));
+        for (const QString &line : lines) {
+            const QStringList fields = line.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+            if (fields.size() >= 3 && fields.at(1) == QLatin1String("/"))
+                return fields.at(2) == QLatin1String("overlay")
+                    || fields.at(2) == QLatin1String("squashfs");
+        }
+        return false;
+    };
+    const bool noLock = liveSession();
+    if (noLock)
+        menu.setLockAvailable(false,
+            QStringLiteral("النظام الحيّ مافيهوش كلمة سر، فالقفل مالوش معنى هنا. "
+                           "بعد التثبيت على القرص وكلمة السر، القفل يشتغل."));
+
     // Locking is the locker's job, not the shell's: slock is X11, needs no
     // compositor and asks PAM for the password. The shell only starts it.
-    auto lockSession = [&showNotice]() {
+    auto lockSession = [&showNotice, noLock]() {
+        if (noLock) {
+            showNotice(QStringLiteral("القفل مش شغال على النظام الحيّ"),
+                       QStringLiteral("النظام الحيّ مافيهوش كلمة سر، فأي حد يقدر يفتح القفل. "
+                                      "ثبّت على القرص وحط كلمة سر."));
+            return;
+        }
         if (QStandardPaths::findExecutable(QStringLiteral("slock")).isEmpty()) {
             showNotice(QStringLiteral("مفيش قفل على الجهاز"),
                        QStringLiteral("slock مش مثبت. القفل مش شغال من غير سِتّ."));

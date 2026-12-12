@@ -254,6 +254,8 @@ void StartMenu::buildUi()
     };
     for (const auto &entry : sessionButtons) {
         auto *button = new QPushButton(entry.first, m_body);
+        if (entry.second == PowerAction::Lock)
+            m_lockButton = button;
         button->setCursor(Qt::PointingHandCursor);
         button->setFixedHeight(kPowerHeight);
         button->setFont(theme::arabicFont(9.5));
@@ -266,6 +268,16 @@ void StartMenu::buildUi()
         buttons->addWidget(button);
     }
     column->addLayout(buttons);
+}
+
+void StartMenu::setLockAvailable(bool available, const QString &reason)
+{
+    if (!m_lockButton)
+        return;
+    m_lockButton->setEnabled(available);
+    m_lockButton->setToolTip(available ? QString() : reason);
+    if (!available)
+        m_lockButton->setText(QStringLiteral("قفل"));
 }
 
 void StartMenu::activateRow(int row)
