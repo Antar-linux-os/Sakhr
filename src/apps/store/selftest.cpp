@@ -12,6 +12,8 @@
 #include "categories.h"
 #include <QLabel>
 
+#include "core/arabiccount.h"
+
 #include "storewindow.h"
 #include "ui/ink.h"
 #include "core/packages.h"
@@ -146,6 +148,59 @@ exec "$@"
               QStringLiteral("«أدوات النظام» is in the list as he wrote it"));
     }
 
+    // ---- counting in Arabic, all five shapes ------------------------------
+    {
+        // The noun the store counts most, in every shape Arabic gives it. This
+        // is the rule the whole shell reads from one place: a numeral and a noun
+        // are one phrase, and «3 برنامج» is the mistake it exists to stop.
+        const arabic::Counted program{
+            QStringLiteral("برنامج واحد"), QStringLiteral("برنامجان"), QStringLiteral("برامج"),
+            QStringLiteral("برنامجًا"), QStringLiteral("برنامج")};
+        struct Case { int n; const char *phrase; const char *arabicPhrase; };
+        const Case cases[] = {
+            {0, "لا برامج", "لا برامج"},
+            {1, "برنامج واحد", "برنامج واحد"},
+            {2, "برنامجان", "برنامجان"},
+            {3, "3 برامج", "٣ برامج"},
+            {10, "10 برامج", "١٠ برامج"},
+            {11, "11 برنامجًا", "١١ برنامجًا"},
+            {99, "99 برنامجًا", "٩٩ برنامجًا"},
+            {100, "100 برنامج", "١٠٠ برنامج"},
+        };
+        for (const Case &c : cases) {
+            const QString latin = arabic::counted(c.n, program);
+            const QString arabicDigits = arabic::counted(c.n, program, true);
+            check(latin == QString::fromUtf8(c.phrase),
+                  QStringLiteral("%1 counts as «%2»: %3").arg(c.n).arg(QString::fromUtf8(c.phrase), latin));
+            check(arabicDigits == QString::fromUtf8(c.arabicPhrase),
+                  QStringLiteral("and with Arabic-Indic digits as «%1»: %2")
+                      .arg(QString::fromUtf8(c.arabicPhrase), arabicDigits));
+        }
+    }
+
+    // ---- the digits follow the person's setting ---------------------------
+    {
+        // The boundary this has to cross: the settings window writes the choice,
+        // the store reads it from the same file. Not "the helper can produce ٣",
+        // but "this window, on this machine, shows ٣ when the person asked for it".
+        sakhr::SettingsStore store;
+        const bool before = store.arabicDigits();
+
+        store.setArabicDigits(true);
+        StoreWindow withArabic;
+        check(withArabic.categoryRowText(5).contains(QStringLiteral("٥")),
+              QStringLiteral("with Arabic-Indic digits on, a count reads ٥: %1")
+                  .arg(withArabic.categoryRowText(5)));
+
+        store.setArabicDigits(false);
+        StoreWindow withLatin;
+        check(withLatin.categoryRowText(5).contains(QStringLiteral("5")),
+              QStringLiteral("and with them off it reads 5: %1")
+                  .arg(withLatin.categoryRowText(5)));
+
+        store.setArabicDigits(before);
+    }
+
     // ---- apk's own text, in -------------------------------------------------
     const QVector<packages::Package> found = packages::search(QStringLiteral("firefox"));
     check(found.size() == 2, QStringLiteral("apk search gives %1 package(s)").arg(found.size()));
@@ -276,7 +331,7 @@ exec "$@"
                   .arg(window.tabGeometryForCheck()));
         check(window.categoryRowCount() == window.categoryCount(),
               QStringLiteral("every category has a row (%1)").arg(window.categoryRowCount()));
-        check(window.categoryRowText(0).contains(QStringLiteral("برنامج")),
+        check(window.categoryRowText(0).contains(QStringLiteral("برامج")),
               QStringLiteral("and each row says how many programs it holds: %1")
                   .arg(window.categoryRowText(0)));
 
@@ -287,7 +342,10 @@ exec "$@"
               QStringLiteral("and switching tabs does not swap them"));
         check(window.resultCount() == 2,
               QStringLiteral("a search lists %1 package(s)").arg(window.resultCount()));
-        check(window.statusText().contains(QStringLiteral("2")),
+        // Two results, and Arabic counts two with the dual: «حزمتان», with no
+        // numeral in front of it. That is the phrase, not a digit, and the
+        // check reads it as the phrase.
+        check(window.statusText() == QStringLiteral("حزمتان."),
               QStringLiteral("and the line under the list says how many: %1")
                   .arg(window.statusText()));
 
@@ -296,7 +354,7 @@ exec "$@"
         window.search(QStringLiteral("zzz-nothing"));
         check(window.resultCount() == 0 && !window.emptyText().isEmpty(),
               QStringLiteral("an empty search says so: %1").arg(window.emptyText()));
-        check(window.statusText() == QStringLiteral("0 حزمة."),
+        check(window.statusText() == QStringLiteral("لا حزم."),
               QStringLiteral("and the bottom line carries only the count: %1")
                   .arg(window.statusText()));
         check(window.statusText() != window.emptyText(),

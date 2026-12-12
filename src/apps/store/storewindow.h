@@ -6,6 +6,7 @@
 
 #include "core/framewindow.h"
 #include "core/packages.h"
+#include "core/settingsstore.h"
 
 class QLabel;
 class QStackedWidget;
@@ -100,6 +101,10 @@ private:
     QLabel *updated_ = nullptr;
     QWidget *sidebar_ = nullptr;
     QPushButton *refresh_ = nullptr;
+
+    // The person's own answers, from the one file every window reads, so the
+    // store writes ٣ where the panel writes ٣ and 3 where it writes 3.
+    sakhr::SettingsStore settings_;
 
     QVector<packages::Package> results_;
     QStringList installedNames_;

@@ -12,6 +12,7 @@
 #include <QVBoxLayout>
 
 #include "categories.h"
+#include "core/arabiccount.h"
 #include "core/fieldchrome.h"
 #include "core/theme.h"
 #include "ui/alignment.h"
@@ -19,6 +20,17 @@
 
 namespace sakhr::store {
 namespace {
+
+// The two nouns this window counts. برنامج takes every one of the five shapes;
+// حزمة is the same noun for 11 and up, because the accusative of a taa marbuta
+// is not written, so its last two forms are one word.
+const arabic::Counted programForms{
+    QStringLiteral("برنامج واحد"), QStringLiteral("برنامجان"), QStringLiteral("برامج"),
+    QStringLiteral("برنامجًا"), QStringLiteral("برنامج")};
+const arabic::Counted packageForms{
+    QStringLiteral("حزمة واحدة"), QStringLiteral("حزمتان"), QStringLiteral("حزم"),
+    QStringLiteral("حزمة"), QStringLiteral("حزمة")};
+
 
 QLabel *text(const QString &content, int pixelSize, const QColor &colour,
              QFont::Weight weight = QFont::Normal)
@@ -101,7 +113,7 @@ QFrame *divider()
 // version, the size when apk tells us, and the rest of the transaction when the
 // resolve drags something in. No numbers, no confirmation.
 QString summaryFor(const packages::Package &package, const QString &sizeText,
-                   const QStringList &extra, bool planReported)
+                   const QStringList &extra, bool planReported, bool arabicIndic)
 {
     QString text = QStringLiteral("%1 %2").arg(package.name, package.fullVersion());
     // A missing number is said in words. An empty line where a size should be
@@ -112,7 +124,8 @@ QString summaryFor(const packages::Package &package, const QString &sizeText,
     if (!planReported) {
         text += QStringLiteral("\napk ما قالش هنجيب إيه كمان معاها.");
     } else if (!extra.isEmpty()) {
-        text += QStringLiteral("\nهيجيب معاه كمان %1 حزمة:").arg(extra.size());
+        text += QStringLiteral("\nهيجيب معاه كمان %1:")
+                    .arg(arabic::counted(extra.size(), packageForms, arabicIndic));
         for (const QString &name : extra)
             text += QStringLiteral("\n• ") + name;
     }
@@ -373,7 +386,9 @@ QString StoreWindow::categoryRowText(int index) const
     const QVector<Category> &list = categories();
     if (index < 0 || index >= list.size())
         return QString();
-    return QStringLiteral("%1 · %2 برنامج").arg(list.at(index).label).arg(list.at(index).packages.size());
+    return QStringLiteral("%1 · %2")
+        .arg(list.at(index).label,
+             arabic::counted(list.at(index).packages.size(), programForms, settings_.arabicDigits()));
 }
 
 // The first section's own page: the categories as rows, which is what the store
@@ -402,7 +417,8 @@ void StoreWindow::showCategories()
         line->addWidget(text(list.at(i).label, tokens::fontRowLabel, tokens::rowLabel,
                              QFont::DemiBold),
                         0, Qt::AlignVCenter);
-        line->addWidget(text(QStringLiteral("%1 برنامج").arg(list.at(i).packages.size()),
+        line->addWidget(text(arabic::counted(list.at(i).packages.size(), programForms,
+                                            settings_.arabicDigits()),
                              tokens::fontRowDesc, tokens::rowDesc),
                         0, Qt::AlignVCenter);
         line->addStretch(1);
@@ -534,10 +550,8 @@ void StoreWindow::showResults(const QVector<packages::Package> &list, const QStr
     results_ = list;
     emptyWords_ = list.isEmpty() ? emptyWords : QString();
     renderRows(section_ == Section::System ? systemRows_ : searchRows_, results_, emptyWords_);
-    if (list.isEmpty())
-        setStatus(QStringLiteral("0 حزمة."));
-    else
-        setStatus(QStringLiteral("%1 حزمة.").arg(list.size()));
+    setStatus(arabic::counted(list.size(), packageForms, settings_.arabicDigits())
+              + QStringLiteral("."));
 }
 
 // Draws package rows into one of the two sections. Called again after a change
@@ -643,7 +657,8 @@ QString StoreWindow::confirmSummary(int index) const
         if (!name.startsWith(package.name))
             extra.append(name);
     }
-    return summaryFor(package, packages::humanSize(size), extra, plan.reported);
+    return summaryFor(package, packages::humanSize(size), extra, plan.reported,
+                      settings_.arabicDigits());
 }
 
 bool StoreWindow::installRow(int index, bool ask)

@@ -84,6 +84,12 @@ void SettingsStore::applyFirstRunDefaults()
         m_settings.setValue(kTransparency, weak ? 0 : kDefaultTransparency);
     if (!m_settings.contains(kEffects))
         m_settings.setValue(kEffects, false);
+    // The language choices are written once too, so the file says what the
+    // machine does instead of leaving a default for every reader to guess at.
+    if (!m_settings.contains(kArabicDigits))
+        m_settings.setValue(kArabicDigits, false);
+    if (!m_settings.contains(kHijriCalendar))
+        m_settings.setValue(kHijriCalendar, false);
     // The two pinned buttons start with something useful on a machine that has
     // never run the shell: a browser if one is installed, and the file manager.
     // Written once, here, so the panel never invents a fallback afterwards and
@@ -188,7 +194,10 @@ void SettingsStore::setDisplayName(const QString &name)
 
 bool SettingsStore::arabicDigits() const
 {
-    return m_settings.value(kArabicDigits, true).toBool();
+    // Off unless the person turns it on: Latin digits are the decided default,
+    // and a shell that starts in Arabic-Indic digits has changed a number the
+    // person never asked it to change.
+    return m_settings.value(kArabicDigits, false).toBool();
 }
 
 void SettingsStore::setArabicDigits(bool enabled)
