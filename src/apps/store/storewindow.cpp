@@ -266,6 +266,7 @@ void StoreWindow::buildChrome()
     search_->setAlignment(Qt::AlignRight | Qt::AlignAbsolute);
     search_->setFont(theme::arabicFont(tokens::fontRowLabel));
     search_->setPlaceholderText(QStringLiteral("اسم الحزمة"));
+    search_->setStyleSheet(sakhr::pane::inputChrome());
     topLine->addWidget(search_, 1);
 
     refresh_ = new QPushButton(QStringLiteral("حدّث القايمة"));

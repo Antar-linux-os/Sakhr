@@ -8,6 +8,7 @@
 #include <QThread>
 
 #include "core/assets.h"
+#include "ui/tokens.h"
 #include "core/theme.h"
 #include "tokens.h"
 
