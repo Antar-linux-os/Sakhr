@@ -45,6 +45,13 @@ void applyCpuPercent(const Snapshot &earlier, Snapshot *later);
 
 // Sorted the way a person looks at a busy machine: what is using the processor,
 // then what is using the memory. Unknowns sort last, not first.
+// What the list can be ordered by. A value the machine did not give is never
+// claimed to be the smallest or the largest: it sorts last in both directions.
+enum class SortKey { Cpu, Memory, Name, Pid };
+
+void sortBy(QVector<Process> *list, SortKey key, bool descending);
+
+// The order a person opens a task manager for: the busiest first.
 void sortForDisplay(QVector<Process> *list);
 
 // SIGTERM, then wait briefly, then SIGKILL if it is still there. Returns what

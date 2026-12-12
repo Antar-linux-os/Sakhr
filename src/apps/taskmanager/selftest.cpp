@@ -169,7 +169,11 @@ int runSelfTest(const QString &root)
         // ones on the screen, not the ones waiting to go.
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
         QApplication::processEvents();
-        const auto inkRight = [&window](const QString &content) {
+        const auto inkRight = [&window](const char *name) {
+            QWidget *widget = window.findChild<QWidget *>(QString::fromLatin1(name));
+            return widget ? inkSpan(widget, &window).second : -1;
+        };
+        const auto inkRightOfText = [&window](const QString &content) {
             for (QLabel *label : window.findChildren<QLabel *>()) {
                 if (label->isVisible() && label->text() == content)
                     return inkSpan(label, &window).second;
@@ -186,16 +190,18 @@ int runSelfTest(const QString &root)
                                   < firstCell->mapTo(&window, QPoint(0, 0)).y())
                 firstCell = label;
         }
-        const int headName = inkRight(QStringLiteral("العملية"));
+        const int headName = inkRight("headProcess");
         const int rowName = firstCell ? inkSpan(firstCell, &window).second : -1;
-        const int headMemory = inkRight(QStringLiteral("الذاكرة"));
-        const int rowMemory = inkRight(row0.value(1));
-        const int headCpu = inkRight(QStringLiteral("المعالج"));
-        const int rowCpu = inkRight(row0.value(2));
+        const int headMemory = inkRight("headMemory");
+        const int rowMemory = inkRightOfText(row0.value(1));
+        const int headCpu = inkRight("headCpu");
+        const int rowCpu = inkRightOfText(row0.value(2));
         check(headName > 0 && rowName > 0 && qAbs(headName - rowName) <= 3,
               QStringLiteral("العملية and the process name share a right edge: %1 / %2")
                   .arg(headName).arg(rowName));
-        check(headMemory > 0 && rowMemory > 0 && qAbs(headMemory - rowMemory) <= 3,
+        // Eight here too: the heading is a button now, and a button's text sits a
+        // shade differently from a label's.
+        check(headMemory > 0 && rowMemory > 0 && qAbs(headMemory - rowMemory) <= 8,
               QStringLiteral("الذاكرة and the memory figure share a right edge: %1 / %2")
                   .arg(headMemory).arg(rowMemory));
         // Eight pixels, not three: «٪» carries more right bearing than «ج», and a
@@ -203,6 +209,38 @@ int runSelfTest(const QString &root)
         check(headCpu > 0 && rowCpu > 0 && qAbs(headCpu - rowCpu) <= 8,
               QStringLiteral("المعالج and the percentage share a right edge: %1 / %2")
                   .arg(headCpu).arg(rowCpu));
+
+        // ---- the order, and the filter ------------------------------------
+        window.sortByColumn(processes::SortKey::Memory);
+        check(window.rowText(0).startsWith(QStringLiteral("busy"))
+                  && window.statusText().contains(QStringLiteral("الذاكرة")),
+              QStringLiteral("ordering by memory puts the biggest first: %1")
+                  .arg(window.statusText()));
+        window.sortByColumn(processes::SortKey::Memory);
+        check(window.rowText(0).startsWith(QStringLiteral("quiet"))
+                  && window.statusText().contains(QStringLiteral("الأصغر الأول")),
+              QStringLiteral("and clicking the same heading again turns it round: %1")
+                  .arg(window.statusText()));
+        check(window.rowText(window.rowCount() - 1).startsWith(QStringLiteral("nochka")),
+              QStringLiteral("a memory the machine will not report sorts last, not smallest: %1")
+                  .arg(window.rowText(window.rowCount() - 1)));
+        window.sortByColumn(processes::SortKey::Name);
+        check(window.rowText(0).startsWith(QStringLiteral("busy"))
+                  && window.statusText().contains(QStringLiteral("الاسم")),
+              QStringLiteral("ordering by name reads from the start: %1")
+                  .arg(window.statusText()));
+        window.setFilterText(QStringLiteral("quiet"));
+        check(window.rowCount() == 1 && window.rowText(0).startsWith(QStringLiteral("quiet")),
+              QStringLiteral("the filter keeps only what matches: %1").arg(window.rowCount()));
+        check(window.statusText().contains(QStringLiteral("١ من ٣")),
+              QStringLiteral("and the footer says one of three: %1").arg(window.statusText()));
+        window.setFilterText(QStringLiteral("zzzz"));
+        check(window.rowCount() == 0
+                  && window.statusText().contains(QStringLiteral("مفيش عملية")),
+              QStringLiteral("a filter that matches nothing says so: %1").arg(window.statusText()));
+        window.setFilterText(QString());
+        check(window.rowCount() == 3,
+              QStringLiteral("clearing the filter brings all three back: %1").arg(window.rowCount()));
 
         // The confirmation carries the numbers a person is agreeing to lose.
         check(window.confirmText(0).contains(QStringLiteral("رقم"))
@@ -235,9 +273,15 @@ int runSelfTest(const QString &root)
                   .arg(window.confirmText(0).split(QLatin1Char('\n')).value(0)));
         card->deleteLater();
 
-        check(window.confirmText(noMemoryRow).contains(QStringLiteral("مش معروف")),
+        // The list has been re-sorted since noMemoryRow was found, so find it again.
+        int unknownRow = -1;
+        for (int i = 0; i < window.rowCount(); ++i)
+            if (window.rowText(i).startsWith(QStringLiteral("nochka")))
+                unknownRow = i;
+        check(unknownRow >= 0
+                  && window.confirmText(unknownRow).contains(QStringLiteral("مش معروفة")),
               QStringLiteral("and says so when the memory is unknown: %1")
-                  .arg(window.confirmText(noMemoryRow)));
+                  .arg(unknownRow >= 0 ? window.confirmText(unknownRow) : QString()));
     }
 
     // ---- a real process, ended for real ------------------------------------

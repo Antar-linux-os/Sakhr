@@ -1,10 +1,14 @@
 #include "taskwindow.h"
 
+#include <functional>
+
 #include <QDialog>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QLineEdit>
+#include <QMouseEvent>
 #include <QScrollArea>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -36,6 +40,43 @@ QString ltr(const QString &words)
     return QStringLiteral("\u202A") + words + QStringLiteral("\u202C");
 }
 
+// A column heading that can be clicked. A button cannot be told where its text
+// goes (QPushButton ignores text-align in a stylesheet here), so the heading is a
+// label that answers a click: the same alignment as the values under it, and a
+// pointer that says it is pressable.
+class ClickLabel : public QLabel
+{
+public:
+    using Callback = std::function<void()>;
+    ClickLabel(const QString &words, Callback on_click)
+        : QLabel(words), on_click_(std::move(on_click))
+    {
+        setCursor(Qt::PointingHandCursor);
+    }
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (on_click_)
+            on_click_();
+        QLabel::mousePressEvent(event);
+    }
+
+private:
+    Callback on_click_;
+};
+
+QLabel *headButton(const QString &words, std::function<void()> on_click)
+{
+    auto *heading = new ClickLabel(words, std::move(on_click));
+    heading->setFont(theme::arabicFont(tokens::fontNote, QFont::DemiBold));
+    heading->setAlignment(sakhr::ui::rightMiddle());
+    QPalette palette = heading->palette();
+    palette.setColor(QPalette::WindowText, tokens::rowDesc);
+    heading->setPalette(palette);
+    return heading;
+}
+
 QFrame *divider()
 {
     auto *line = new QFrame();
@@ -59,6 +100,7 @@ QWidget *rowScroller(QVBoxLayout **into)
                                        "QScrollBar::add-page, QScrollBar::sub-page { background: none; }")
                             .arg(tokens::paneBg.name(), tokens::rowDivider.name()));
     auto *body = new QWidget();
+    body->setLayoutDirection(Qt::RightToLeft);
     body->setStyleSheet(QStringLiteral("background: %1;").arg(tokens::paneBg.name()));
     auto *layout = new QVBoxLayout(body);
     layout->setContentsMargins(tokens::panePaddingH, 0, tokens::panePaddingH, 8);
@@ -110,6 +152,7 @@ void TaskWindow::buildChrome()
 
     // ---- the title and the machine's own totals ---------------------------
     auto *head = new QWidget();
+    head->setLayoutDirection(Qt::RightToLeft);
     head->setStyleSheet(QStringLiteral("background: %1;").arg(tokens::paneBg.name()));
     auto *headLine = new QVBoxLayout(head);
     headLine->setContentsMargins(tokens::panePaddingH, tokens::panePaddingV,
@@ -124,31 +167,51 @@ void TaskWindow::buildChrome()
 
     // ---- the columns, named once, above the rows --------------------------
     auto *columns = new QWidget();
+    columns->setLayoutDirection(Qt::RightToLeft);
     columns->setStyleSheet(QStringLiteral("background: %1;").arg(tokens::paneBg.name()));
     auto *columnLine = new QHBoxLayout(columns);
     columnLine->setContentsMargins(tokens::panePaddingH, 0, tokens::panePaddingH, 6);
     columnLine->setSpacing(10);
-    headProcess_ = text(QStringLiteral("العملية"), tokens::fontNote, tokens::rowDesc,
-                        QFont::DemiBold);
-    headMemory_ = text(QStringLiteral("الذاكرة"), tokens::fontNote, tokens::rowDesc,
-                       QFont::DemiBold);
+    headProcess_ = headButton(QStringLiteral("العملية"),
+                              [this]() { sortByColumn(processes::SortKey::Name); });
+    headProcess_->setObjectName(QStringLiteral("headProcess"));
+    headMemory_ = headButton(QStringLiteral("الذاكرة"),
+                             [this]() { sortByColumn(processes::SortKey::Memory); });
+    headMemory_->setObjectName(QStringLiteral("headMemory"));
     headMemory_->setFixedWidth(tokens::columnData);
-    headMemory_->setAlignment(sakhr::ui::rightMiddle());
-    headCpu_ = text(QStringLiteral("المعالج"), tokens::fontNote, tokens::rowDesc, QFont::DemiBold);
+    headCpu_ = headButton(QStringLiteral("المعالج"),
+                          [this]() { sortByColumn(processes::SortKey::Cpu); });
+    headCpu_->setObjectName(QStringLiteral("headCpu"));
     headCpu_->setFixedWidth(tokens::columnData);
-    headCpu_->setAlignment(sakhr::ui::rightMiddle());
-    headProcess_->setAlignment(sakhr::ui::rightMiddle());
     columnLine->addWidget(headProcess_, 1);
     columnLine->addSpacing(tokens::columnGap);
     columnLine->addWidget(headMemory_, 0);
     columnLine->addSpacing(tokens::columnGap);
     columnLine->addWidget(headCpu_, 0);
-    // The button column, named by nothing: it needs no heading.
     columnLine->addSpacing(tokens::columnGap);
     auto *buttonSpacer = new QWidget();
     buttonSpacer->setFixedWidth(tokens::columnButton);
     columnLine->addWidget(buttonSpacer, 0);
     outer->addWidget(columns);
+
+    // ---- the filter, because a real machine has hundreds of rows -----------
+    auto *filterRow = new QWidget();
+    filterRow->setLayoutDirection(Qt::RightToLeft);
+    filterRow->setStyleSheet(QStringLiteral("background: %1;").arg(tokens::paneBg.name()));
+    auto *filterLine = new QHBoxLayout(filterRow);
+    filterLine->setContentsMargins(tokens::panePaddingH, 0, tokens::panePaddingH,
+                                   tokens::filterGap);
+    filter_ = new QLineEdit();
+    filter_->setObjectName(QStringLiteral("filterField"));
+    filter_->setPlaceholderText(QStringLiteral("دوّر على عملية بالاسم أو الأمر"));
+    filter_->setFont(theme::arabicFont(tokens::fontRowDesc));
+    filter_->setLayoutDirection(Qt::RightToLeft);
+    filter_->setFixedHeight(tokens::filterHeight);
+    filter_->setStyleSheet(sakhr::pane::inputChrome());
+    filter_->setClearButtonEnabled(true);
+    connect(filter_, &QLineEdit::textChanged, this, [this]() { refilter(); });
+    filterLine->addWidget(filter_);
+    outer->addWidget(filterRow);
     outer->addWidget(divider());
 
     outer->addWidget(rowScroller(&list_), 1);
@@ -200,6 +263,7 @@ int TaskWindow::refresh()
     processes::Snapshot now = processes::read(procRoot_);
     if (!now.read) {
         clearRows();
+        all_.clear();
         rows_.clear();
         setStatus(QStringLiteral("معرفتش أقرا /proc، فمفيش قايمة عمليات."));
         return 0;
@@ -209,35 +273,122 @@ int TaskWindow::refresh()
     previous_ = now;
     ++samples_;
 
-    rows_ = now.processes;
-    processes::sortForDisplay(&rows_);
-    renderRows();
+    all_ = now.processes;
+    refilter();
+    return rows_.size();
+}
 
+void TaskWindow::refilter()
+{
+    rows_.clear();
+    const QString needle = filter_ ? filter_->text().trimmed() : QString();
+    for (const processes::Process &process : all_) {
+        if (!needle.isEmpty() && !process.name.contains(needle, Qt::CaseInsensitive)
+            && !process.command.contains(needle, Qt::CaseInsensitive))
+            continue;
+        rows_.append(process);
+    }
+    processes::sortBy(&rows_, sortKey_, sortDescending_);
+    markSortedColumn();
+    renderRows();
+    setStatus(statusLine());
+}
+
+QString TaskWindow::sortText() const
+{
+    QString column;
+    switch (sortKey_) {
+    case processes::SortKey::Cpu:
+        column = QStringLiteral("المعالج");
+        break;
+    case processes::SortKey::Memory:
+        column = QStringLiteral("الذاكرة");
+        break;
+    case processes::SortKey::Name:
+        column = QStringLiteral("الاسم");
+        break;
+    case processes::SortKey::Pid:
+        column = QStringLiteral("الرقم");
+        break;
+    }
+    const QString direction =
+        sortKey_ == processes::SortKey::Name
+            ? (sortDescending_ ? QStringLiteral("من الآخر للأول") : QStringLiteral("أبجدي"))
+            : (sortDescending_ ? QStringLiteral("الأكبر الأول") : QStringLiteral("الأصغر الأول"));
+    return column + QStringLiteral("، ") + direction;
+}
+
+QString TaskWindow::statusLine() const
+{
+    const auto counted = [this](int number) {
+        return arabic::counted(number, arabic::Counted{QStringLiteral("عملية واحدة"),
+                                                       QStringLiteral("عمليتان"),
+                                                       QStringLiteral("عمليات"),
+                                                       QStringLiteral("عملية"),
+                                                       QStringLiteral("عملية")},
+                                settings_.arabicDigits());
+    };
     const int shown = rows_.size();
+    const int total = all_.size();
+    QString line;
+    if (shown == total)
+        line = counted(shown);
+    else if (shown == 0)
+        line = QStringLiteral("مفيش عملية بالاسم أو الأمر ده");
+    else
+        line = arabic::digits(shown, settings_.arabicDigits()) + QStringLiteral(" من ")
+               + counted(total);
+    line += QStringLiteral(" · الترتيب: ") + sortText();
+
+    if (samples_ < 2)
+        line += QStringLiteral(" · المعالج لسه مش معروف لحد ما تاخد قراية تانية.");
     int unknownMemory = 0;
     for (const processes::Process &process : rows_)
         if (process.rssBytes < 0)
             ++unknownMemory;
-
-    QString line = arabic::counted(shown, arabic::Counted{QStringLiteral("عملية واحدة"),
-                                                          QStringLiteral("عمليتان"),
-                                                          QStringLiteral("عمليات"),
-                                                          QStringLiteral("عملية"),
-                                                          QStringLiteral("عملية")},
-                                   settings_.arabicDigits());
-    if (samples_ < 2)
-        line += QStringLiteral(" · المعالج لسه مش معروف لحد ما تاخد قراية تانية.");
     if (unknownMemory > 0)
-        line += QStringLiteral(" · %1 مش معروف ذاكرتها.")
-                    .arg(arabic::counted(unknownMemory,
-                                         arabic::Counted{QStringLiteral("عملية واحدة"),
-                                                         QStringLiteral("عمليتان"),
-                                                         QStringLiteral("عمليات"),
-                                                         QStringLiteral("عملية"),
-                                                         QStringLiteral("عملية")},
-                                         settings_.arabicDigits()));
-    setStatus(line);
-    return shown;
+        line += QStringLiteral(" · ") + counted(unknownMemory)
+                + QStringLiteral(" مش معروف ذاكرتها.");
+    return line;
+}
+
+void TaskWindow::markSortedColumn()
+{
+    const auto mark = [this](QLabel *button, processes::SortKey key) {
+        if (!button)
+            return;
+        QFont font = theme::arabicFont(tokens::fontNote,
+                                       key == sortKey_ ? QFont::Bold : QFont::DemiBold);
+        font.setUnderline(key == sortKey_);
+        button->setFont(font);
+        QPalette palette = button->palette();
+        palette.setColor(QPalette::WindowText,
+                         key == sortKey_ ? tokens::rowLabel : tokens::rowDesc);
+        button->setPalette(palette);
+    };
+    mark(headProcess_, processes::SortKey::Name);
+    mark(headMemory_, processes::SortKey::Memory);
+    mark(headCpu_, processes::SortKey::Cpu);
+}
+
+void TaskWindow::sortByColumn(processes::SortKey key)
+{
+    if (key == sortKey_) {
+        sortDescending_ = !sortDescending_;
+    } else {
+        sortKey_ = key;
+        // A name reads best from the start; a number reads best from the top.
+        sortDescending_ = key != processes::SortKey::Name;
+    }
+    refilter();
+}
+
+void TaskWindow::setFilterText(const QString &text)
+{
+    if (!filter_)
+        return;
+    filter_->setText(text);
+    refilter();
 }
 
 void TaskWindow::clearRows()
@@ -246,8 +397,13 @@ void TaskWindow::clearRows()
         return;
     while (list_->count() > 1) {
         QLayoutItem *item = list_->takeAt(0);
-        if (item->widget())
+        if (item->widget()) {
+            // Hide now, delete when the loop is free: a row deleted later is
+            // still a row on the screen for one frame, and a filter that redraws
+            // would show the old rows under the new ones.
+            item->widget()->hide();
             item->widget()->deleteLater();
+        }
         delete item;
     }
 }
@@ -260,6 +416,7 @@ void TaskWindow::renderRows()
     for (int i = 0; i < rows_.size(); ++i) {
         const processes::Process &process = rows_.at(i);
         auto *row = new QWidget;
+        row->setLayoutDirection(Qt::RightToLeft);
         row->setStyleSheet(QStringLiteral("background: %1;").arg(tokens::paneBg.name()));
         auto *line = new QHBoxLayout(row);
         line->setContentsMargins(0, tokens::rowPaddingV, 0, tokens::rowPaddingV);

@@ -39,4 +39,8 @@ constexpr int columnData = 120;
 constexpr int columnGap = 18;
 constexpr int columnButton = 64;
 
+// The filter field above the columns.
+constexpr int filterHeight = 28;
+constexpr int filterGap = 10;
+
 } // namespace sakhr::taskmanager::tokens

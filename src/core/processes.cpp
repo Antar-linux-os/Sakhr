@@ -157,6 +157,48 @@ void applyCpuPercent(const Snapshot &earlier, Snapshot *later)
     }
 }
 
+void sortBy(QVector<Process> *list, SortKey key, bool descending)
+{
+    if (!list)
+        return;
+    std::sort(list->begin(), list->end(), [key, descending](const Process &a, const Process &b) {
+        // A known value always comes before an unknown one, whichever way the
+        // column is pointing.
+        const auto knownFirst = [](bool aKnown, bool bKnown, bool &handled) {
+            handled = aKnown != bKnown;
+            return aKnown;
+        };
+        bool handled = false;
+        switch (key) {
+        case SortKey::Memory: {
+            const bool first = knownFirst(a.rssBytes >= 0, b.rssBytes >= 0, handled);
+            if (handled)
+                return first;
+            if (a.rssBytes != b.rssBytes)
+                return descending ? a.rssBytes > b.rssBytes : a.rssBytes < b.rssBytes;
+            break;
+        }
+        case SortKey::Cpu: {
+            const bool first = knownFirst(a.cpuPercent >= 0, b.cpuPercent >= 0, handled);
+            if (handled)
+                return first;
+            if (a.cpuPercent != b.cpuPercent)
+                return descending ? a.cpuPercent > b.cpuPercent : a.cpuPercent < b.cpuPercent;
+            break;
+        }
+        case SortKey::Name:
+            if (a.name != b.name)
+                return descending ? a.name > b.name : a.name < b.name;
+            break;
+        case SortKey::Pid:
+            if (a.pid != b.pid)
+                return descending ? a.pid > b.pid : a.pid < b.pid;
+            break;
+        }
+        return a.pid < b.pid;
+    });
+}
+
 void sortForDisplay(QVector<Process> *list)
 {
     if (!list)

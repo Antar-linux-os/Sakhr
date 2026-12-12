@@ -8,6 +8,7 @@
 #include "core/settingsstore.h"
 
 class QLabel;
+class QLineEdit;
 class QPushButton;
 class QVBoxLayout;
 
@@ -39,6 +40,14 @@ public:
     // One row, as the window draws it: the process, its memory, its processor.
     QString rowText(int index) const;
     QString statusText() const;
+    // The order the list is in, as the footer says it.
+    QString sortText() const;
+    // Order the list by a column, and turn the arrow round when it is already
+    // the column it is ordered by.
+    void sortByColumn(processes::SortKey key);
+    // Type into the filter as the field does.
+    void setFilterText(const QString &text);
+    int totalCount() const { return all_.size(); }
     // The words the confirmation carries, built without showing a dialog.
     QString confirmText(int index) const;
     // Ends the row's process. `ask` is the confirmation; the checks pass false.
@@ -53,6 +62,9 @@ public:
 private:
     void buildChrome();
     void renderRows();
+    void refilter();
+    QString statusLine() const;
+    void markSortedColumn();
     void setStatus(const QString &text);
     void clearRows();
     QString memoryText(qint64 bytes) const;
@@ -62,7 +74,11 @@ private:
     sakhr::SettingsStore settings_;
 
     processes::Snapshot previous_;
-    QVector<processes::Process> rows_;
+    QVector<processes::Process> all_;  // every process the last reading saw
+    QVector<processes::Process> rows_; // what the window is showing
+    processes::SortKey sortKey_ = processes::SortKey::Cpu;
+    bool sortDescending_ = true;
+    QLineEdit *filter_ = nullptr;
     int samples_ = 0;
 
     QVBoxLayout *list_ = nullptr;

@@ -3,6 +3,7 @@
 #include <QCommandLineParser>
 #include <QDir>
 #include <QImage>
+#include <QLayout>
 #include <QPainter>
 #include <QPixmap>
 #include <QThread>
@@ -133,6 +134,16 @@ int main(int argc, char *argv[])
         return 0;
     }
 
+    if (parser.value(stateOption) == QLatin1String("filter")) {
+        window.setFilterText(QStringLiteral("sh"));
+        QCoreApplication::processEvents();
+    }
+
+    if (parser.value(stateOption) == QLatin1String("sorted")) {
+        window.sortByColumn(sakhr::processes::SortKey::Memory);
+        QCoreApplication::processEvents();
+    }
+
     if (parser.value(stateOption) == QLatin1String("confirm")) {
         window.previewConfirm(0);
         QCoreApplication::processEvents();
@@ -141,6 +152,11 @@ int main(int argc, char *argv[])
     const QStringList parts = parser.value(sizeOption).split(QLatin1Char('x'), Qt::SkipEmptyParts);
     const QSize size(parts.size() == 2 ? parts.at(0).toInt() : 1024,
                      parts.size() == 2 ? parts.at(1).toInt() : 768);
+    // A layout that was never activated still holds the geometry it computed at
+    // the default size; a live window gets a resize event and re-lays itself out,
+    // the probe has to ask.
+    if (QLayout *layout = window.layout())
+        layout->activate();
     QImage frame(size, QImage::Format_ARGB32_Premultiplied);
     fillDesktop(frame);
     QRect geometry(QPoint(0, 0), window.size());
