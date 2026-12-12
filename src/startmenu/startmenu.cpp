@@ -35,6 +35,9 @@ constexpr int kMenuPaddingTop = 14;
 constexpr int kMenuPaddingBottom = 10;
 constexpr int kSearchHeight = 34;
 constexpr int kRowHeight = 40;
+// How many program rows the list shows before it scrolls. Six keeps the whole
+// menu above the panel on a 800 px screen with room for the footer.
+constexpr int kResultRows = 6;
 constexpr int kPowerHeight = 46;
 constexpr int kEffectsDurationMs = 160;
 
@@ -201,9 +204,9 @@ void StartMenu::buildUi()
     column->addWidget(m_search);
 
     m_results = new QListWidget(m_body);
-    m_results->setFixedHeight(3 * kRowHeight);
-    m_results->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_results->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_results->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_results->setUniformItemSizes(true);
     m_results->hide();
     connect(m_results, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
         emit appActivated(item->data(Qt::UserRole).toString());
@@ -330,6 +333,8 @@ void StartMenu::popUp(const QRect &panelGeometry, int rightEdge, bool animated)
         m_empty->hide();
 
     // Tokens: menu-right 12, menu-bottom 46 (the menu sits on the panel).
+    m_panelTop = panelGeometry.top();
+    m_rightEdge = rightEdge;
     const int x = rightEdge - width();
     const int y = panelGeometry.top() - height();
     move(x, y);
@@ -385,16 +390,42 @@ void StartMenu::showAllApps()
         item->setData(Qt::UserRole, app.id);
         item->setFont(theme::arabicFont(13));
     }
+    fitResults();
+}
+
+void StartMenu::fitResults()
+{
+    const int rows = m_results->count();
+    if (rows <= 0) {
+        m_results->setFixedHeight(0);
+        return;
+    }
+    const int rowHeight = qMax(1, m_results->sizeHintForRow(0));
+    const int shown = qMin(rows, kResultRows);
+    m_results->setFixedHeight(shown * rowHeight + 2 * m_results->frameWidth());
+    m_results->setVerticalScrollBarPolicy(rows > shown ? Qt::ScrollBarAlwaysOn
+                                                       : Qt::ScrollBarAlwaysOff);
+    reanchor();
+}
+
+void StartMenu::reanchor()
+{
+    if (!isVisible() || m_panelTop <= 0)
+        return;
+    adjustSize();
+    move(m_rightEdge - width(), m_panelTop - height());
 }
 
 void StartMenu::applyFilter(const QString &text)
 {
     const QString query = text.trimmed();
     if (query.isEmpty()) {
+        m_results->clear();
         m_results->hide();
         if (m_empty)
             m_empty->hide();
         setRowsVisible(true);
+        reanchor();
         return;
     }
 
@@ -412,6 +443,7 @@ void StartMenu::applyFilter(const QString &text)
         item->setFont(theme::arabicFont(13));
     }
     const bool any = m_results->count() > 0;
+    fitResults();
     m_results->setVisible(any);
     m_empty->setVisible(!any);
     if (any)

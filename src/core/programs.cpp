@@ -25,6 +25,8 @@ Program parseEntry(const QString &text)
 {
     Program program;
     bool hidden = false;
+    QString plainName;
+    QString arabicName;
     const QStringList lines = text.split(QLatin1Char('\n'));
     bool inDesktopEntry = false;
     for (const QString &raw : lines) {
@@ -35,9 +37,17 @@ Program parseEntry(const QString &text)
         }
         if (!inDesktopEntry)
             continue;
-        if (line.startsWith(QLatin1String("Name=")) && program.name.isEmpty())
-            program.name = line.mid(5).trimmed();
-        else if (line.startsWith(QLatin1String("Exec=")) && program.command.isEmpty()) {
+        if (line.startsWith(QLatin1String("Name[ar"))) {
+            // Name[ar], Name[ar_EG], Name[ar_SA]: the Arabic name is what this
+            // shell shows. An entry without one keeps its plain Name= rather
+            // than showing an empty row.
+            const int close = line.indexOf(QLatin1Char(']'));
+            if (arabicName.isEmpty() && close > 5 && line.mid(5, close - 5).startsWith(QLatin1String("ar")))
+                arabicName = line.mid(close + 1).trimmed();
+        } else if (line.startsWith(QLatin1String("Name="))) {
+            if (plainName.isEmpty())
+                plainName = line.mid(5).trimmed();
+        } else if (line.startsWith(QLatin1String("Exec=")) && program.command.isEmpty()) {
             // Field codes (%U, %f, %i) are launcher placeholders, not arguments.
             QString command = line.mid(5).trimmed();
             const int percent = command.indexOf(QLatin1Char('%'));
@@ -48,6 +58,7 @@ Program parseEntry(const QString &text)
             hidden = true;
         }
     }
+    program.name = arabicName.isEmpty() ? plainName : arabicName;
     if (hidden || program.name.isEmpty() || program.command.isEmpty())
         return Program();
     return program;

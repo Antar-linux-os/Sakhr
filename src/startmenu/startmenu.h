@@ -65,6 +65,12 @@ private:
     void activateRow(int row);
     void showAllApps();
     void setRowsVisible(bool visible);
+    // Sizes the program list to a whole number of its own rows and turns its
+    // scrollbar on when there are more rows than fit: a list cut mid-row is a
+    // program nobody can reach.
+    void fitResults();
+    // Keeps the menu sitting on the panel after its height changes.
+    void reanchor();
 
     SettingsStore *m_settings = nullptr;
     QWidget *m_body = nullptr;
@@ -73,6 +79,8 @@ private:
     QLabel *m_empty = nullptr;
     QVBoxLayout *m_rowsLayout = nullptr;
     QVector<AppEntry> m_apps;
+    int m_panelTop = 0;
+    int m_rightEdge = 0;
 };
 
 } // namespace sakhr
