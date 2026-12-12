@@ -47,6 +47,12 @@ public:
     QString sectionTitle() const;
     // The categories as rows, one per line, as the first section shows them.
     int categoryRowCount() const;
+    // True when «برامج النظام» is the tab on the physical right. The strip's
+    // order must not depend on which one is selected.
+    bool systemTabOnTheRight() const;
+    // "system WxH@x, search WxH@x" for the check that neither tab moves.
+    QString tabGeometryForCheck() const;
+    bool tabWidthsMatch() const;
     QString categoryRowText(int index) const;
 
     // ---- what the checks drive -------------------------------------------

@@ -1,5 +1,7 @@
 #include "selftest.h"
 
+#include <QApplication>
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -238,6 +240,8 @@ exec "$@"
         // gets the standard directories back with it.
         qputenv("PATH", bin.toUtf8() + ":/usr/local/bin:/usr/bin:/bin");
         StoreWindow window;
+        window.show();
+        QApplication::processEvents();
         check(window.refreshCount() == 0,
               QStringLiteral("opening the window does not refresh the index"));
 
@@ -246,6 +250,12 @@ exec "$@"
               QStringLiteral("the store opens on برامج النظام"));
         check(window.sectionTitle() == QStringLiteral("برامج النظام"),
               QStringLiteral("and says so above the rows: %1").arg(window.sectionTitle()));
+        check(window.systemTabOnTheRight(),
+              QStringLiteral("the two tabs keep their order on the front page (%1)")
+                  .arg(window.tabGeometryForCheck()));
+        check(window.tabWidthsMatch(),
+              QStringLiteral("and both are the same width, so neither moves: %1")
+                  .arg(window.tabGeometryForCheck()));
         check(window.categoryRowCount() == window.categoryCount(),
               QStringLiteral("every category has a row (%1)").arg(window.categoryRowCount()));
         check(window.categoryRowText(0).contains(QStringLiteral("برنامج")),
@@ -255,6 +265,8 @@ exec "$@"
         window.search(QStringLiteral("firefox"));
         check(window.section() == StoreWindow::Section::Search,
               QStringLiteral("a search moves to بحث في الحزم"));
+        check(window.systemTabOnTheRight(),
+              QStringLiteral("and switching tabs does not swap them"));
         check(window.resultCount() == 2,
               QStringLiteral("a search lists %1 package(s)").arg(window.resultCount()));
         check(window.statusText().contains(QStringLiteral("2")),
@@ -276,6 +288,8 @@ exec "$@"
         window.selectCategory(0);
         check(window.section() == StoreWindow::Section::System,
               QStringLiteral("a category opens inside برامج النظام"));
+        check(window.systemTabOnTheRight(),
+              QStringLiteral("and the tabs are still in the same order"));
         check(window.sectionTitle() == window.categoryLabel(0),
               QStringLiteral("with the category named above its rows: %1").arg(window.sectionTitle()));
         check(window.resultCount() >= 0, QStringLiteral("a category opens"));

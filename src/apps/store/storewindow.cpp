@@ -26,7 +26,9 @@ QLabel *text(const QString &content, int pixelSize, const QColor &colour,
     QPalette palette = label->palette();
     palette.setColor(QPalette::WindowText, colour);
     label->setPalette(palette);
-    label->setAlignment(Qt::AlignRight | Qt::AlignTop);
+    // Absolute: AlignRight mirrors to the visual left in a right-to-left layout,
+    // which put a row's detail line at the wrong end of its column.
+    label->setAlignment(Qt::AlignRight | Qt::AlignAbsolute | Qt::AlignTop);
     label->setWordWrap(false);
     return label;
 }
@@ -65,13 +67,17 @@ QScrollArea *rowScroller(QVBoxLayout **rows, const QString &fill)
 // The tab strip and the small buttons are the shell's fields: a light fill, one
 // border, a 5px corner. Selected is the pane's own grey, so the open section
 // reads as joined to what is under it.
+// Both states have the same box, so selecting a tab never shifts the other one
+// under the pointer: same padding, same border widths, and the selection shows
+// as a fill and an underline rather than as a change in size.
 QString tabStyle(bool on)
 {
     return on ? QStringLiteral("QPushButton { background: #f1f2f4; border: 1px solid #c2c6cb;"
-                               " border-bottom-color: #f1f2f4; border-radius: 5px;"
+                               " border-bottom: 2px solid #2c2f33; border-radius: 5px;"
                                " color: #2c2f33; padding: 4px 14px; }")
               : QStringLiteral("QPushButton { background: transparent; border: 1px solid transparent;"
-                               " color: #6f757d; padding: 4px 14px; }"
+                               " border-bottom: 2px solid transparent; color: #6f757d;"
+                               " padding: 4px 14px; }"
                                "QPushButton:hover { background: #e9ebee; border-radius: 5px; }");
 }
 
@@ -189,6 +195,10 @@ void StoreWindow::buildChrome()
     auto *tabLine = new QHBoxLayout(tabs);
     tabLine->setContentsMargins(tokens::panePaddingH, 6, tokens::panePaddingH, 6);
     tabLine->setSpacing(6);
+    // The order is fixed here, not inherited: a tab bar keeps its order and only
+    // moves the selection, and a strip whose order followed the selection would
+    // put the other tab under the pointer.
+    tabs->setLayoutDirection(Qt::RightToLeft);
 
     systemTab_ = new QPushButton(QStringLiteral("برامج النظام"));
     searchTab_ = new QPushButton(QStringLiteral("بحث في الحزم"));
@@ -199,6 +209,12 @@ void StoreWindow::buildChrome()
         tab->setStyleSheet(tabStyle(false));
         tabLine->addWidget(tab, 0);
     }
+    // One width for both, taken once: whatever the style adds for the selected
+    // state, neither tab can change size, so neither can move when the
+    // selection does.
+    const int tabWidth = qMax(systemTab_->sizeHint().width(), searchTab_->sizeHint().width());
+    systemTab_->setFixedWidth(tabWidth);
+    searchTab_->setFixedWidth(tabWidth);
     tabLine->addStretch(1);
     connect(systemTab_, &QPushButton::clicked, this, [this]() { showSection(Section::System); });
     connect(searchTab_, &QPushButton::clicked, this, [this]() { showSection(Section::Search); });
@@ -299,6 +315,42 @@ void StoreWindow::showSection(Section section)
     } else if (currentCategory_ < 0) {
         setStatus(QStringLiteral("اختار قسم، أو دوّر على حزمة."));
     }
+}
+
+bool StoreWindow::systemTabOnTheRight() const
+{
+    if (!systemTab_ || !searchTab_)
+        return false;
+    auto *self = const_cast<StoreWindow *>(this);
+    // Positions are only meaningful once the layouts have run, which a check
+    // that never shows the window has to ask for explicitly.
+    if (self->layout())
+        self->layout()->activate();
+    if (systemTab_->parentWidget() && systemTab_->parentWidget()->layout())
+        systemTab_->parentWidget()->layout()->activate();
+    return systemTab_->mapTo(self, QPoint(0, 0)).x()
+           > searchTab_->mapTo(self, QPoint(0, 0)).x();
+}
+
+QString StoreWindow::tabGeometryForCheck() const
+{
+    if (!systemTab_ || !searchTab_)
+        return QString();
+    auto *self = const_cast<StoreWindow *>(this);
+    if (self->layout())
+        self->layout()->activate();
+    if (systemTab_->parentWidget() && systemTab_->parentWidget()->layout())
+        systemTab_->parentWidget()->layout()->activate();
+    const QPoint s = systemTab_->mapTo(self, QPoint(0, 0));
+    const QPoint q = searchTab_->mapTo(self, QPoint(0, 0));
+    return QStringLiteral("system %1x%2@%3, search %4x%5@%6")
+        .arg(systemTab_->width()).arg(systemTab_->height()).arg(s.x())
+        .arg(searchTab_->width()).arg(searchTab_->height()).arg(q.x());
+}
+
+bool StoreWindow::tabWidthsMatch() const
+{
+    return systemTab_ && searchTab_ && systemTab_->width() == searchTab_->width();
 }
 
 QString StoreWindow::sectionTitle() const
@@ -511,13 +563,15 @@ void StoreWindow::renderRows(QVBoxLayout *into, const QVector<packages::Package>
         words->addWidget(text(list.at(i).name, tokens::fontRowLabel, tokens::rowLabel,
                               QFont::DemiBold));
         const bool installed = installedNames_.contains(list.at(i).name);
-        QStringList parts;
-        if (installed)
-            parts.append(QStringLiteral("متسطّبة"));
-        parts.append(ltr(list.at(i).fullVersion()));
+        // The state is the word a person is looking for, so it goes first, at
+        // the right where an Arabic line starts. apk's own metadata follows as
+        // one Latin run, so the bidi algorithm cannot push the Arabic to the end.
+        QString english = list.at(i).fullVersion();
         if (!list.at(i).description.isEmpty())
-            parts.append(ltr(list.at(i).description));
-        const QString detail = parts.join(QStringLiteral(" · "));
+            english += QStringLiteral(" · ") + list.at(i).description;
+        const QString detail = installed
+                                   ? QStringLiteral("متسطّبة · ") + ltr(english)
+                                   : ltr(english);
         words->addWidget(text(detail, tokens::fontRowDesc, tokens::rowDesc));
         line->addLayout(words, 1);
 
