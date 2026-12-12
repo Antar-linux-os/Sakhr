@@ -29,10 +29,10 @@ public:
     // Returns false and fills *error when the grab is not available here
     // (no X11, no DISPLAY, or another client already owns the key).
     //
-    // grabBareSuper is false in a session: the window manager owns the Windows
-    // key there (PLAN.md section 5), and taking it in the shell would stop
-    // Super+arrow from ever reaching the window manager. The shell still takes
-    // its own combos, which the window manager does not bind.
+    // grabBareSuper is true in a session: the start menu is the shell's, so the
+    // bare Windows key is the shell's too, and the window manager is configured
+    // not to bind it. If another client already holds the key, the grab reports
+    // a conflict and the shell keeps only its own combos.
     bool install(QString *error, bool grabBareSuper = true);
 
 signals:

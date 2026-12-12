@@ -543,9 +543,12 @@ int main(int argc, char *argv[])
         const QString platform = QGuiApplication::platformName();
         if (platform.startsWith(QLatin1String("xcb"))) {
             QString error;
-            // The session's window manager owns the Windows key; the shell only
-            // takes the combos it does not bind (src/core/superkeygrab.h).
-            if (superKey.install(&error, false)) {
+            // The shell owns the Windows key: the start menu is the shell's, so
+            // the key that opens it is the shell's. The session's window manager
+            // is configured not to bind it (data/openbox/rc.xml). If another
+            // client already holds the key, the grab reports a conflict and the
+            // shell keeps only its own combos (src/core/superkeygrab.h).
+            if (superKey.install(&error, true)) {
                 QObject::connect(&superKey, &SuperKeyGrab::superPressed, &app,
                                  [&runShortcut]() { runShortcut(QStringLiteral("win")); });
                 QObject::connect(&superKey, &SuperKeyGrab::shortcutTriggered, &app,
