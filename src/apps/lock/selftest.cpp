@@ -3,10 +3,14 @@
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QLineEdit>
+#include <QRect>
 #include <QScreen>
 #include <QThread>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 #include "lockwindow.h"
@@ -35,6 +39,48 @@ void settle(int milliseconds = 300)
         QCoreApplication::processEvents();
         QThread::msleep(10);
     }
+}
+
+// WCAG relative luminance, so that "legible" is a number and not an opinion.
+double luminance(const QColor &colour)
+{
+    const auto channel = [](double c) {
+        return c <= 0.03928 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * channel(colour.redF()) + 0.7152 * channel(colour.greenF())
+           + 0.0722 * channel(colour.blueF());
+}
+
+double contrast(const QColor &a, const QColor &b)
+{
+    const double la = luminance(a);
+    const double lb = luminance(b);
+    return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+}
+
+// What a person actually sees: the brightest ink inside a line, read off the
+// rendered screen, against the surface right beside it. A colour constant can be
+// right while the screen is wrong, so the check reads pixels.
+double inkContrast(QWidget *window, const QString &objectName)
+{
+    const QImage image = window->grab().toImage();
+    const QColor background = image.pixelColor(2, 2);
+    const QLabel *label = window->findChild<QLabel *>(objectName);
+    if (!label)
+        return 0.0;
+    const QRect area = label->geometry().intersected(image.rect());
+    QColor brightest = background;
+    double best = -1.0;
+    for (int y = area.top(); y <= area.bottom(); ++y)
+        for (int x = area.left(); x <= area.right(); ++x) {
+            const QColor pixel = image.pixelColor(x, y);
+            const double light = luminance(pixel);
+            if (light > best) {
+                best = light;
+                brightest = pixel;
+            }
+        }
+    return contrast(brightest, background);
 }
 
 } // namespace
@@ -103,6 +149,25 @@ int runSelfTest(const QString &workDir)
           QStringLiteral("and how many have failed, with no threat attached: %1")
               .arg(window.triesText()));
     check(auth.asked() == 1, QStringLiteral("the password reached the verifier once: %1").arg(auth.asked()));
+
+    // The refusal is the only feedback a wrong try gives, so it has to be the
+    // most legible thing on the screen after the title: brighter than the body
+    // text around it, and the count of tries a lower voice of the same message.
+    const double refusal = inkContrast(&window, QStringLiteral("statusLine"));
+    const double count = inkContrast(&window, QStringLiteral("triesLine"));
+    const double body = inkContrast(&window, QStringLiteral("promptLine"));
+    check(refusal >= 8.0,
+          QStringLiteral("the refusal is bright enough to read on a bad monitor: %1:1")
+              .arg(refusal, 0, 'f', 2));
+    check(refusal > body,
+          QStringLiteral("and brighter than the body text around it: %1:1 against %2:1")
+              .arg(refusal, 0, 'f', 2).arg(body, 0, 'f', 2));
+    check(count >= 6.0,
+          QStringLiteral("the count of failed tries stays readable at a lower weight: %1:1")
+              .arg(count, 0, 'f', 2));
+    check(refusal > count,
+          QStringLiteral("under the refusal, not over it: %1:1 against %2:1")
+              .arg(refusal, 0, 'f', 2).arg(count, 0, 'f', 2));
 
     // The right password: the only way out.
     window.tryPassword(QStringLiteral("سليم"));

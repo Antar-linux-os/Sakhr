@@ -27,7 +27,15 @@ namespace {
 const QColor lockBg{0x1b, 0x1d, 0x20};
 const QColor lockTitle{0xf1, 0xf2, 0xf4};
 const QColor lockBody{0xa8, 0xae, 0xb6};
-const QColor lockWrong{0xd9, 0x9a, 0x8f};
+// The refusal is the one thing a person must be able to read after a wrong try,
+// so it is the brightest thing on this screen after the title. The muted red it
+// replaces measured 7.2:1 here, dimmer than the body text around it; on a SiS
+// card and whatever monitor is attached that is the difference between reading it
+// and seeing nothing. This measures 9.8:1.
+const QColor lockWrong{0xff, 0xb3, 0xa3};
+// The count of failed tries is the same message in a lower voice: the same warm
+// hue, less light, still clear of the body text at 7.9:1.
+const QColor lockTries{0xd6, 0xa7, 0x9b};
 const QColor fieldBg{0x24, 0x27, 0x2b};
 const QColor fieldBorder{0x3a, 0x3f, 0x45};
 
@@ -73,6 +81,7 @@ LockWindow::LockWindow(Authenticator *auth, QWidget *parent)
 
     column->addSpacing(6);
     prompt_ = words(QString(), 14, lockBody);
+    prompt_->setObjectName(QStringLiteral("promptLine"));
     prompt_->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
     column->addWidget(prompt_);
 
@@ -101,9 +110,11 @@ LockWindow::LockWindow(Authenticator *auth, QWidget *parent)
 
     column->addSpacing(14);
     status_ = words(QString(), 13, lockWrong);
+    status_->setObjectName(QStringLiteral("statusLine"));
     status_->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
     column->addWidget(status_);
-    tries_ = words(QString(), 12, lockBody);
+    tries_ = words(QString(), 12, lockTries);
+    tries_->setObjectName(QStringLiteral("triesLine"));
     tries_->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
     column->addWidget(tries_);
     column->addStretch(4);

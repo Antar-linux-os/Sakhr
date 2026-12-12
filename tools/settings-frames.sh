@@ -26,7 +26,7 @@ rm -rf "$HOME_DIR"
 mkdir -p "$HOME_DIR/.config/sakhr"
 # The account page shows the name the shell would show. An Arabic name with two
 # words, so the frame shows the field the way a person here would see it.
-printf '[account]\nname=%s\n\n[panel]\npinned0=firefox\n' 'يحيي يحيي' \
+printf '[account]\nname=%s\n\n[panel]\npinned0=firefox\n' 'سالم عبد الله' \
     > "$HOME_DIR/.config/sakhr/settings.conf"
 trap 'rm -rf "$HOME_DIR"' EXIT
 
