@@ -88,4 +88,8 @@ install(FILES data/openbox/rc.xml
 
 # The wallpaper and the start button are one picture, and it is a file so it can
 # be swapped for another without rebuilding.
+# The keyboard options the session applies, in one place: the session script reads
+# this file and docs/shortcuts.md is generated from it, so the document cannot claim
+# a layout toggle the session does not switch on.
+install(FILES data/xkb-options DESTINATION ${CMAKE_INSTALL_DATADIR}/sakhr)
 install(FILES data/wallpaper.jpg data/logo.png DESTINATION ${CMAKE_INSTALL_DATADIR}/sakhr)

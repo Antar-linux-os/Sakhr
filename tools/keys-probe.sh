@@ -268,6 +268,9 @@ esac
 
 # 21-24: rows with no equivalent are skipped by name, not hidden.
 skip "win-tab" "no equivalent in this release (PLAN.md section 5)"
+for id in win-shift-s win-v win-p; do
+    skip "$id" "no equivalent in this release; named here so it is not silently missing"
+done
 # The application rows wait for our own applications (week 3).
 for id in app-clipboard app-delete app-shift-delete app-rename app-new-folder app-properties app-refresh app-find; do
     skip "$id" "belongs to the application; sakhr-files arrives in week 3"
