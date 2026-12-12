@@ -6,6 +6,7 @@
 #include <QLabel>
 #include <QScrollArea>
 #include <QProcess>
+#include <QPushButton>
 #include <QRegularExpression>
 
 #include <unistd.h>
@@ -208,6 +209,32 @@ int runSelfTest(const QString &root)
                   && window.confirmText(0).contains(QStringLiteral("هيتضيع")),
               QStringLiteral("the confirmation names the process and what is lost: %1")
                   .arg(window.confirmText(0)));
+        // Enter must mean «إلغاء». The card is built here, shown, and asked which
+        // button the keyboard would press.
+        QWidget *card = window.confirmCard(0);
+        card->show();
+        card->activateWindow();
+        QApplication::processEvents();
+        QApplication::processEvents();
+        QPushButton *go = nullptr;
+        QPushButton *cancel = nullptr;
+        for (QPushButton *button : card->findChildren<QPushButton *>()) {
+            if (button->text() == QStringLiteral("إنهاء"))
+                go = button;
+            if (button->text() == QStringLiteral("إلغاء"))
+                cancel = button;
+        }
+        check(cancel && cancel->isDefault() && !go->isDefault(),
+              QStringLiteral("إلغاء is the default button and إنهاء is not"));
+        check(cancel && card->focusWidget() == cancel,
+              QStringLiteral("and the keyboard lands on إلغاء when the card opens"));
+        check(go && cancel && go->styleSheet() != cancel->styleSheet(),
+              QStringLiteral("the two buttons do not look the same"));
+        check(window.confirmText(0).startsWith(QChar(0x200F) + window.rowText(0).split(QStringLiteral(" | ")).value(0)),
+              QStringLiteral("the facts line starts with the process name: %1")
+                  .arg(window.confirmText(0).split(QLatin1Char('\n')).value(0)));
+        card->deleteLater();
+
         check(window.confirmText(noMemoryRow).contains(QStringLiteral("مش معروف")),
               QStringLiteral("and says so when the memory is unknown: %1")
                   .arg(window.confirmText(noMemoryRow)));

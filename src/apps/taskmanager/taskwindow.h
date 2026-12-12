@@ -47,10 +47,11 @@ public:
     // Draw the confirmation over the rows without waiting on a modal loop, so a
     // frame can show the words a person is asked before a process ends.
     void previewConfirm(int index);
+    // The card the confirmation shows, built without waiting on a dialog.
+    QWidget *confirmCard(int index);
 
 private:
     void buildChrome();
-    QWidget *confirmCard(int index);
     void renderRows();
     void setStatus(const QString &text);
     void clearRows();

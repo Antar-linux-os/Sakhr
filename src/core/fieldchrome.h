@@ -22,6 +22,22 @@ inline QString buttonChrome()
         .arg(fieldHover.name(), fieldPressed.name());
 }
 
+// A button that ends something. The same shape as every other field, filled
+// dark instead of outlined, so a pair of choices does not read as two equal
+// ones. No red: this palette has never had one, and the weight is enough.
+inline QString destructiveButtonChrome()
+{
+    return QStringLiteral(
+               "QPushButton { background: %1; border: 1px solid %1; border-radius: %2px;"
+               " color: %3; }"
+               "QPushButton:hover { background: %4; border-color: %4; }"
+               "QPushButton:pressed { background: %5; border-color: %5; }")
+        .arg(rowLabel.name())
+        .arg(radiusField)
+        .arg(paneBg.name())
+        .arg(QColor(0x3a, 0x3e, 0x43).name(), QColor(0x20, 0x23, 0x26).name());
+}
+
 // An input: the same fill, border and radius, with the text colour the pane's
 // rows use so a typed value reads like a value.
 inline QString inputChrome()

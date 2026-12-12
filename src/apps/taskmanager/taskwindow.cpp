@@ -397,7 +397,15 @@ QWidget *TaskWindow::confirmCard(int index)
         button->setMinimumWidth(72);
         button->setStyleSheet(sakhr::pane::buttonChrome());
     }
-    go->setDefault(true);
+    go->setFont(theme::arabicFont(tokens::fontRowDesc, QFont::DemiBold));
+    go->setStyleSheet(sakhr::pane::destructiveButtonChrome());
+    // Enter is what a hand does without looking, so Enter must mean «إلغاء»:
+    // ending a process takes a deliberate move, not a stray keypress.
+    cancel->setDefault(true);
+    cancel->setFocus(Qt::OtherFocusReason);
+    // And again once the card is on screen: a focus set on a widget that is not
+    // shown yet is a wish, not a focus.
+    QTimer::singleShot(0, cancel, [cancel]() { cancel->setFocus(Qt::OtherFocusReason); });
     buttons->addStretch(1);
     buttons->addWidget(go);
     buttons->addWidget(cancel);
@@ -442,7 +450,7 @@ QString TaskWindow::confirmText(int index) const
     const processes::Process &process = rows_.at(index);
     // The facts sit on their own line, so a Latin process name never lands in
     // the middle of an Arabic sentence: name · pid · memory, then the sentence.
-    QString facts = process.name + QStringLiteral(" · رقم ")
+    QString facts = QString(QChar(0x200F)) + process.name + QStringLiteral(" · رقم ")
                     + arabic::digits(process.pid, settings_.arabicDigits());
     facts += process.rssBytes >= 0
                  ? QStringLiteral(" · شغالة على %1").arg(memoryText(process.rssBytes))
