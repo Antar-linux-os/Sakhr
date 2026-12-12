@@ -11,6 +11,23 @@
 # loses work. Values are the window tokens in docs/design-tokens.md: titlebar
 # #d9dbde, title #3a3d41, glyphs #a8adb3.
 #
+#
+# The glyphs are ink on the titlebar, so they are measured like any other ink. The
+# first version was #a8adb3 on #d9dbde, which is 1.63:1: the shapes existed in the
+# file and would not have existed on a screen. Measured now, against both titlebar
+# states, because the inactive window is exactly when someone hunts for the close
+# button:
+#
+#   active unpressed           5.95:1
+#   inactive unpressed         5.39:1
+#   active hover               7.16:1
+#   inactive hover             6.34:1
+#   active pressed             7.41:1
+#   inactive pressed           6.57:1
+#   close hover white on red   5.44:1
+# Every state a person uses is above 4.5:1. The disabled state stays light on
+# purpose: a control that is not available is not meant to be read.
+#
 # Grey palette, matching the shell: surface #1e1f21, border #34383d,
 # text #e6e6e6, muted #8d949b.
 
@@ -47,13 +64,13 @@ window.inactive.grip.bg.color: #cfd1d4
 
 window.active.button.unpressed.bg: flat solid
 window.active.button.unpressed.bg.color: #d9dbde
-window.active.button.unpressed.image.color: #a8adb3
+window.active.button.unpressed.image.color: #4b4f54
 window.active.button.hover.bg: flat solid
 window.active.button.hover.bg.color: #cfd3d8
-window.active.button.hover.image.color: #8d939a
+window.active.button.hover.image.color: #3a3e43
 window.active.button.pressed.bg: flat solid
 window.active.button.pressed.bg.color: #c2c6cb
-window.active.button.pressed.image.color: #7c828a
+window.active.button.pressed.image.color: #2f3338
 
 # The close button is the destructive one: its hover is the only red in the theme.
 window.active.button.close.hover.bg: flat solid
@@ -74,23 +91,23 @@ window.active.button.disabled.bg.color: #d9dbde
 window.active.button.disabled.image.color: #c2c6cb
 window.active.button.toggled.bg: flat solid
 window.active.button.toggled.bg.color: #d9dbde
-window.active.button.toggled.image.color: #a8adb3
+window.active.button.toggled.image.color: #4b4f54
 
 window.inactive.button.unpressed.bg: flat solid
 window.inactive.button.unpressed.bg.color: #cfd1d4
-window.inactive.button.unpressed.image.color: #b4b8bd
+window.inactive.button.unpressed.image.color: #4b4f54
 window.inactive.button.hover.bg: flat solid
 window.inactive.button.hover.bg.color: #c2c6cb
-window.inactive.button.hover.image.color: #9aa0a6
+window.inactive.button.hover.image.color: #3a3e43
 window.inactive.button.pressed.bg: flat solid
 window.inactive.button.pressed.bg.color: #b8bcc1
-window.inactive.button.pressed.image.color: #8d939a
+window.inactive.button.pressed.image.color: #2f3338
 window.inactive.button.disabled.bg: flat solid
 window.inactive.button.disabled.bg.color: #cfd1d4
 window.inactive.button.disabled.image.color: #b8bcc1
 window.inactive.button.toggled.bg: flat solid
 window.inactive.button.toggled.bg.color: #cfd1d4
-window.inactive.button.toggled.image.color: #b4b8bd
+window.inactive.button.toggled.image.color: #4b4f54
 
 menu.border.color: #34383d
 menu.items.bg: flat solid
