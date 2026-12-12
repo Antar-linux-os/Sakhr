@@ -22,6 +22,13 @@ jobs:
       - name: No app keeps its own copy of the pane tokens
         run: sh tools/no-copied-tokens.sh
 
+      # The same rule pointed at the config: a switch that writes a key nothing
+      # reads is a control that lies. Known-unread keys are listed in the script
+      # with who is making them real, and it fails if one of those gains a reader
+      # without the list being cleaned up.
+      - name: Every setting the window writes is read outside it
+        run: sh tools/every-key-has-a-reader.sh
+
       - name: Install Qt6 and the toolchain
         run: |
           # The runner image ships a Microsoft apt source that has started

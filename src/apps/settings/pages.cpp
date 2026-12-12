@@ -899,8 +899,13 @@ AccountPage::AccountPage(SettingsStore *store, QWidget *parent)
     name_->setText(stored.isEmpty() ? facts.fullName : stored);
     name_->setPlaceholderText(facts.fullName.isEmpty() ? QStringLiteral("اكتب اسمك")
                                                        : facts.fullName);
-    name_->setToolTip(QStringLiteral("الاسم اللي بيظهر في القشرة"));
-    addRow(QStringLiteral("الاسم"), QStringLiteral("زي ما يظهر في القشرة"), name_);
+    // The name is stored and nothing shows it yet: there is no lock screen and
+    // the start menu's greeting does not read it. A field that takes a name and
+    // puts it nowhere teaches a person that the window does not work, so it is
+    // off until there is something to show it in.
+    name_->setEnabled(false);
+    name_->setToolTip(QStringLiteral("مفيش مكان بيظهر فيه الاسم لسه"));
+    addRow(QStringLiteral("الاسم"), QStringLiteral("لسه مش بيتعرض في حاجة"), name_);
     connect(name_, &QLineEdit::editingFinished, this, [this]() { setNameText(name_->text()); });
 
     addDivider();
@@ -924,7 +929,8 @@ AccountPage::AccountPage(SettingsStore *store, QWidget *parent)
            QStringLiteral("محتاج إعداد مدير الدخول، لسه مش مبني"), nullptr);
 
     column_->addStretch(1);
-    addNote(QStringLiteral("مفيش حساب سحابي ومفيش مزامنة."));
+    addNote(QStringLiteral("الاسم هيتفعّل لما شاشة القفل تبقى موجودة، لأنها أول حاجة هتعرضه. "
+                           "مفيش حساب سحابي ومفيش مزامنة."));
 }
 
 QString AccountPage::nameText() const
