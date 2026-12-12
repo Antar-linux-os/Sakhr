@@ -29,6 +29,9 @@ jobs:
       - name: Every setting the window writes is read outside it
         run: sh tools/every-key-has-a-reader.sh
 
+      - name: One owner per Super key
+        run: sh tools/one-owner-per-key.sh
+
       - name: Install Qt6 and the toolchain
         run: |
           # The runner image ships a Microsoft apt source that has started
