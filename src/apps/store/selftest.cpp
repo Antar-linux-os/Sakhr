@@ -10,7 +10,10 @@
 #include <cstdio>
 
 #include "categories.h"
+#include <QLabel>
+
 #include "storewindow.h"
+#include "ui/ink.h"
 #include "core/packages.h"
 
 namespace sakhr::store {
@@ -239,6 +242,21 @@ exec "$@"
         // The no-apk check above left PATH pointing nowhere, so the stand-in
         // gets the standard directories back with it.
         qputenv("PATH", bin.toUtf8() + ":/usr/local/bin:/usr/bin:/bin");
+        // A row's label sits at the physical right of its column. Qt mirrors
+        // AlignRight to the visual left in a right-to-left layout, and the row
+        // then reads from the wrong end; this renders the store's own label and
+        // looks at the pixels.
+        {
+            QLabel *label = makeRowLabel(QStringLiteral("صخر"));
+            label->setLayoutDirection(Qt::RightToLeft);
+            label->resize(240, 24);
+            const QRect ink = sakhr::ui::inkBounds(label);
+            check(ink.width() > 0 && ink.left() > 120 && ink.right() >= 232,
+                  QStringLiteral("the row's label hugs the physical right (%1,%2)")
+                      .arg(ink.left()).arg(ink.right()));
+            delete label;
+        }
+
         StoreWindow window;
         window.show();
         QApplication::processEvents();

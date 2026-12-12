@@ -14,6 +14,7 @@
 #include "categories.h"
 #include "core/fieldchrome.h"
 #include "core/theme.h"
+#include "ui/alignment.h"
 #include "tokens.h"
 
 namespace sakhr::store {
@@ -27,9 +28,7 @@ QLabel *text(const QString &content, int pixelSize, const QColor &colour,
     QPalette palette = label->palette();
     palette.setColor(QPalette::WindowText, colour);
     label->setPalette(palette);
-    // Absolute: AlignRight mirrors to the visual left in a right-to-left layout,
-    // which put a row's detail line at the wrong end of its column.
-    label->setAlignment(Qt::AlignRight | Qt::AlignAbsolute | Qt::AlignTop);
+    label->setAlignment(sakhr::ui::rightTop());
     label->setWordWrap(false);
     return label;
 }
@@ -121,6 +120,11 @@ QString summaryFor(const packages::Package &package, const QString &sizeText,
 }
 
 } // namespace
+
+QLabel *makeRowLabel(const QString &content)
+{
+    return text(content, tokens::fontRowLabel, tokens::rowLabel, QFont::DemiBold);
+}
 
 // apk answers in its own words, and those words are not a sentence a person
 // should have to read. The common ones get a plain line; anything else keeps

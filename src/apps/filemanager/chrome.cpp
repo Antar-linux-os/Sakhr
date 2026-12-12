@@ -1,5 +1,7 @@
 #include "chrome.h"
 
+#include "ui/alignment.h"
+
 #include <QAction>
 #include <QApplication>
 #include <QFontMetrics>
@@ -138,6 +140,7 @@ void TitleBar::paintEvent(QPaintEvent *)
     painter.setPen(tokens::titlebarTitle);
     const QRect textRect(tokens::titlebarPadding, 0, width() - 2 * tokens::titlebarPadding,
                          height());
+    painter.setLayoutDirection(Qt::LeftToRight);
     painter.drawText(textRect, Qt::AlignRight | Qt::AlignVCenter, title_);
 }
 
@@ -222,12 +225,12 @@ NavigationBar::NavigationBar(QWidget *parent)
     path_ = new QLineEdit(this);
     path_->setFixedHeight(tokens::pathFieldHeight);
     path_->setObjectName(QStringLiteral("pathField"));
-    path_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    path_->setAlignment(sakhr::ui::rightMiddle());
 
     search_ = new QLineEdit(this);
     search_->setFixedSize(tokens::searchFieldWidth, tokens::pathFieldHeight);
     search_->setObjectName(QStringLiteral("searchField"));
-    search_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    search_->setAlignment(sakhr::ui::rightMiddle());
     search_->setPlaceholderText(QStringLiteral("بحث"));
     QPalette searchPalette = search_->palette();
     searchPalette.setColor(QPalette::PlaceholderText, tokens::fieldPlaceholder);
@@ -595,7 +598,8 @@ void Sidebar::paintEvent(QPaintEvent *)
                 row.top + tokens::sidebarHeadingPaddingTop,
                 width() - 2 * (tokens::sidebarPaddingH + tokens::sidebarHeadingPaddingH),
                 row.height - tokens::sidebarHeadingPaddingTop - tokens::sidebarHeadingPaddingBottom);
-            painter.drawText(textRect, Qt::AlignRight | Qt::AlignVCenter, row.label);
+            painter.setLayoutDirection(Qt::LeftToRight);
+        painter.drawText(textRect, Qt::AlignRight | Qt::AlignVCenter, row.label);
             continue;
         }
 
@@ -630,6 +634,7 @@ void Sidebar::paintEvent(QPaintEvent *)
         const qreal textRight = iconBox.left() - tokens::sidebarItemGap;
         const QRectF textRect(item.left() + tokens::sidebarItemPadding, item.top(),
                               textRight - item.left() - tokens::sidebarItemPadding, item.height());
+        painter.setLayoutDirection(Qt::LeftToRight);
         painter.drawText(textRect, Qt::AlignRight | Qt::AlignVCenter, row.label);
     }
 }

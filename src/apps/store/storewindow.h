@@ -21,6 +21,10 @@ namespace sakhr::store {
 // would show.
 QString plainApkError(const QString &error);
 
+// The label the store's rows are built from, so the check renders the same
+// widget the window shows rather than a copy of it.
+QLabel *makeRowLabel(const QString &content);
+
 // المتجر: a thin window over apk, wearing the shell's frame and the Settings
 // app's sidebar and rows.
 //
