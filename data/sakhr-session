@@ -30,7 +30,24 @@ fi
 case "$SAKHR_COMPOSITOR" in
     openbox)
         sakhr-shell &
-        exec openbox --config-file "$SAKHR_DATA/session/openbox-rc.xml"
+        # The caption order follows the language, because it is a fact about how the person
+        # reads, not a constant: Windows in Arabic mirrors its buttons to the left edge with
+        # close outermost, and Windows in English puts close at the right edge. The language
+        # is chosen per install since the display manager reads one file for it, so this is
+        # the second fact that varies and it is decided in the same place - here, from the
+        # language the session already has, into a copy openbox is started with.
+        case "${LANG%%.*}" in
+            ar|ar_*) layout=CMNL ;;
+            *) layout=NMCL ;;
+        esac
+        rc="$SAKHR_DATA/session/openbox-rc.xml"
+        if [ -w "${XDG_RUNTIME_DIR:-/tmp}" ] && [ -r "$rc" ]; then
+            sed "s|<titleLayout>[^<]*</titleLayout>|<titleLayout>$layout</titleLayout>|" \
+                "$rc" > "${XDG_RUNTIME_DIR:-/tmp}/openbox-rc.xml" 2>/dev/null &&
+                rc="${XDG_RUNTIME_DIR:-/tmp}/openbox-rc.xml"
+        fi
+        echo "sakhr-session: caption layout=$layout from LANG=${LANG:-unset}" >&2
+        exec openbox --config-file "$rc"
         ;;
     labwc)
         exec labwc -c "$SAKHR_DATA/session/labwc"
