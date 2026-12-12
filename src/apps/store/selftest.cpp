@@ -213,7 +213,8 @@ exit 0
               QStringLiteral("the row says مش معروف where تسطيب would sit: %1")
                   .arg(window.rowActionText(0)));
         check(!window.rowActionEnabled(0),
-              QStringLiteral("and the button does not offer to install what it cannot see"));
+              QStringLiteral("and there is nothing to press: no button offers to install what "
+                             "it cannot see"));
         check(!window.rowText(0).contains(QStringLiteral("متسطّبة")),
               QStringLiteral("nor does the row claim it is installed: %1").arg(window.rowText(0)));
 

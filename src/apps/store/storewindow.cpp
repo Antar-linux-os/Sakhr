@@ -629,34 +629,28 @@ void StoreWindow::renderRows(QVBoxLayout *into, const QVector<packages::Package>
         words->addWidget(text(detail, tokens::fontRowDesc, tokens::rowDesc));
         line->addLayout(words, 1);
 
-        auto *action = new QPushButton(rowActionText(i));
-        action->setFont(theme::arabicFont(tokens::fontRowDesc));
-        action->setEnabled(rowActionEnabled(i));
-        action->setCursor(known ? Qt::PointingHandCursor : Qt::ArrowCursor);
         if (!known) {
-            // A disabled control dims its own text, and on the screens this distro
-            // is built for that grey reads as an empty button rather than as a
-            // state. The chrome and the arrow cursor carry "you cannot press
-            // this"; the words stay legible at a glance, so the disabled text
-            // colour is the row's own ink rather than the platform's grey.
-            action->setStyleSheet(
-                QStringLiteral("QPushButton:disabled { background: %1; border: 1px solid %2;"
-                               " border-radius: %3px; padding: 4px 14px; }")
-                    .arg(sakhr::pane::noteBg.name(), sakhr::pane::fieldBorder.name())
-                    .arg(sakhr::pane::radiusField));
-            QPalette palette = action->palette();
-            palette.setColor(QPalette::Disabled, QPalette::ButtonText, sakhr::pane::rowLabel);
-            palette.setColor(QPalette::Disabled, QPalette::WindowText, sakhr::pane::rowLabel);
-            action->setPalette(palette);
+            // Not a button. A control that cannot be pressed and looks like one is
+            // a control people press: the cursor only exists after somebody has
+            // already decided to try. The state is the three words where the
+            // button would be, in the row's own ink, with no face and no border.
+            line->addWidget(text(QStringLiteral("مش معروف"), tokens::fontRowDesc,
+                                 tokens::rowLabel),
+                            0, Qt::AlignVCenter);
+        } else {
+            auto *action = new QPushButton(installed ? QStringLiteral("شيل")
+                                                     : QStringLiteral("تسطيب"));
+            action->setFont(theme::arabicFont(tokens::fontRowDesc));
+            action->setCursor(Qt::PointingHandCursor);
+            action->setStyleSheet(sakhr::pane::buttonChrome());
+            line->addWidget(action, 0, Qt::AlignVCenter);
+            connect(action, &QPushButton::clicked, this, [this, i, installed]() {
+                if (installed)
+                    removeRow(i);
+                else
+                    installRow(i);
+            });
         }
-        action->setStyleSheet(sakhr::pane::buttonChrome());
-        line->addWidget(action, 0, Qt::AlignVCenter);
-        connect(action, &QPushButton::clicked, this, [this, i, installed]() {
-            if (installed)
-                removeRow(i);
-            else
-                installRow(i);
-        });
 
         into->insertWidget(into->count() - 1, row);
         if (i + 1 < list.size())
