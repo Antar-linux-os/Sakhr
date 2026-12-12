@@ -79,12 +79,12 @@ window.active.button.close.hover.image.color: #ffffff
 window.active.button.close.pressed.bg: flat solid
 window.active.button.close.pressed.bg.color: #a5281b
 window.active.button.close.pressed.image.color: #ffffff
-window.active.icon.bg: flat solid
-window.active.icon.bg.color: #d9dbde
-window.active.icon.color: #d9dbde
-window.inactive.icon.bg: flat solid
-window.inactive.icon.bg.color: #cfd1d4
-window.inactive.icon.color: #cfd1d4
+# No application icon in the title bar. These six lines asked for one and asked for it in the
+# bar's own colour, which is a way of saying invisible; what arrived instead was the application's
+# own icon bitmap, a dark tile with a light chevron, drawn at the start of the bar over the place
+# the minimise button draws its five-pixel line. The line was there all along and the icon was
+# painted on top of it: the bar showed an icon, a box and a cross, and every reading called the
+# missing button a missing glyph. A theme that wants no icon says nothing about it.
 
 window.active.button.disabled.bg: flat solid
 window.active.button.disabled.bg.color: #d9dbde
