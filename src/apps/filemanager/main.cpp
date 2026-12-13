@@ -17,7 +17,6 @@
 
 #include "chrome.h"
 #include "core/assets.h"
-#include "core/settingsstore.h"
 #include "core/theme.h"
 #include "filemanagerwindow.h"
 #include "iconview.h"
@@ -345,8 +344,16 @@ int main(int argc, char *argv[])
     // them from another process. The window watches the file and repaints, so a
     // colour chosen there lands here without closing and reopening the window:
     // the token table is a set of references, so a repaint is the whole change.
+    // The path is built here rather than through SettingsStore: including that
+    // header in this file fails to compile ("'signals' does not name a type"),
+    // because something in the libfm-qt headers this file pulls in leaves the Qt
+    // keyword macros unusable. The path is the one SettingsStore::configFilePath
+    // returns, and the theme reads the file itself.
+    const QString configPath =
+        QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+        + QStringLiteral("/sakhr/settings.conf");
     QFileSystemWatcher themeWatch;
-    themeWatch.addPath(sakhr::SettingsStore::configFilePath());
+    themeWatch.addPath(configPath);
     QObject::connect(&themeWatch, &QFileSystemWatcher::fileChanged, &window,
                      [&themeWatch, &window](const QString &path) {
                          sakhr::theme::applyAppearanceFromSettings();
