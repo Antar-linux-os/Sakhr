@@ -9,6 +9,8 @@
 #include <QStringConverter>
 #include <QTextStream>
 
+#include "core/theme.h"
+
 namespace sakhr {
 namespace {
 
@@ -329,9 +331,27 @@ LaunchResult Launcher::start(const LaunchResult &resolved)
         return result;
     }
 
+    // The environment the child gets. A KDE application - konsole is the one on
+    // this desktop - draws its toolbar and menu bar from a palette it reads
+    // itself, so it needs to be told which plugin reads ~/.config/kdeglobals;
+    // without that it takes Qt's built-in light palette and stays light inside a
+    // dark window. Only in the dark mode: a light session keeps exactly the
+    // environment it had before this existed, so nothing about it moves.
+    QProcess proc;
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    if (theme::darkMode())
+        env.insert(QStringLiteral("QT_QPA_PLATFORMTHEME"), QStringLiteral("KDE"));
+    else
+        env.remove(QStringLiteral("QT_QPA_PLATFORMTHEME"));
+    proc.setProcessEnvironment(env);
+    proc.setProgram(result.program);
+    proc.setArguments(result.arguments);
+    proc.setWorkingDirectory(QDir::homePath());
+
     // Detached: the application outlives the shell and is not its child, so
     // closing the shell never takes the applications down with it.
-    if (!QProcess::startDetached(result.program, result.arguments, QDir::homePath())) {
+    qint64 childPid = 0;
+    if (!proc.startDetached(&childPid)) {
         result.ok = false;
         result.error = QStringLiteral("could not start %1").arg(result.program);
         qWarning("sakhr-shell: launch failed: %s", qUtf8Printable(result.error));

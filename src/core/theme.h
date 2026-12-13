@@ -97,6 +97,11 @@ bool darkMode();
 // openbox's own config file and asks it to reconfigure; with no openbox (the
 // Wayland session) it does nothing.
 void applyOpenboxTheme(bool dark);
+
+// Names the KDE colour scheme for the mode in ~/.config/kdeglobals. It is the
+// half of the switch that reaches the applications that draw their own chrome;
+// the frame is the other half. See launcher.cpp for how a child is told to read it.
+void applyKdeScheme(bool dark);
 // Whether the desktop's picture is light. The tiles' labels and their box are
 // drawn for a dark wallpaper (the emblem is black); on a light picture that text
 // is invisible, so the same values flip to dark ink and a faint dark box. The

@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFile>
 #include <QProcess>
+#include <QStandardPaths>
 #include <QTextStream>
 #include <QColor>
 #include <QByteArray>
@@ -378,6 +379,67 @@ void applyAppearance(bool dark, const QString &accentHex)
     ui::tokens::sidebarItemSelectedFg = accentText(g_accent);
 
     applyOpenboxTheme(dark);
+    applyKdeScheme(dark);
+}
+
+// A KDE application draws its own chrome. konsole's toolbar, menu bar and dialogs
+// are painted from a palette the application reads itself, not from the window
+// manager's decoration, so the dark switch stopped at the frame: a dark title bar
+// sat over a light toolbar, which reads as unfinished. The palette is named in
+// ~/.config/kdeglobals, and the plugin that reads it is named for the child
+// process in launcher.cpp - only when the mode is dark, so a light session is
+// exactly the session it was before this existed.
+void applyKdeScheme(bool dark)
+{
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+    if (dir.isEmpty())
+        return;
+    QDir().mkpath(dir);
+    const QString path = dir + QStringLiteral("/kdeglobals");
+    const QString wanted = dark ? QStringLiteral("SakhrDark") : QStringLiteral("SakhrLight");
+
+    QStringList lines;
+    QFile in(path);
+    if (in.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        lines = QString::fromUtf8(in.readAll()).split(QLatin1Char('\n'));
+        in.close();
+    }
+
+    // Only the one line is touched: the file is shared with anything else that
+    // writes it, and a whole-file rewrite would drop what is not ours.
+    int section = -1;
+    int keyLine = -1;
+    for (int i = 0; i < lines.size(); ++i) {
+        const QString line = lines.at(i).trimmed();
+        if (line.startsWith(QLatin1Char('[')) && line.endsWith(QLatin1Char(']'))) {
+            section = (line == QLatin1String("[General]")) ? i : -1;
+            continue;
+        }
+        if (section >= 0 && line.startsWith(QLatin1String("ColorScheme="))) {
+            keyLine = i;
+            break;
+        }
+    }
+
+    if (keyLine >= 0) {
+        if (lines.at(keyLine).trimmed() == QLatin1String("ColorScheme=") + wanted)
+            return;
+        lines[keyLine] = QStringLiteral("ColorScheme=") + wanted;
+    } else if (section >= 0) {
+        lines.insert(section + 1, QStringLiteral("ColorScheme=") + wanted);
+    } else {
+        if (!lines.isEmpty() && !lines.last().trimmed().isEmpty())
+            lines.append(QString());
+        lines.append(QStringLiteral("[General]"));
+        lines.append(QStringLiteral("ColorScheme=") + wanted);
+        lines.append(QString());
+    }
+
+    QFile out(path);
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
+        return;
+    QTextStream stream(&out);
+    stream << lines.join(QLatin1Char('\n'));
 }
 
 void applyOpenboxTheme(bool dark)
