@@ -1,6 +1,10 @@
 #include "core/theme.h"
 
 #include <QApplication>
+#include <QDir>
+#include <QFile>
+#include <QProcess>
+#include <QTextStream>
 #include <QColor>
 #include <QByteArray>
 #include <QFont>
@@ -372,6 +376,64 @@ void applyAppearance(bool dark, const QString &accentHex)
     g_accent = chosen.isValid() ? chosen : defaultAccent();
     ui::tokens::sidebarItemSelectedBg = g_accent;
     ui::tokens::sidebarItemSelectedFg = accentText(g_accent);
+
+    applyOpenboxTheme(dark);
+}
+
+void applyOpenboxTheme(bool dark)
+{
+    // The running window manager's own config file, from its own command line:
+    // the session writes it to a runtime path, and a copy typed here would be a
+    // file openbox never reads (the mistake that cost a walk on 12 December).
+    QString configFile;
+    const QDir proc(QStringLiteral("/proc"));
+    for (const QString &entry : proc.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        QFile cmdline(proc.filePath(entry) + QStringLiteral("/cmdline"));
+        if (!cmdline.open(QIODevice::ReadOnly))
+            continue;
+        const QList<QByteArray> parts = cmdline.readAll().split('\0');
+        if (parts.isEmpty() || !parts.first().endsWith("openbox"))
+            continue;
+        for (int i = 1; i < parts.size(); ++i) {
+            if (parts.at(i) == "--config-file" && i + 1 < parts.size())
+                configFile = QString::fromLocal8Bit(parts.at(i + 1));
+        }
+        break;
+    }
+    if (configFile.isEmpty())
+        return; // the Wayland session: labwc reads the theme itself
+
+    QFile file(configFile);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return;
+    QString text = QString::fromUtf8(file.readAll());
+    file.close();
+
+    const QString wanted = dark ? QStringLiteral("SakhrDark") : QStringLiteral("Sakhr");
+    // The first <name> inside <theme> is the decoration theme. Nothing else in the
+    // file uses that element name.
+    const int themeAt = text.indexOf(QStringLiteral("<theme>"));
+    if (themeAt < 0)
+        return;
+    const int nameAt = text.indexOf(QStringLiteral("<name>"), themeAt);
+    if (nameAt < 0)
+        return;
+    const int nameEnd = text.indexOf(QStringLiteral("</name>"), nameAt);
+    if (nameEnd < 0)
+        return;
+    const QString current = text.mid(nameAt + 6, nameEnd - nameAt - 6);
+    if (current == wanted)
+        return;
+
+    text.replace(nameAt, nameEnd - nameAt + 7, QStringLiteral("<name>%1</name>").arg(wanted));
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
+        return;
+    QTextStream out(&file);
+    out << text;
+    file.close();
+
+    // openbox re-reads its configuration on this signal.
+    QProcess::startDetached(QStringLiteral("openbox"), {QStringLiteral("--reconfigure")});
 }
 
 void applyAppearanceFromSettings()

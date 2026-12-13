@@ -91,6 +91,12 @@ void applyAppearance(bool dark, const QString &accentHex);
 // draws a surface calls this once, before it builds a widget.
 void applyAppearanceFromSettings();
 bool darkMode();
+// The window manager draws the frame of every window that is not ours, so the
+// decoration has to change with the mode or a dark desktop gets a light frame
+// around every program it starts. This rewrites the theme name in the running
+// openbox's own config file and asks it to reconfigure; with no openbox (the
+// Wayland session) it does nothing.
+void applyOpenboxTheme(bool dark);
 // Whether the desktop's picture is light. The tiles' labels and their box are
 // drawn for a dark wallpaper (the emblem is black); on a light picture that text
 // is invisible, so the same values flip to dark ink and a faint dark box. The
