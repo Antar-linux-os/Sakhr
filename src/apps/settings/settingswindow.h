@@ -21,6 +21,7 @@ namespace sakhr::settings {
 class AboutPage;
 class AccountPage;
 class AppearancePage;
+class ColoursPage;
 class GeneralPage;
 class NetworkPage;
 class PanelPage;
@@ -75,6 +76,8 @@ public:
     explicit SettingsWindow(QWidget *parent = nullptr);
 
     void showCategory(int index);
+    // Rebuilds the page stack in the current theme. See the constructor.
+    void rebuildPages();
     int categoryCount() const;
     QString categoryLabel(int index) const;
     QString pageTitle() const;
@@ -87,6 +90,7 @@ public:
     // so what they see is what the panel would see.
     sakhr::SettingsStore *store() const { return store_; }
     AppearancePage *appearancePage() const { return appearance_; }
+    ColoursPage *coloursPage() const { return colours_; }
     GeneralPage *generalPage() const { return general_; }
     AboutPage *aboutPage() const { return about_; }
     ScreenPage *screenPage() const { return screen_; }
@@ -101,6 +105,7 @@ private:
     CategoryList *categories_ = nullptr;
     QStackedWidget *pages_ = nullptr;
     AppearancePage *appearance_ = nullptr;
+    ColoursPage *colours_ = nullptr;
     GeneralPage *general_ = nullptr;
     AboutPage *about_ = nullptr;
     ScreenPage *screen_ = nullptr;

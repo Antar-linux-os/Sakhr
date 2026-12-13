@@ -7,6 +7,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QProcess>
 #include <QClipboard>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -233,7 +234,16 @@ void FileManagerWindow::buildChrome()
     });
 
     connect(sidebar_, &Sidebar::placeActivated, this,
-            [this](const QString &path) { browseTo(pathFromString(path)); });
+            [this](const QString &path) {
+                if (path == QLatin1String("trash:")) {
+                    // The same window the desktop tile opens, so there is one
+                    // trash in the system and not a second, weaker one here.
+                    if (!QProcess::startDetached(QStringLiteral("sakhr-trash"), {}))
+                        qWarning("sakhr-filemanager: could not start sakhr-trash");
+                    return;
+                }
+                browseTo(pathFromString(path));
+            });
     connect(sidebar_, &Sidebar::deviceActivated, this, &FileManagerWindow::mountDevice);
 }
 

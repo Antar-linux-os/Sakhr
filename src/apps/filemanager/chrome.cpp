@@ -438,6 +438,11 @@ Sidebar::Sidebar(QWidget *parent)
         {QStringLiteral("الصور"), Glyph::Image, placePath(QStandardPaths::PicturesLocation)},
         {QStringLiteral("الموسيقى"), Glyph::Music, placePath(QStandardPaths::MusicLocation)},
         {QStringLiteral("الفيديو"), Glyph::Video, placePath(QStandardPaths::MoviesLocation)},
+        // Not a folder: the trash has no useful view of its own (the files in
+        // ~/.local/share/Trash/files have lost their names' meaning without the
+        // .trashinfo beside them), so this row opens the window that owns it.
+        // The path is the marker the window reads.
+        {QStringLiteral("سلة المهملات"), Glyph::Trash, QStringLiteral("trash:")},
     };
     devices_.append({QStringLiteral("القرص المحلي"), QStringLiteral("/")});
     layoutRows();

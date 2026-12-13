@@ -2,7 +2,13 @@
 
 #include "ui/alignment.h"
 
+#include <QAbstractButton>
+#include <QButtonGroup>
+#include <QPair>
+#include <QVector>
+#include <QColorDialog>
 #include <QComboBox>
+#include <QFileDialog>
 #include <QDir>
 #include <QFile>
 #include <QPainterPath>
@@ -230,6 +236,189 @@ QString AppearancePage::animationState() const
 void AppearancePage::syncState()
 {
     animationState_->setText(animationState());
+}
+
+
+// ---- ColoursPage ------------------------------------------------------------
+
+ColoursPage::ColoursPage(SettingsStore *store, QWidget *parent)
+    : SettingsPage(QStringLiteral("الألوان والخلفية"),
+                   QStringLiteral("الوضع ولون التمييز وصورة الخلفية"), parent)
+    , store_(store)
+{
+    addDivider();
+
+    // ---- الوضع الداكن -------------------------------------------------------
+    // Windows 10 puts "Choose your default app mode" here, with Light and Dark
+    // as the two answers, and the light one is what it starts on. The switch is
+    // the same control the rest of this page uses, so the page reads as one
+    // hand.
+    dark_ = new ToggleSwitch(this);
+    darkState_ = text(QString(), tokens::fontToggleState, tokens::toggleState);
+    darkState_->setWordWrap(false);
+    addRow(QStringLiteral("الوضع الداكن"),
+           QStringLiteral("نوافذ رمادية غامقة بدل الفاتحة"), nullptr);
+    auto *darkLine = new QHBoxLayout();
+    darkLine->setContentsMargins(0, 0, 0, tokens::rowPaddingV);
+    darkLine->setSpacing(tokens::toggleGap);
+    darkLine->addWidget(dark_, 0, Qt::AlignVCenter);
+    darkLine->addWidget(darkState_, 0, Qt::AlignVCenter);
+    darkLine->addStretch(1);
+    column_->addLayout(darkLine);
+
+    addDivider();
+
+    // ---- لون التمييز --------------------------------------------------------
+    // Eight colours and a way to any other. The first is the edition's own
+    // selection blue, so "no choice" and "the blue" are the same pixel.
+    auto *accents = new QWidget(this);
+    auto *accentLine = new QHBoxLayout(accents);
+    accentLine->setContentsMargins(0, 0, 0, tokens::rowPaddingV);
+    accentLine->setSpacing(6);
+    accentGroup_ = new QButtonGroup(accents);
+    accentGroup_->setExclusive(true);
+    const QVector<QPair<QColor, QString>> palette = {
+        {theme::defaultAccent(), QStringLiteral("أزرق")},
+        {QColor(0x10, 0x7c, 0x10), QStringLiteral("أخضر")},
+        {QColor(0x00, 0xb7, 0xc3), QStringLiteral("فيروزي")},
+        {QColor(0xc2, 0x39, 0xb3), QStringLiteral("بنفسجي")},
+        {QColor(0xe8, 0x11, 0x23), QStringLiteral("أحمر")},
+        {QColor(0xff, 0x8c, 0x00), QStringLiteral("برتقالي")},
+        {QColor(0x76, 0x76, 0x76), QStringLiteral("رمادي")},
+        {QColor(0x4c, 0x4a, 0x48), QStringLiteral("فحمي")},
+    };
+    const QColor chosen = store_ ? QColor(store_->accentColor()) : QColor();
+    for (const auto &entry : palette) {
+        auto *swatch = new QPushButton(accents);
+        swatch->setFixedSize(24, 24);
+        swatch->setCheckable(true);
+        swatch->setCursor(Qt::PointingHandCursor);
+        swatch->setToolTip(entry.second);
+        swatch->setAccessibleName(entry.second);
+        swatch->setStyleSheet(QStringLiteral(
+                                  "QPushButton { background: %1; border: 1px solid %2;"
+                                  " border-radius: 12px; }"
+                                  "QPushButton:checked { border: 3px solid %3; }")
+                                  .arg(entry.first.name(), tokens::fieldBorder.name(),
+                                       tokens::winText.name()));
+        swatch->setProperty("accent", entry.first.name());
+        accentGroup_->addButton(swatch);
+        if (!chosen.isValid() ? entry.first == theme::defaultAccent()
+                              : entry.first.name() == chosen.name())
+            swatch->setChecked(true);
+        accentLine->addWidget(swatch);
+    }
+    auto *custom = new QPushButton(QStringLiteral("لون آخر…"), accents);
+    custom->setFont(theme::arabicFont(tokens::fontRowLabel));
+    custom->setCursor(Qt::PointingHandCursor);
+    accentLine->addWidget(custom);
+    accentLine->addStretch(1);
+    addWideRow(QStringLiteral("لون التمييز"),
+               QStringLiteral("الصف المحدد والأزرار في الشريط والقوائم"), accents);
+
+    addDivider();
+
+    // ---- الخلفية ------------------------------------------------------------
+    // The person's own picture, used where it is: nothing is copied, so moving
+    // the file is the only way to break it, and the window then says which file
+    // it cannot read instead of showing a black screen.
+    auto *wallpapers = new QWidget(this);
+    auto *wallpaperLine = new QHBoxLayout(wallpapers);
+    wallpaperLine->setContentsMargins(0, 0, 0, tokens::rowPaddingV);
+    wallpaperLine->setSpacing(6);
+    wallpaperValue_ = text(QString(), tokens::fontRowLabel, tokens::rowLabel);
+    wallpaperLine->addWidget(wallpaperValue_, 0, Qt::AlignVCenter);
+    auto *pick = new QPushButton(QStringLiteral("اختيار صورة…"), wallpapers);
+    pick->setFont(theme::arabicFont(tokens::fontRowLabel));
+    pick->setCursor(Qt::PointingHandCursor);
+    auto *reset = new QPushButton(QStringLiteral("صورة صخر"), wallpapers);
+    reset->setFont(theme::arabicFont(tokens::fontRowLabel));
+    reset->setCursor(Qt::PointingHandCursor);
+    wallpaperLine->addWidget(pick);
+    wallpaperLine->addWidget(reset);
+    wallpaperLine->addStretch(1);
+    addWideRow(QStringLiteral("الخلفية"), QStringLiteral("صورة من جهازك، أو صورة صخر"),
+               wallpapers);
+
+    if (store_) {
+        dark_->setOn(store_->darkMode());
+        connect(dark_, &ToggleSwitch::toggled, store_, &SettingsStore::setDarkMode);
+        connect(store_, &SettingsStore::darkModeChanged, this, [this](bool dark) {
+            dark_->setOn(dark);
+            syncState();
+            applyTheme();
+            emit appearanceChanged();
+        });
+        connect(accentGroup_, &QButtonGroup::buttonClicked, this,
+                [this](QAbstractButton *button) {
+                    const QString hex = button->property("accent").toString();
+                    store_->setAccentColor(hex);
+                    applyTheme();
+                    emit appearanceChanged();
+                });
+        connect(custom, &QPushButton::clicked, this, [this]() {
+            const QColor picked = QColorDialog::getColor(theme::accent(), this,
+                                                         QStringLiteral("لون التمييز"));
+            if (!picked.isValid())
+                return;
+            store_->setAccentColor(picked.name());
+            for (QAbstractButton *button : accentGroup_->buttons())
+                button->setChecked(button->property("accent").toString() == picked.name());
+            applyTheme();
+            emit appearanceChanged();
+        });
+        connect(pick, &QPushButton::clicked, this, [this]() {
+            const QString start = store_->wallpaperPath().isEmpty()
+                ? QDir::homePath()
+                : store_->wallpaperPath();
+            const QString file = QFileDialog::getOpenFileName(
+                this, QStringLiteral("اختار صورة"), start,
+                QStringLiteral("صور (*.png *.jpg *.jpeg *.bmp *.webp)"),
+                nullptr, QFileDialog::DontUseNativeDialog);
+            if (file.isEmpty())
+                return;
+            store_->setWallpaperPath(file);
+            wallpaperValue_->setText(wallpaperName());
+        });
+        connect(reset, &QPushButton::clicked, this, [this]() {
+            store_->setWallpaperPath(QString());
+            wallpaperValue_->setText(wallpaperName());
+        });
+    }
+
+    connect(dark_, &ToggleSwitch::toggled, this, [this]() { syncState(); });
+    syncState();
+}
+
+QString ColoursPage::darkState() const
+{
+    return dark_->isOn() ? QStringLiteral("داكن") : QStringLiteral("فاتح");
+}
+
+QString ColoursPage::wallpaperName() const
+{
+    if (!store_)
+        return QStringLiteral("صورة صخر");
+    const QString path = store_->wallpaperPath();
+    if (path.isEmpty())
+        return QStringLiteral("صورة صخر");
+    const QString name = QFileInfo(path).fileName();
+    if (!QFileInfo::exists(path))
+        return QStringLiteral("%1 (مش موجود)").arg(name);
+    return name;
+}
+
+void ColoursPage::applyTheme()
+{
+    if (!store_)
+        return;
+    theme::applyAppearance(store_->darkMode(), store_->accentColor());
+}
+
+void ColoursPage::syncState()
+{
+    darkState_->setText(darkState());
+    wallpaperValue_->setText(wallpaperName());
 }
 
 // ---- GeneralPage ------------------------------------------------------------

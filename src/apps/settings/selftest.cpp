@@ -464,7 +464,8 @@ exit 0
                            ? QStringLiteral("%1 modes on %2").arg(screen->modeCount())
                                  .arg(screen->outputName())
                            : (screen ? screen->modeSummary() : QString())));
-        window.showCategory(2);
+        // 3, not 2: الألوان sits between المظهر and الشاشة.
+        window.showCategory(3);
         settle();
         if (screen) {
             screen->setBrightnessPercent(55);
@@ -761,7 +762,7 @@ exit 0
           QStringLiteral("the row that is not built yet says so (الدخول التلقائي)"));
 
     // ---- عن صخر names the two versions ------------------------------------
-    window.showCategory(6);
+    window.showCategory(7);
     settle();
     AboutPage *about = window.aboutPage();
     check(about->value(QStringLiteral("Qt")) == QString::fromLatin1(qVersion()),

@@ -6,6 +6,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QStackedWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include "core/assets.h"
@@ -29,6 +30,10 @@ const QVector<Category> &categories()
     static const QVector<Category> list = {
         {QStringLiteral("عام"), sakhr::Glyph::Sun},
         {QStringLiteral("المظهر"), sakhr::Glyph::Contrast},
+        // الألوان والخلفية: the dark set, the accent and the wallpaper. Its own
+        // page because المظهر's own two controls already fill the concept's
+        // window, and a row that has to be scrolled to is a row nobody finds.
+        {QStringLiteral("الألوان"), sakhr::Glyph::Image},
         {QStringLiteral("الشاشة"), sakhr::Glyph::Desktop},
         // The panel's own page: it sits beside الشاشة because both are about
         // what the desktop shows.
@@ -228,18 +233,20 @@ SettingsWindow::SettingsWindow(QWidget *parent)
     // الحساب، then عن صخر.
     general_ = new GeneralPage(store_, pages_);
     appearance_ = new AppearancePage(store_, pages_);
+    colours_ = new ColoursPage(store_, pages_);
     about_ = new AboutPage(pages_);
     pages_->addWidget(general_);                                          // 0 عام
     pages_->addWidget(appearance_);                                       // 1 المظهر
+    pages_->addWidget(colours_);                                          // 2 الألوان
     screen_ = new ScreenPage(pages_);
-    pages_->addWidget(screen_);                                           // 2 الشاشة
+    pages_->addWidget(screen_);                                           // 3 الشاشة
     panel_ = new PanelPage(store_, pages_);
-    pages_->addWidget(panel_);                                            // 3 الشريط
+    pages_->addWidget(panel_);                                            // 4 الشريط
     network_ = new NetworkPage(pages_);
-    pages_->addWidget(network_);                                          // 4 الشبكة
+    pages_->addWidget(network_);                                          // 5 الشبكة
     account_ = new AccountPage(store_, pages_);
-    pages_->addWidget(account_);                                          // 5 الحساب
-    pages_->addWidget(about_);                                            // 6 عن صخر
+    pages_->addWidget(account_);                                          // 6 الحساب
+    pages_->addWidget(about_);                                            // 7 عن صخر
 
     auto *body = new QHBoxLayout();
     body->setContentsMargins(0, 0, 0, 0);
@@ -252,7 +259,49 @@ SettingsWindow::SettingsWindow(QWidget *parent)
     outer->addLayout(body, 1);
 
     connect(categories_, &CategoryList::activated, this, &SettingsWindow::showCategory);
+    // The theme controls replace the pages rather than repaint them: several
+    // widgets on this page keep a colour in a stylesheet string fixed when they
+    // were built, and a page that half-changes theme is worse than one that
+    // changes a moment late.
+    connect(colours_, &ColoursPage::appearanceChanged, this, [this]() {
+        QTimer::singleShot(0, this, [this]() { rebuildPages(); });
+    });
     showCategory(1); // المظهر, the page the concept draws
+}
+
+void SettingsWindow::rebuildPages()
+{
+    const int current = pages_->currentIndex();
+    while (pages_->count() > 0) {
+        QWidget *page = pages_->widget(0);
+        pages_->removeWidget(page);
+        page->deleteLater();
+    }
+
+    general_ = new GeneralPage(store_, pages_);
+    appearance_ = new AppearancePage(store_, pages_);
+    colours_ = new ColoursPage(store_, pages_);
+    about_ = new AboutPage(pages_);
+    pages_->addWidget(general_);
+    pages_->addWidget(appearance_);
+    pages_->addWidget(colours_);
+    screen_ = new ScreenPage(pages_);
+    pages_->addWidget(screen_);
+    panel_ = new PanelPage(store_, pages_);
+    pages_->addWidget(panel_);
+    network_ = new NetworkPage(pages_);
+    pages_->addWidget(network_);
+    account_ = new AccountPage(store_, pages_);
+    pages_->addWidget(account_);
+    pages_->addWidget(about_);
+
+    connect(colours_, &ColoursPage::appearanceChanged, this, [this]() {
+        QTimer::singleShot(0, this, [this]() { rebuildPages(); });
+    });
+    showCategory(current < 0 ? 1 : current);
+    // The frame and the category list paint from the tokens, so a repaint is
+    // enough for them.
+    update();
 }
 
 void SettingsWindow::showCategory(int index)

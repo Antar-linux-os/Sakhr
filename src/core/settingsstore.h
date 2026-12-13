@@ -34,6 +34,21 @@ public:
     bool weakMode() const;
     void setWeakMode(bool enabled);
 
+    // ---- المظهر: the two things the person may change ----------------------
+    // The light grey is the default and an absent key means it. The dark set is
+    // the same hierarchy turned over; see theme::applyAppearance.
+    bool darkMode() const;
+    void setDarkMode(bool dark);
+    // "#rrggbb". Empty means the edition's own selection blue.
+    QString accentColor() const;
+    void setAccentColor(const QString &hex);
+    // A picture of the person's own, as an absolute path. Empty means the
+    // emblem the edition ships. The file is not copied: it is used where it is,
+    // so moving or deleting it puts the emblem back rather than a broken
+    // desktop, and the window says so.
+    QString wallpaperPath() const;
+    void setWallpaperPath(const QString &path);
+
     int panelHeight() const;
     void setPanelHeight(int height);
 
@@ -76,6 +91,9 @@ signals:
     void hijriCalendarChanged(bool enabled);
     void displayNameChanged(const QString &name);
     void pinnedCommandChanged(int index, const QString &command);
+    void darkModeChanged(bool dark);
+    void accentColorChanged(const QString &hex);
+    void wallpaperPathChanged(const QString &path);
 
 private:
     QSettings m_settings;

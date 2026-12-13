@@ -21,6 +21,11 @@ public:
     // menu stops here so the six icons stay whole while it is open.
     QRect iconColumnRect() const;
 
+    // Re-reads the wallpaper the person chose and repaints. The shell calls it
+    // when the settings file changes, so a picture picked in Settings appears
+    // without a logout.
+    void refreshAppearance();
+
 signals:
     void iconActivated(const QString &label, const QString &command);
 
@@ -35,6 +40,9 @@ private:
     IconColumn *m_column = nullptr;
     QPixmap m_wallpaper;
     QColor m_wallpaperBackground;
+    // True when the pixmap is the person's own picture (cover-scaled) rather
+    // than the emblem (centred at its own size).
+    bool m_wallpaperOwn = false;
 };
 
 } // namespace sakhr

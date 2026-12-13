@@ -6,6 +6,8 @@
 #include "core/network.h"
 #include "core/programs.h"
 
+class QAbstractButton;
+class QButtonGroup;
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -54,7 +56,7 @@ protected:
     void addWideRow(const QString &label, const QString &description, QWidget *control);
 };
 
-// المظهر: the three things the concept draws, wired to the shell's settings.
+// المظهر: the two things the concept draws, wired to the shell's settings.
 class AppearancePage : public SettingsPage
 {
     Q_OBJECT
@@ -72,6 +74,38 @@ private:
     ToggleSwitch *animation_ = nullptr;
     TokenSlider *transparency_ = nullptr;
     QLabel *animationState_ = nullptr;
+};
+
+// الألوان والخلفية: the two things the person asked for - the dark set and one
+// accent colour, and a picture of their own behind the desktop. Windows 10 keeps
+// these on their own pages under Personalisation, and they are on their own page
+// here for the same reason: المظهر is about the shell's motion, this one is about
+// its colour, and a page that holds both does not fit the concept's window.
+class ColoursPage : public SettingsPage
+{
+    Q_OBJECT
+public:
+    explicit ColoursPage(SettingsStore *store, QWidget *parent = nullptr);
+
+    ToggleSwitch *darkSwitch() const { return dark_; }
+    QString darkState() const;
+    QString wallpaperName() const;
+
+signals:
+    // The theme changed in a way widgets already built cannot show: the window
+    // replaces its pages rather than repaint a stylesheet string that was fixed
+    // at construction.
+    void appearanceChanged();
+
+private:
+    void syncState();
+    void applyTheme();
+
+    SettingsStore *store_ = nullptr;
+    ToggleSwitch *dark_ = nullptr;
+    QLabel *darkState_ = nullptr;
+    QLabel *wallpaperValue_ = nullptr;
+    QButtonGroup *accentGroup_ = nullptr;
 };
 
 // عام: the shell's own language, digits and calendar, and the weak-device

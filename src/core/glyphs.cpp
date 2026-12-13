@@ -345,6 +345,21 @@ void drawChevronRight(QPainter &p, qreal x, qreal y, qreal w, qreal h)
     p.drawLine(QPointF(x + w * 0.64, y + h * 0.50), QPointF(x + w * 0.38, y + h * 0.82));
 }
 
+void drawTrash(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    // A lid with a handle, and a tapered body with two ribs: the same stroke
+    // weight as the rest, no fill, so it reads at 24px on the desktop.
+    p.drawLine(QPointF(x + w * 0.14, y + h * 0.28), QPointF(x + w * 0.86, y + h * 0.28));
+    p.drawLine(QPointF(x + w * 0.38, y + h * 0.18), QPointF(x + w * 0.62, y + h * 0.18));
+    p.drawLine(QPointF(x + w * 0.38, y + h * 0.18), QPointF(x + w * 0.36, y + h * 0.28));
+    p.drawLine(QPointF(x + w * 0.62, y + h * 0.18), QPointF(x + w * 0.64, y + h * 0.28));
+    p.drawLine(QPointF(x + w * 0.22, y + h * 0.30), QPointF(x + w * 0.28, y + h * 0.86));
+    p.drawLine(QPointF(x + w * 0.78, y + h * 0.30), QPointF(x + w * 0.72, y + h * 0.86));
+    p.drawLine(QPointF(x + w * 0.28, y + h * 0.86), QPointF(x + w * 0.72, y + h * 0.86));
+    p.drawLine(QPointF(x + w * 0.44, y + h * 0.42), QPointF(x + w * 0.46, y + h * 0.74));
+    p.drawLine(QPointF(x + w * 0.56, y + h * 0.42), QPointF(x + w * 0.54, y + h * 0.74));
+}
+
 void drawMenu(QPainter &p, qreal x, qreal y, qreal w, qreal h)
 {
     for (qreal fy : {0.28, 0.50, 0.72})
@@ -405,6 +420,7 @@ void paintGlyph(QPainter &painter, Glyph glyph, const QRectF &rect, const QColor
     case Glyph::ChevronLeft: drawChevronLeft(painter, x, y, w, h); break;
     case Glyph::ChevronRight: drawChevronRight(painter, x, y, w, h); break;
     case Glyph::Menu: drawMenu(painter, x, y, w, h); break;
+    case Glyph::Trash: drawTrash(painter, x, y, w, h); break;
     case Glyph::Dot:
         painter.setBrush(color);
         painter.drawEllipse(QRectF(x + w * 0.2, y + h * 0.2, w * 0.6, h * 0.6));

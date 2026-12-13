@@ -15,3 +15,6 @@ add_subdirectory(settings)
 
 # المتجر: a thin window over apk.
 add_subdirectory(store)
+
+# سلة المهملات: a window over the freedesktop trash the file manager deletes into.
+add_subdirectory(trash)

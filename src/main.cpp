@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QFileSystemWatcher>
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QDebug>
@@ -201,6 +202,12 @@ int main(int argc, char *argv[])
         QStringLiteral("launch"),
         QStringLiteral("Start an application from a .desktop entry or a command line, then exit."),
         QStringLiteral("entry"));
+    // What a new process reads from the settings file, in one line. The walk
+    // asks this after changing the theme, so "it survived" is a value a fresh
+    // process printed rather than a claim about a window that was already open.
+    const QCommandLineOption appearanceDump(
+        QStringLiteral("appearance-dump"),
+        QStringLiteral("Print the appearance a new process reads, and exit."));
     const QCommandLineOption sizeOption(
         QStringLiteral("size"),
         QStringLiteral("Capture size, WxH."),
@@ -224,8 +231,24 @@ int main(int argc, char *argv[])
     parser.addOption(withQuick);
     parser.addOption(toggleCalendar);
     parser.addOption(withCalendar);
+    parser.addOption(appearanceDump);
     parser.addOption(sizeOption);
     parser.process(app);
+
+    if (parser.isSet(appearanceDump)) {
+        const SettingsStore settings;
+        QTextStream(stdout)
+            << QStringLiteral("appearance_dark=%1 appearance_accent=%2 "
+                              "appearance_accent_stored=%3 appearance_wallpaper=%4")
+                   .arg(settings.darkMode() ? 1 : 0)
+                   .arg(theme::accent().name())
+                   .arg(settings.accentColor().isEmpty() ? QStringLiteral("default")
+                                                         : settings.accentColor())
+                   .arg(settings.wallpaperPath().isEmpty() ? QStringLiteral("emblem")
+                                                           : settings.wallpaperPath())
+            << Qt::endl;
+        return 0;
+    }
 
     // The session wrapper's question, asked before the shell exists: does this
     // machine want a compositor at all? Weak-device mode means none, so the
@@ -695,6 +718,23 @@ int main(int argc, char *argv[])
                   qUtf8Printable(platform));
         }
     }
+
+    // The theme and the wallpaper are the person's, and the Settings app writes
+    // them from another process. The shell watches the file and repaints, so a
+    // colour or a picture chosen there lands here without a logout.
+    auto *themeWatch = new QFileSystemWatcher(&app);
+    themeWatch->addPath(SettingsStore::configFilePath());
+    QObject::connect(themeWatch, &QFileSystemWatcher::fileChanged, &app,
+                     [&desktop, themeWatch](const QString &path) {
+        theme::applyAppearanceFromSettings();
+        // QSettings replaces the file when it syncs, so the watch has to be
+        // re-armed on the path that is there now.
+        if (!themeWatch->files().contains(path))
+            themeWatch->addPath(path);
+        desktop.refreshAppearance();
+        for (QWidget *widget : QApplication::allWidgets())
+            widget->update();
+    });
 
     desktop.show();
     panel.show();

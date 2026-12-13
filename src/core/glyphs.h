@@ -53,6 +53,9 @@ enum class Glyph {
     ChevronLeft,
     ChevronRight,
     Menu,
+    // The trash can, for the desktop tile and the file manager's sidebar row
+    // that both lead to سلة المهملات.
+    Trash,
 };
 
 void paintGlyph(QPainter &painter, Glyph glyph, const QRectF &rect, const QColor &color);

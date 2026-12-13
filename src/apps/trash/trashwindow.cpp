@@ -1,0 +1,232 @@
+#include "trashwindow.h"
+
+#include <QDir>
+#include <QDirIterator>
+#include <QFile>
+#include <QFileInfo>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QListWidget>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QStandardPaths>
+#include <QTextStream>
+#include <QUrl>
+#include <QVBoxLayout>
+
+#include "core/theme.h"
+#include "core/panetokens.h"
+#include "ui/tokens.h"
+
+namespace sakhr {
+
+namespace {
+
+// The two directories the standard defines, beside the trash root.
+QString filesDir() { return TrashWindow::trashRoot() + QStringLiteral("/files"); }
+QString infoDir() { return TrashWindow::trashRoot() + QStringLiteral("/info"); }
+
+// A .trashinfo is an ini file with a Path= and a DeletionDate=. The path is
+// percent-encoded, which is what QUrl decodes; reading it with a regex instead
+// would break on a file name with a space in it.
+QString readInfoValue(const QString &infoPath, const QString &key)
+{
+    QFile file(infoPath);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return QString();
+    QTextStream in(&file);
+    while (!in.atEnd()) {
+        const QString line = in.readLine();
+        if (line.startsWith(key + QLatin1Char('=')))
+            return line.mid(key.size() + 1).trimmed();
+    }
+    return QString();
+}
+
+} // namespace
+
+QString TrashWindow::trashRoot()
+{
+    const QString data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    return data + QStringLiteral("/Trash");
+}
+
+QVector<TrashEntry> TrashWindow::readEntries()
+{
+    QVector<TrashEntry> entries;
+    QDir dir(filesDir());
+    if (!dir.exists())
+        return entries;
+    const QFileInfoList items =
+        dir.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+    for (const QFileInfo &item : items) {
+        TrashEntry entry;
+        entry.name = item.fileName();
+        const QString info = infoDir() + QLatin1Char('/') + entry.name + QStringLiteral(".trashinfo");
+        const QString encoded = readInfoValue(info, QStringLiteral("Path"));
+        entry.originalPath = encoded.isEmpty() ? QString() : QUrl::fromPercentEncoding(encoded.toUtf8());
+        entry.deletedAt = readInfoValue(info, QStringLiteral("DeletionDate"));
+        entries.append(entry);
+    }
+    return entries;
+}
+
+int TrashWindow::itemCount()
+{
+    QDir dir(filesDir());
+    if (!dir.exists())
+        return 0;
+    return dir.entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System).size();
+}
+
+QString TrashWindow::stateLine()
+{
+    const QVector<TrashEntry> entries = readEntries();
+    QStringList parts;
+    for (const TrashEntry &entry : entries) {
+        parts.append(entry.name + QLatin1Char('@')
+                     + (entry.originalPath.isEmpty() ? QStringLiteral("unknown")
+                                                     : entry.originalPath));
+    }
+    return QStringLiteral("trash_root=%1 trash_items=%2 trash_entries=%3")
+        .arg(trashRoot())
+        .arg(entries.size())
+        .arg(parts.isEmpty() ? QStringLiteral("none") : parts.join(QLatin1Char(',')));
+}
+
+TrashWindow::TrashWindow(QWidget *parent)
+    : FrameWindow(QStringLiteral("سلة المهملات — صخر"), parent)
+{
+    setMinimumSize(560, 420);
+
+    auto *outer = new QVBoxLayout(contentArea());
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(0);
+
+    auto *head = new QWidget(contentArea());
+    auto *headLine = new QHBoxLayout(head);
+    headLine->setContentsMargins(pane::panePaddingH, 10, pane::panePaddingH, 6);
+    m_status = new QLabel(head);
+    m_status->setFont(theme::arabicFont(12, QFont::DemiBold));
+    m_status->setStyleSheet(QStringLiteral("color: %1;").arg(ui::tokens::winText.name()));
+    headLine->addWidget(m_status);
+    headLine->addStretch(1);
+    outer->addWidget(head);
+
+    m_list = new QListWidget(contentArea());
+    m_list->setFont(theme::arabicFont(12));
+    m_list->setAlternatingRowColors(false);
+    m_list->setStyleSheet(QStringLiteral(
+                              "QListWidget { background: %1; border: 1px solid %2; }"
+                              "QListWidget::item { padding: 6px; }"
+                              "QListWidget::item:selected { background: %3; color: %4; }")
+                              .arg(ui::tokens::fieldBg.name(),
+                                   ui::tokens::fieldBorder.name(),
+                                   ui::tokens::sidebarItemSelectedBg.name(),
+                                   ui::tokens::sidebarItemSelectedFg.name()));
+    connect(m_list, &QListWidget::itemSelectionChanged, this, &TrashWindow::updateButtons);
+    outer->addWidget(m_list, 1);
+
+    auto *foot = new QWidget(contentArea());
+    auto *footLine = new QHBoxLayout(foot);
+    footLine->setContentsMargins(pane::panePaddingH, 8, pane::panePaddingH, 10);
+    footLine->setSpacing(8);
+    m_restore = new QPushButton(QStringLiteral("استرجاع"), foot);
+    m_empty = new QPushButton(QStringLiteral("إفراغ سلة المهملات"), foot);
+    for (QPushButton *button : {m_restore, m_empty})
+        button->setFont(theme::arabicFont(12));
+    connect(m_restore, &QPushButton::clicked, this, &TrashWindow::restoreSelected);
+    connect(m_empty, &QPushButton::clicked, this, &TrashWindow::emptyTrash);
+    footLine->addWidget(m_restore);
+    footLine->addWidget(m_empty);
+    footLine->addStretch(1);
+    outer->addWidget(foot);
+
+    theme::applyLayoutDirection(this);
+    reload();
+}
+
+void TrashWindow::reload()
+{
+    m_list->clear();
+    const QVector<TrashEntry> entries = readEntries();
+    for (const TrashEntry &entry : entries) {
+        // The name the person deleted, and where it came from: the second half
+        // is the only thing that says which of two files with the same name this
+        // is, and it is what the restore writes back to.
+        QString text = entry.name;
+        if (!entry.originalPath.isEmpty())
+            text += QStringLiteral("    ← ") + entry.originalPath;
+        else
+            text += QStringLiteral("    ← مكانه الأصلي غير معروف");
+        auto *item = new QListWidgetItem(text, m_list);
+        item->setData(Qt::UserRole, entry.name);
+        item->setToolTip(entry.deletedAt.isEmpty()
+                             ? entry.originalPath
+                             : QStringLiteral("اتحذف في %1\nمن %2").arg(entry.deletedAt, entry.originalPath));
+    }
+    m_status->setText(entries.isEmpty()
+                          ? QStringLiteral("سلة المهملات فاضية")
+                          : QStringLiteral("%1 عنصر في سلة المهملات").arg(entries.size()));
+    updateButtons();
+}
+
+void TrashWindow::updateButtons()
+{
+    const bool hasSelection = m_list->currentItem() != nullptr;
+    const bool hasItems = m_list->count() > 0;
+    m_restore->setEnabled(hasSelection);
+    m_empty->setEnabled(hasItems);
+}
+
+void TrashWindow::restoreSelected()
+{
+    QListWidgetItem *item = m_list->currentItem();
+    if (!item)
+        return;
+    const QString name = item->data(Qt::UserRole).toString();
+    const QString info = infoDir() + QLatin1Char('/') + name + QStringLiteral(".trashinfo");
+    const QString encoded = readInfoValue(info, QStringLiteral("Path"));
+    const QString target = encoded.isEmpty() ? QString() : QUrl::fromPercentEncoding(encoded.toUtf8());
+    if (target.isEmpty()) {
+        QMessageBox::warning(this, QStringLiteral("استرجاع"),
+                             QStringLiteral("مكان الملف الأصلي غير معروف، فمش ممكن أرجّعه."));
+        return;
+    }
+    const QString source = filesDir() + QLatin1Char('/') + name;
+    QDir().mkpath(QFileInfo(target).absolutePath());
+    if (!QFile::rename(source, target)) {
+        QMessageBox::warning(this, QStringLiteral("استرجاع"),
+                             QStringLiteral("مش قادر أرجع الملف إلى %1").arg(target));
+        return;
+    }
+    QFile::remove(info);
+    reload();
+}
+
+void TrashWindow::emptyTrash()
+{
+    if (m_list->count() == 0)
+        return;
+    const auto answer = QMessageBox::question(
+        this, QStringLiteral("إفراغ سلة المهملات"),
+        QStringLiteral("هيتشال %1 عنصر نهائي. مفيش رجوع بعد كده.").arg(m_list->count()));
+    if (answer != QMessageBox::Yes)
+        return;
+    QDir files(filesDir());
+    const QFileInfoList items = files.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot
+                                                    | QDir::Hidden | QDir::System);
+    for (const QFileInfo &item : items) {
+        if (item.isDir() && !item.isSymLink())
+            QDir(item.absoluteFilePath()).removeRecursively();
+        else
+            QFile::remove(item.absoluteFilePath());
+    }
+    QDir infos(infoDir());
+    const QFileInfoList meta = infos.entryInfoList(QDir::Files | QDir::Hidden);
+    for (const QFileInfo &file : meta)
+        QFile::remove(file.absoluteFilePath());
+    reload();
+}
+
+} // namespace sakhr

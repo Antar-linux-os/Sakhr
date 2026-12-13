@@ -1,11 +1,15 @@
 #include "core/theme.h"
 
 #include <QApplication>
+#include <QColor>
 #include <QByteArray>
 #include <QFont>
 #include <QPalette>
 #include <QStringList>
 #include <QWidget>
+
+#include "core/settingsstore.h"
+#include "ui/tokens.h"
 
 namespace sakhr::theme {
 namespace {
@@ -18,6 +22,94 @@ namespace {
 QColor hex(int rgb)
 {
     return QColor((rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff);
+}
+
+// The light set: the values ui/tokens.h ships with, kept here as the ones to go
+// back to. A dark switch that cannot be undone in the same process is a switch
+// that needs a restart, and the settings window has to show the change it just
+// made.
+struct TokenSet
+{
+    QColor winBg, winBorder, winText, titlebarBg, titlebarBorderBottom, titlebarTitle,
+        titlebarDot, toolbarBg, fieldBg, fieldBorder, fieldText, fieldPlaceholder, gridBg,
+        sidebarBg, sidebarBorder, sidebarHeading, sidebarItemText, sidebarItemIcon;
+};
+
+const TokenSet &lightTokens()
+{
+    static const TokenSet set{ui::tokens::winBg,       ui::tokens::winBorder,
+                              ui::tokens::winText,     ui::tokens::titlebarBg,
+                              ui::tokens::titlebarBorderBottom, ui::tokens::titlebarTitle,
+                              ui::tokens::titlebarDot, ui::tokens::toolbarBg,
+                              ui::tokens::fieldBg,     ui::tokens::fieldBorder,
+                              ui::tokens::fieldText,   ui::tokens::fieldPlaceholder,
+                              ui::tokens::gridBg,      ui::tokens::sidebarBg,
+                              ui::tokens::sidebarBorder, ui::tokens::sidebarHeading,
+                              ui::tokens::sidebarItemText, ui::tokens::sidebarItemIcon};
+    return set;
+}
+
+// The dark set. It is the light set's hierarchy turned over: the same order of
+// steps, the same separation between a window and its fields, so nothing has to
+// be re-laid-out and no text loses its contrast. The greys keep a blue cast,
+// which is what the light set has.
+TokenSet darkTokens()
+{
+    TokenSet set;
+    set.winBg = hex(0x2b2e33);
+    set.winBorder = hex(0x14161a);
+    set.winText = hex(0xe6e8ea);
+    set.titlebarBg = hex(0x202329);
+    set.titlebarBorderBottom = hex(0x14161a);
+    set.titlebarTitle = hex(0xe6e8ea);
+    set.titlebarDot = hex(0x6f757d);
+    set.toolbarBg = hex(0x262a2f);
+    set.fieldBg = hex(0x1b1e22);
+    set.fieldBorder = hex(0x3a3f45);
+    set.fieldText = hex(0xe3e6e9);
+    set.fieldPlaceholder = hex(0x8b9198);
+    set.gridBg = hex(0x22252a);
+    set.sidebarBg = hex(0x1d2024);
+    set.sidebarBorder = hex(0x14161a);
+    set.sidebarHeading = hex(0x8b9198);
+    set.sidebarItemText = hex(0xd3d7db);
+    set.sidebarItemIcon = hex(0xa9aeb4);
+    return set;
+}
+
+void writeTokens(const TokenSet &set)
+{
+    ui::tokens::winBg = set.winBg;
+    ui::tokens::winBorder = set.winBorder;
+    ui::tokens::winText = set.winText;
+    ui::tokens::titlebarBg = set.titlebarBg;
+    ui::tokens::titlebarBorderBottom = set.titlebarBorderBottom;
+    ui::tokens::titlebarTitle = set.titlebarTitle;
+    ui::tokens::titlebarDot = set.titlebarDot;
+    ui::tokens::toolbarBg = set.toolbarBg;
+    ui::tokens::fieldBg = set.fieldBg;
+    ui::tokens::fieldBorder = set.fieldBorder;
+    ui::tokens::fieldText = set.fieldText;
+    ui::tokens::fieldPlaceholder = set.fieldPlaceholder;
+    ui::tokens::gridBg = set.gridBg;
+    ui::tokens::sidebarBg = set.sidebarBg;
+    ui::tokens::sidebarBorder = set.sidebarBorder;
+    ui::tokens::sidebarHeading = set.sidebarHeading;
+    ui::tokens::sidebarItemText = set.sidebarItemText;
+    ui::tokens::sidebarItemIcon = set.sidebarItemIcon;
+}
+
+// The two values the person chose, held for this process. They are read by the
+// accessors below on every paint, so a change needs no window rebuilt.
+bool g_dark = false;
+QColor g_accent;
+
+// A colour that reads on both the light and the dark surface: white on the
+// accent for a selected row, which is what Windows 10 does with its own accent.
+QColor accentText(const QColor &on)
+{
+    Q_UNUSED(on);
+    return QColor(0xff, 0xff, 0xff);
 }
 
 } // namespace
@@ -48,7 +140,18 @@ QColor searchPlaceholder() { return hex(0x868c93); }
 QColor rowIcon() { return hex(0xb6bbc1); }
 QColor rowLabel() { return hex(0xd3d7db); }
 QColor rowChevron() { return hex(0x767c83); }
-QColor rowSelected() { return QColor(255, 255, 255, 15); } // rgba(255,255,255,.06)
+QColor rowSelected()
+{
+    // The start menu's selected row wears the accent, the way a Windows 10 menu
+    // does, at an alpha that keeps the row's own label readable on the dark
+    // menu. With no accent chosen this is the token's own rgba(255,255,255,.06).
+    if (g_accent.isValid()) {
+        QColor tint = g_accent;
+        tint.setAlpha(120);
+        return tint;
+    }
+    return QColor(255, 255, 255, 15);
+}
 QColor menuSeparator() { return hex(0x3d4147); }
 QColor powerBtnBg() { return hex(0x34383d); }
 QColor powerBtnBorder() { return hex(0x45494f); }
@@ -59,14 +162,25 @@ QColor tileIcon() { return hex(0xc6cbd1); }
 QColor tileLabel() { return hex(0xc9ced4); }
 QColor tileBg() { return QColor(255, 255, 255, 26); }         // rgba(255,255,255,.10)
 QColor tileHoverBg() { return QColor(255, 255, 255, 36); }    // rgba(255,255,255,.14)
-QColor tileSelectedBg() { return QColor(255, 255, 255, 44); } // rgba(255,255,255,.17)
+QColor tileSelectedBg()
+{
+    if (g_accent.isValid()) {
+        QColor tint = g_accent;
+        tint.setAlpha(110);
+        return tint;
+    }
+    return QColor(255, 255, 255, 44); // rgba(255,255,255,.17)
+}
 QColor tileBorder() { return QColor(255, 255, 255, 26); }     // rgba(255,255,255,.10)
 
-QColor windowTitlebar() { return hex(0xd9dbde); }
-QColor windowTitlebarBorderBottom() { return hex(0xb8bcc1); }
-QColor windowTitlebarTitle() { return hex(0x3a3d41); }
-QColor windowTitlebarDot() { return hex(0xa8adb3); }
-QColor windowBorder() { return hex(0x9ea3a9); }
+// The window frame is drawn from the same table as the applications' own
+// surfaces, so the dark set moves the title bar and the body together and there
+// is never a dark bar over a light page.
+QColor windowTitlebar() { return ui::tokens::titlebarBg; }
+QColor windowTitlebarBorderBottom() { return ui::tokens::titlebarBorderBottom; }
+QColor windowTitlebarTitle() { return ui::tokens::titlebarTitle; }
+QColor windowTitlebarDot() { return ui::tokens::titlebarDot; }
+QColor windowBorder() { return ui::tokens::winBorder; }
 
 QColor withTransparency(const QColor &solid, int transparencyPercent)
 {
@@ -131,8 +245,54 @@ QFont arabicFont(int pixelSize, int weight)
     return font;
 }
 
+bool darkMode()
+{
+    return g_dark;
+}
+
+QColor defaultAccent()
+{
+    // Windows 10's own selection blue (#0078D7). The edition's premise is that
+    // a person coming from Windows finds what they expect, and this is the
+    // colour a selected row is on that system.
+    return QColor(0x00, 0x78, 0xd7);
+}
+
+QColor accent()
+{
+    return g_accent.isValid() ? g_accent : defaultAccent();
+}
+
+void applyAppearance(bool dark, const QString &accentHex)
+{
+    // Force the light set to be captured now, while the tokens still hold it.
+    // Capturing it lazily on the first switch back would capture whatever the
+    // last switch left behind, and the light theme would come back dark.
+    (void)lightTokens();
+    g_dark = dark;
+    if (dark)
+        writeTokens(darkTokens());
+    else
+        writeTokens(lightTokens());
+
+    // The selected row: the accent, and white on it. Both are tokens the
+    // windows read while they paint, so this is the whole of the change.
+    const QColor chosen = accentHex.isEmpty() ? defaultAccent() : QColor(accentHex);
+    g_accent = chosen.isValid() ? chosen : defaultAccent();
+    ui::tokens::sidebarItemSelectedBg = g_accent;
+    ui::tokens::sidebarItemSelectedFg = accentText(g_accent);
+}
+
+void applyAppearanceFromSettings()
+{
+    SettingsStore store;
+    applyAppearance(store.darkMode(), store.accentColor());
+}
+
 void applyApplicationDefaults(QApplication &app)
 {
+    // Before the palette is read: the tokens are what it is read from.
+    applyAppearanceFromSettings();
     app.setLayoutDirection(readsRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight);
     app.setFont(arabicFont(12));
 

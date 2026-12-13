@@ -4,6 +4,7 @@
 #include <QResizeEvent>
 
 #include "core/assets.h"
+#include "core/settingsstore.h"
 #include "core/theme.h"
 #include "desktop/iconcolumn.h"
 
@@ -30,6 +31,12 @@ DesktopWindow::DesktopWindow(const QSize &size, QWidget *parent)
     reloadWallpaper();
 }
 
+void DesktopWindow::refreshAppearance()
+{
+    reloadWallpaper();
+    update();
+}
+
 QRect DesktopWindow::iconColumnRect() const
 {
     return m_column->geometry();
@@ -51,6 +58,29 @@ void DesktopWindow::resizeEvent(QResizeEvent *event)
 
 void DesktopWindow::reloadWallpaper()
 {
+    // A picture of the person's own, if they have chosen one and it is still
+    // where they left it. It fills the screen the way Windows 10's "Fill" does:
+    // scaled until it covers, cropped evenly, no letterbox. The emblem stays
+    // centred at its own size, which is what the concept draws.
+    SettingsStore store;
+    const QString chosen = store.wallpaperPath();
+    if (!chosen.isEmpty()) {
+        QPixmap own(chosen);
+        if (!own.isNull()) {
+            const QPixmap filled = own.scaled(size(), Qt::KeepAspectRatioByExpanding,
+                                              Qt::SmoothTransformation);
+            m_wallpaper = filled;
+            m_wallpaperBackground = QColor(0, 0, 0);
+            // The desktop paints the picture at the window's own top-left after
+            // the background, so a cover-scaled picture needs no offset of its
+            // own: it is never smaller than the window.
+            m_wallpaperOwn = true;
+            return;
+        }
+        // The file is gone or unreadable: fall through to the emblem rather than
+        // paint a black screen, which reads as a broken desktop.
+    }
+    m_wallpaperOwn = false;
     const assets::Image picture = assets::wallpaper();
     if (picture.isNull()) {
         m_wallpaper = QPixmap();
@@ -72,6 +102,8 @@ void DesktopWindow::paintEvent(QPaintEvent *)
     if (m_wallpaper.isNull())
         return;
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    // Centred: the emblem at its own size, a picture of the person's own
+    // already covering the window, so the same line draws both.
     painter.drawPixmap((width() - m_wallpaper.width()) / 2,
                        (height() - m_wallpaper.height()) / 2,
                        m_wallpaper);
