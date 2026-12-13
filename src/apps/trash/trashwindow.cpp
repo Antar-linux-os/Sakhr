@@ -146,8 +146,21 @@ TrashWindow::TrashWindow(QWidget *parent)
     footLine->setSpacing(8);
     m_restore = new QPushButton(QStringLiteral("استرجاع"), foot);
     m_empty = new QPushButton(QStringLiteral("إفراغ سلة المهملات"), foot);
+    // The font first, then the width measured in that font: measuring before the
+    // font is set measures the default one and sizes the button for text that is
+    // not what it draws.
     for (QPushButton *button : {m_restore, m_empty})
         button->setFont(theme::arabicFont(12));
+    for (QPushButton *button : {m_restore, m_empty}) {
+        // The button's own text, in its own font, plus room on both sides. The
+        // frame showed «إفراغ سلة المهملات» overflowing its button and crossing the
+        // border: the row's layout squeezed a button that had no minimum, and a
+        // fixed width guessed here would break the moment the label or the font
+        // changed. This is the label measured, not a number typed.
+        const int textWidth = button->fontMetrics().horizontalAdvance(button->text());
+        button->setMinimumWidth(textWidth + 28);
+        button->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+    }
     connect(m_restore, &QPushButton::clicked, this, &TrashWindow::restoreSelected);
     connect(m_empty, &QPushButton::clicked, this, &TrashWindow::emptyTrash);
     footLine->addWidget(m_restore);
