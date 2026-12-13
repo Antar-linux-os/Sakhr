@@ -657,13 +657,26 @@ int main(int argc, char *argv[])
             auto grab = std::make_shared<std::function<void()>>();
             *grab = [&superKey, &app, &runShortcut, attempts, grab]() {
                 QString error;
-                if (superKey.install(&error, true)) {
-                    QObject::connect(&superKey, &SuperKeyGrab::superPressed, &app,
-                                     [&runShortcut]() { runShortcut(QStringLiteral("win")); });
-                    QObject::connect(&superKey, &SuperKeyGrab::shortcutTriggered, &app,
-                                     runShortcut);
-                    if (*attempts > 0)
-                        qInfo("sakhr-shell: Super key grabbed after %d retries", *attempts);
+                bool ok = false;
+                if (!superKey.hasConnection()) {
+                    // First attempt: the combos and the bare key together.
+                    const bool connected = superKey.install(&error, true);
+                    if (connected) {
+                        QObject::connect(&superKey, &SuperKeyGrab::superPressed, &app,
+                                         [&runShortcut]() { runShortcut(QStringLiteral("win")); });
+                        QObject::connect(&superKey, &SuperKeyGrab::shortcutTriggered, &app,
+                                         runShortcut);
+                        ok = superKey.superGrabbed();
+                        if (!ok)
+                            error = QStringLiteral("another client holds Super");
+                    }
+                } else {
+                    // Later attempts ask for the bare key alone, so a first
+                    // attempt that lost it still ends with the key working.
+                    ok = superKey.retrySuperGrab(&error);
+                }
+                if (ok) {
+                    qInfo("sakhr-shell: Super key grab ok after %d attempts", *attempts + 1);
                     return;
                 }
                 if (++*attempts >= 20) {
