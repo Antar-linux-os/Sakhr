@@ -300,8 +300,8 @@ ColoursPage::ColoursPage(SettingsStore *store, QWidget *parent)
                                   "QPushButton { background: %1; border: 1px solid %2;"
                                   " border-radius: 12px; }"
                                   "QPushButton:checked { border: 3px solid %3; }")
-                                  .arg(entry.first.name(), tokens::fieldBorder.name(),
-                                       tokens::winText.name()));
+                                  .arg(entry.first.name(), sakhr::ui::tokens::fieldBorder.name(),
+                                       sakhr::ui::tokens::winText.name()));
         swatch->setProperty("accent", entry.first.name());
         accentGroup_->addButton(swatch);
         if (!chosen.isValid() ? entry.first == theme::defaultAccent()
@@ -354,8 +354,8 @@ ColoursPage::ColoursPage(SettingsStore *store, QWidget *parent)
                                  "QPushButton { background: %1; border: 1px solid %2;"
                                  " border-radius: 4px; }"
                                  "QPushButton:checked { border: 2px solid %3; }")
-                                 .arg(tokens::fieldBg.name(), tokens::fieldBorder.name(),
-                                      tokens::winText.name()));
+                                 .arg(sakhr::ui::tokens::fieldBg.name(), sakhr::ui::tokens::fieldBorder.name(),
+                                      sakhr::ui::tokens::winText.name()));
         thumb->setProperty("wallpaper", picture.path);
         wallpaperGroup_->addButton(thumb);
         if (picture.path == current)
