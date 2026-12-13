@@ -1,9 +1,12 @@
 #include "trashwindow.h"
 
 #include <QDir>
+#include <QEvent>
+#include <QFileInfo>
+#include <QFileSystemWatcher>
+#include <QTimer>
 #include <QDirIterator>
 #include <QFile>
-#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
@@ -168,6 +171,52 @@ TrashWindow::TrashWindow(QWidget *parent)
 
     theme::applyLayoutDirection(this);
     reload();
+
+    // Watched, so the window shows the trash as it is rather than as it was when
+    // it opened. Both directories, because an item is a file in one and a
+    // .trashinfo in the other, and the parent, because the trash directory itself
+    // may not exist until the first delete creates it.
+    m_watch = new QFileSystemWatcher(this);
+    connect(m_watch, &QFileSystemWatcher::directoryChanged, this,
+            &TrashWindow::onTrashDirChanged);
+    m_refresh = new QTimer(this);
+    m_refresh->setSingleShot(true);
+    m_refresh->setInterval(200);
+    connect(m_refresh, &QTimer::timeout, this, &TrashWindow::reload);
+    watchTrashDirs();
+}
+
+bool TrashWindow::event(QEvent *event)
+{
+    if (event->type() == QEvent::WindowActivate || event->type() == QEvent::Show) {
+        watchTrashDirs();
+        reload();
+    }
+    return FrameWindow::event(event);
+}
+
+void TrashWindow::watchTrashDirs()
+{
+    const QString data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    const QStringList wanted{filesDir(), infoDir(), data};
+    const QStringList already = m_watch->directories();
+    for (const QString &dir : wanted) {
+        if (dir.isEmpty() || already.contains(dir))
+            continue;
+        if (QFileInfo::exists(dir))
+            m_watch->addPath(dir);
+    }
+}
+
+void TrashWindow::onTrashDirChanged()
+{
+    // A delete writes a file and an .trashinfo, so the change arrives as several
+    // signals a few milliseconds apart. One reload after the last of them, or the
+    // list is rebuilt three times for one file.
+    if (!m_refresh->isActive())
+        m_refresh->start();
+    // A directory that was removed and recreated is no longer watched.
+    watchTrashDirs();
 }
 
 void TrashWindow::reload()

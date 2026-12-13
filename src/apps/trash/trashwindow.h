@@ -5,9 +5,11 @@
 
 #include "core/framewindow.h"
 
+class QFileSystemWatcher;
 class QLabel;
 class QListWidget;
 class QPushButton;
+class QTimer;
 
 namespace sakhr {
 
@@ -50,12 +52,23 @@ public:
     // display.
     static QVector<TrashEntry> readEntries();
 
+protected:
+    // A list that is only read when the window opens tells a person their trash
+    // is empty while a file sits in it: the file manager deletes into these
+    // directories, and a restore or an empty can happen anywhere else. Raised is
+    // also a moment to re-read them, because a watcher can be dropped.
+    bool event(QEvent *event) override;
+
 private:
     void reload();
+    void watchTrashDirs();
+    void onTrashDirChanged();
     void restoreSelected();
     void emptyTrash();
     void updateButtons();
 
+    QFileSystemWatcher *m_watch = nullptr;
+    QTimer *m_refresh = nullptr;
     QListWidget *m_list = nullptr;
     QLabel *m_status = nullptr;
     QPushButton *m_restore = nullptr;
