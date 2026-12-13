@@ -105,6 +105,15 @@ TrashWindow::TrashWindow(QWidget *parent)
     outer->setSpacing(0);
 
     auto *head = new QWidget(contentArea());
+    // The header paints its own fill: the window is a frameless top-level, so an
+    // unfilled child shows the desktop through it, and dark text on the black
+    // desktop is a status line nobody can read.
+    head->setAutoFillBackground(true);
+    {
+        QPalette headPalette = head->palette();
+        headPalette.setColor(QPalette::Window, ui::tokens::winBg);
+        head->setPalette(headPalette);
+    }
     auto *headLine = new QHBoxLayout(head);
     headLine->setContentsMargins(pane::panePaddingH, 10, pane::panePaddingH, 6);
     m_status = new QLabel(head);
