@@ -37,6 +37,14 @@ inline QColor sidebarItemText{0x3d, 0x41, 0x46};   // sidebar-item-text
 inline QColor sidebarItemIcon{0x5f, 0x65, 0x6d};   // sidebar-item-icon
 inline QColor sidebarItemSelectedBg{0xcf, 0xd3, 0xd8}; // sidebar-item-selected-bg
 inline QColor sidebarItemSelectedFg{0x23, 0x26, 0x2a}; // sidebar-item-selected-fg
+// The toolbar's hairline and the marks in it, and the two file marks in the
+// grid. They were the file manager's own constants; the dark set has to move
+// them too, and a window whose marks stay dark grey on a dark page has marks
+// nobody can see.
+inline QColor toolbarBorderBottom{0xc2, 0xc6, 0xcb};
+inline QColor toolbarIcon{0x5c, 0x62, 0x6a};
+inline QColor folderIcon{0x76, 0x7d, 0x85};
+inline QColor fileIcon{0x76, 0x7d, 0x85};
 
 // ---- radii -----------------------------------------------------------------
 constexpr int radiusWindow = 7;        // window

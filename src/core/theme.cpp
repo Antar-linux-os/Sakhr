@@ -9,6 +9,7 @@
 #include <QWidget>
 
 #include "core/settingsstore.h"
+#include "core/panetokens.h"
 #include "ui/tokens.h"
 
 namespace sakhr::theme {
@@ -32,8 +33,64 @@ struct TokenSet
 {
     QColor winBg, winBorder, winText, titlebarBg, titlebarBorderBottom, titlebarTitle,
         titlebarDot, toolbarBg, fieldBg, fieldBorder, fieldText, fieldPlaceholder, gridBg,
-        sidebarBg, sidebarBorder, sidebarHeading, sidebarItemText, sidebarItemIcon;
+        sidebarBg, sidebarBorder, sidebarHeading, sidebarItemText, sidebarItemIcon,
+        toolbarBorderBottom, toolbarIcon, folderIcon, fileIcon;
 };
+
+// The content pane's colours, which the Settings and Files windows draw their
+// pages with. Same idea, same switch: they are variables in panetokens.h and the
+// dark set is written over them, so a page and its frame change together.
+struct PaneSet
+{
+    QColor paneBg, paneTitle, paneSubtitle, rowDivider, rowLabel, rowDesc, noteBg, noteBorder,
+        noteText, fieldFill, fieldBorder, fieldHover, fieldPressed;
+};
+
+const PaneSet &lightPane()
+{
+    static const PaneSet set{pane::paneBg,   pane::paneTitle,  pane::paneSubtitle,
+                             pane::rowDivider, pane::rowLabel, pane::rowDesc,
+                             pane::noteBg,   pane::noteBorder, pane::noteText,
+                             pane::fieldFill, pane::fieldBorder, pane::fieldHover,
+                             pane::fieldPressed};
+    return set;
+}
+
+PaneSet darkPane()
+{
+    PaneSet set;
+    set.paneBg = hex(0x22252a);
+    set.paneTitle = hex(0xe9ebee);
+    set.paneSubtitle = hex(0x9aa0a7);
+    set.rowDivider = hex(0x353a40);
+    set.rowLabel = hex(0xe3e6e9);
+    set.rowDesc = hex(0x9aa0a7);
+    set.noteBg = hex(0x2b2f34);
+    set.noteBorder = hex(0x3d4349);
+    set.noteText = hex(0xb9bfc6);
+    set.fieldFill = hex(0x1b1e22);
+    set.fieldBorder = hex(0x3a3f45);
+    set.fieldHover = hex(0x2b3036);
+    set.fieldPressed = hex(0x24282d);
+    return set;
+}
+
+void writePane(const PaneSet &set)
+{
+    pane::paneBg = set.paneBg;
+    pane::paneTitle = set.paneTitle;
+    pane::paneSubtitle = set.paneSubtitle;
+    pane::rowDivider = set.rowDivider;
+    pane::rowLabel = set.rowLabel;
+    pane::rowDesc = set.rowDesc;
+    pane::noteBg = set.noteBg;
+    pane::noteBorder = set.noteBorder;
+    pane::noteText = set.noteText;
+    pane::fieldFill = set.fieldFill;
+    pane::fieldBorder = set.fieldBorder;
+    pane::fieldHover = set.fieldHover;
+    pane::fieldPressed = set.fieldPressed;
+}
 
 const TokenSet &lightTokens()
 {
@@ -45,7 +102,9 @@ const TokenSet &lightTokens()
                               ui::tokens::fieldText,   ui::tokens::fieldPlaceholder,
                               ui::tokens::gridBg,      ui::tokens::sidebarBg,
                               ui::tokens::sidebarBorder, ui::tokens::sidebarHeading,
-                              ui::tokens::sidebarItemText, ui::tokens::sidebarItemIcon};
+                              ui::tokens::sidebarItemText, ui::tokens::sidebarItemIcon,
+                              ui::tokens::toolbarBorderBottom, ui::tokens::toolbarIcon,
+                              ui::tokens::folderIcon, ui::tokens::fileIcon};
     return set;
 }
 
@@ -74,6 +133,10 @@ TokenSet darkTokens()
     set.sidebarHeading = hex(0x8b9198);
     set.sidebarItemText = hex(0xd3d7db);
     set.sidebarItemIcon = hex(0xa9aeb4);
+    set.toolbarBorderBottom = hex(0x3a3f45);
+    set.toolbarIcon = hex(0xc2c8ce);
+    set.folderIcon = hex(0xb9bfc6);
+    set.fileIcon = hex(0xb9bfc6);
     return set;
 }
 
@@ -97,6 +160,10 @@ void writeTokens(const TokenSet &set)
     ui::tokens::sidebarHeading = set.sidebarHeading;
     ui::tokens::sidebarItemText = set.sidebarItemText;
     ui::tokens::sidebarItemIcon = set.sidebarItemIcon;
+    ui::tokens::toolbarBorderBottom = set.toolbarBorderBottom;
+    ui::tokens::toolbarIcon = set.toolbarIcon;
+    ui::tokens::folderIcon = set.folderIcon;
+    ui::tokens::fileIcon = set.fileIcon;
 }
 
 // The two values the person chose, held for this process. They are read by the
@@ -289,11 +356,15 @@ void applyAppearance(bool dark, const QString &accentHex)
     // Capturing it lazily on the first switch back would capture whatever the
     // last switch left behind, and the light theme would come back dark.
     (void)lightTokens();
+    (void)lightPane();
     g_dark = dark;
-    if (dark)
+    if (dark) {
         writeTokens(darkTokens());
-    else
+        writePane(darkPane());
+    } else {
         writeTokens(lightTokens());
+        writePane(lightPane());
+    }
 
     // The selected row: the accent, and white on it. Both are tokens the
     // windows read while they paint, so this is the whole of the change.

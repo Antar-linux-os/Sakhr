@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QFileSystemWatcher>
 #include <QCommandLineParser>
 #include <QIcon>
 
@@ -16,6 +17,7 @@
 
 #include "chrome.h"
 #include "core/assets.h"
+#include "core/settingsstore.h"
 #include "core/theme.h"
 #include "filemanagerwindow.h"
 #include "iconview.h"
@@ -338,5 +340,22 @@ int main(int argc, char *argv[])
         window.browseTo(Fm::FilePath::fromPathStr(local.constData()));
     }
     window.show();
+
+    // The theme and the wallpaper are the person's, and the Settings app writes
+    // them from another process. The window watches the file and repaints, so a
+    // colour chosen there lands here without closing and reopening the window:
+    // the token table is a set of references, so a repaint is the whole change.
+    QFileSystemWatcher themeWatch;
+    themeWatch.addPath(SettingsStore::configFilePath());
+    QObject::connect(&themeWatch, &QFileSystemWatcher::fileChanged, &window,
+                     [&themeWatch, &window](const QString &path) {
+                         theme::applyAppearanceFromSettings();
+                         if (!themeWatch.files().contains(path))
+                             themeWatch.addPath(path);
+                         for (QWidget *widget : QApplication::allWidgets())
+                             widget->update();
+                         window.update();
+                     });
+
     return app.exec();
 }

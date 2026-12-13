@@ -3,6 +3,7 @@
 #include <QColor>
 
 #include "core/panetokens.h"
+#include "ui/tokens.h"
 
 // The design tokens for the file manager window, copied from the mockup's own
 // CSS (sakhr-design-tokens). Every value keeps the token's name, so a reviewer
@@ -18,32 +19,32 @@
 namespace sakhr::fm::tokens {
 
 // ---- colours: windows, light gray -----------------------------------------
-inline const QColor winBg{0xec, 0xee, 0xf0};             // win-bg
-inline const QColor winBorder{0x9e, 0xa3, 0xa9};         // win-border
-inline const QColor winText{0x2b, 0x2d, 0x30};           // win-text
-inline const QColor titlebarBg{0xd9, 0xdb, 0xde};        // titlebar-bg
-inline const QColor titlebarBorderBottom{0xb8, 0xbc, 0xc1}; // titlebar-border-bottom
-inline const QColor titlebarTitle{0x3a, 0x3d, 0x41};     // titlebar-title
-inline const QColor titlebarDot{0xa8, 0xad, 0xb3};       // titlebar-dot
-inline const QColor toolbarBg{0xe3, 0xe5, 0xe8};         // toolbar-bg
-inline const QColor toolbarBorderBottom{0xc2, 0xc6, 0xcb}; // toolbar-border-bottom
-inline const QColor toolbarIcon{0x5c, 0x62, 0x6a};       // toolbar-icon
-inline const QColor fieldBg = sakhr::pane::fieldFill;   // field-bg
-inline const QColor fieldBorder = sakhr::pane::fieldBorder; // field-border
-inline const QColor fieldText{0x33, 0x36, 0x3a};         // field-text
-inline const QColor fieldPlaceholder{0x7a, 0x81, 0x89};  // field-placeholder
-inline const QColor fieldIcon{0x7a, 0x81, 0x89};         // field-icon
-inline const QColor sidebarBg{0xe2, 0xe4, 0xe7};         // sidebar-bg
-inline const QColor sidebarBorder{0xc2, 0xc6, 0xcb};     // sidebar-border
-inline const QColor sidebarHeading{0x6f, 0x75, 0x7d};    // sidebar-heading
-inline const QColor sidebarItemText{0x3d, 0x41, 0x46};   // sidebar-item-text
-inline const QColor sidebarItemIcon{0x5f, 0x65, 0x6d};   // sidebar-item-icon
-inline const QColor sidebarItemSelectedBg{0xcf, 0xd3, 0xd8}; // sidebar-item-selected-bg
-inline const QColor sidebarItemSelectedFg{0x23, 0x26, 0x2a}; // sidebar-item-selected-fg
-inline const QColor gridBg = sakhr::pane::paneBg;       // grid-bg, the pane's
-inline const QColor folderIcon{0x76, 0x7d, 0x85};        // folder-icon
-inline const QColor fileIcon{0x76, 0x7d, 0x85};          // file-icon
-inline const QColor cellLabel = sakhr::pane::rowLabel;  // cell-label, the pane row's
+inline const QColor &winBg = sakhr::ui::tokens::winBg;             // win-bg
+inline const QColor &winBorder = sakhr::ui::tokens::winBorder;         // win-border
+inline const QColor &winText = sakhr::ui::tokens::winText;           // win-text
+inline const QColor &titlebarBg = sakhr::ui::tokens::titlebarBg;        // titlebar-bg
+inline const QColor &titlebarBorderBottom = sakhr::ui::tokens::titlebarBorderBottom; // titlebar-border-bottom
+inline const QColor &titlebarTitle = sakhr::ui::tokens::titlebarTitle;     // titlebar-title
+inline const QColor &titlebarDot = sakhr::ui::tokens::titlebarDot;       // titlebar-dot
+inline const QColor &toolbarBg = sakhr::ui::tokens::toolbarBg;         // toolbar-bg
+inline const QColor &toolbarBorderBottom = sakhr::ui::tokens::toolbarBorderBottom; // toolbar-border-bottom
+inline const QColor &toolbarIcon = sakhr::ui::tokens::toolbarIcon;       // toolbar-icon
+inline const QColor &fieldBg = sakhr::ui::tokens::fieldBg;   // field-bg
+inline const QColor &fieldBorder = sakhr::ui::tokens::fieldBorder; // field-border
+inline const QColor &fieldText = sakhr::ui::tokens::fieldText;         // field-text
+inline const QColor &fieldPlaceholder = sakhr::ui::tokens::fieldPlaceholder;  // field-placeholder
+inline const QColor &fieldIcon = sakhr::ui::tokens::fieldIcon;         // field-icon
+inline const QColor &sidebarBg = sakhr::ui::tokens::sidebarBg;         // sidebar-bg
+inline const QColor &sidebarBorder = sakhr::ui::tokens::sidebarBorder;     // sidebar-border
+inline const QColor &sidebarHeading = sakhr::ui::tokens::sidebarHeading;    // sidebar-heading
+inline const QColor &sidebarItemText = sakhr::ui::tokens::sidebarItemText;   // sidebar-item-text
+inline const QColor &sidebarItemIcon = sakhr::ui::tokens::sidebarItemIcon;   // sidebar-item-icon
+inline const QColor &sidebarItemSelectedBg = sakhr::ui::tokens::sidebarItemSelectedBg; // sidebar-item-selected-bg
+inline const QColor &sidebarItemSelectedFg = sakhr::ui::tokens::sidebarItemSelectedFg; // sidebar-item-selected-fg
+inline const QColor &gridBg = sakhr::ui::tokens::gridBg;       // grid-bg, the pane's
+inline const QColor &folderIcon = sakhr::ui::tokens::folderIcon;        // folder-icon
+inline const QColor &fileIcon = sakhr::ui::tokens::fileIcon;          // file-icon
+inline const QColor &cellLabel = sakhr::ui::tokens::winText;  // cell-label, the pane row's
 
 // Not in the token file: the concept never shows a hovered or selected cell,
 // a scrollbar or an inline edit box. Each one below is the nearest value the
