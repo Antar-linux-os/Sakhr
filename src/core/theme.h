@@ -91,6 +91,13 @@ void applyAppearance(bool dark, const QString &accentHex);
 // draws a surface calls this once, before it builds a widget.
 void applyAppearanceFromSettings();
 bool darkMode();
+// Whether the desktop's picture is light. The tiles' labels and their box are
+// drawn for a dark wallpaper (the emblem is black); on a light picture that text
+// is invisible, so the same values flip to dark ink and a faint dark box. The
+// desktop decides this from the picture it is about to draw, so choosing the
+// white wallpaper in «الألوان» does not leave the icons unreadable.
+void setDesktopBackgroundIsLight(bool light);
+bool desktopBackgroundIsLight();
 QColor accent();
 // The accent the edition ships with when the person has not chosen one:
 // Windows 10's own selection blue.

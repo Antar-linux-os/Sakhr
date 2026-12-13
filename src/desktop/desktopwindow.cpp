@@ -31,10 +31,39 @@ DesktopWindow::DesktopWindow(const QSize &size, QWidget *parent)
     reloadWallpaper();
 }
 
+void DesktopWindow::notePictureBrightness(const QPixmap &picture)
+{
+    if (picture.isNull()) {
+        theme::setDesktopBackgroundIsLight(false);
+        return;
+    }
+    // Eight by eight is enough to tell a white picture from the emblem's black
+    // field, and it costs nothing on a resize.
+    const QImage small = picture.toImage().scaled(8, 8, Qt::IgnoreAspectRatio,
+                                                  Qt::SmoothTransformation);
+    double sum = 0;
+    int counted = 0;
+    for (int y = 0; y < small.height(); ++y) {
+        for (int x = 0; x < small.width(); ++x) {
+            const QColor pixel = small.pixelColor(x, y);
+            // The eye weights green most; this is the usual luma.
+            sum += (0.299 * pixel.red() + 0.587 * pixel.green() + 0.114 * pixel.blue()) / 255.0;
+            ++counted;
+        }
+    }
+    const double average = counted > 0 ? sum / counted : 0.0;
+    theme::setDesktopBackgroundIsLight(average > 0.6);
+}
+
 void DesktopWindow::refreshAppearance()
 {
     reloadWallpaper();
     update();
+    // The tiles are children with their own paint events, and the light-picture
+    // flag changes their ink: a parent update alone would leave them in the old
+    // colour until something else redrew them.
+    for (QWidget *child : findChildren<QWidget *>())
+        child->update();
 }
 
 QRect DesktopWindow::iconColumnRect() const
@@ -71,6 +100,7 @@ void DesktopWindow::reloadWallpaper()
                                               Qt::SmoothTransformation);
             m_wallpaper = filled;
             m_wallpaperBackground = QColor(0, 0, 0);
+            notePictureBrightness(filled);
             // The desktop paints the picture at the window's own top-left after
             // the background, so a cover-scaled picture needs no offset of its
             // own: it is never smaller than the window.
@@ -82,6 +112,7 @@ void DesktopWindow::reloadWallpaper()
     }
     m_wallpaperOwn = false;
     const assets::Image picture = assets::wallpaper();
+    notePictureBrightness(picture.pixmap);
     if (picture.isNull()) {
         m_wallpaper = QPixmap();
         m_wallpaperBackground = theme::background();

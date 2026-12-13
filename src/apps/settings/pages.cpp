@@ -29,6 +29,7 @@
 #include <QPainter>
 #include <QVBoxLayout>
 
+#include "core/assets.h"
 #include "core/settingsstore.h"
 #include "core/theme.h"
 #include "tokens.h"
@@ -323,8 +324,50 @@ ColoursPage::ColoursPage(SettingsStore *store, QWidget *parent)
     // the file is the only way to break it, and the window then says which file
     // it cannot read instead of showing a black screen.
     auto *wallpapers = new QWidget(this);
-    auto *wallpaperLine = new QHBoxLayout(wallpapers);
-    wallpaperLine->setContentsMargins(0, 0, 0, tokens::rowPaddingV);
+    auto *wallpaperColumn = new QVBoxLayout(wallpapers);
+    wallpaperColumn->setContentsMargins(0, 0, 0, tokens::rowPaddingV);
+    wallpaperColumn->setSpacing(6);
+
+    // The pictures the edition ships, one thumbnail each, built from whatever is
+    // in data/wallpapers/: a picture added or removed there appears or disappears
+    // here with no code change. Then the emblem and a file of the person's own.
+    auto *shippedLine = new QHBoxLayout();
+    shippedLine->setContentsMargins(0, 0, 0, 0);
+    shippedLine->setSpacing(5);
+    wallpaperGroup_ = new QButtonGroup(wallpapers);
+    wallpaperGroup_->setExclusive(true);
+    const QString current = store_ ? store_->wallpaperPath() : QString();
+    for (const assets::Wallpaper &picture : assets::shippedWallpapers()) {
+        auto *thumb = new QPushButton(wallpapers);
+        thumb->setFixedSize(44, 26);
+        thumb->setCheckable(true);
+        thumb->setCursor(Qt::PointingHandCursor);
+        thumb->setToolTip(picture.name);
+        thumb->setAccessibleName(picture.name);
+        QPixmap art(picture.path);
+        if (!art.isNull()) {
+            thumb->setIcon(QIcon(art.scaled(40, 22, Qt::KeepAspectRatioByExpanding,
+                                            Qt::SmoothTransformation)));
+            thumb->setIconSize(QSize(40, 22));
+        }
+        thumb->setStyleSheet(QStringLiteral(
+                                 "QPushButton { background: %1; border: 1px solid %2;"
+                                 " border-radius: 4px; }"
+                                 "QPushButton:checked { border: 2px solid %3; }")
+                                 .arg(tokens::fieldBg.name(), tokens::fieldBorder.name(),
+                                      tokens::winText.name()));
+        thumb->setProperty("wallpaper", picture.path);
+        wallpaperGroup_->addButton(thumb);
+        if (picture.path == current)
+            thumb->setChecked(true);
+        shippedLine->addWidget(thumb);
+    }
+    shippedLine->addStretch(1);
+    if (shippedLine->count() > 1)
+        wallpaperColumn->addLayout(shippedLine);
+
+    auto *wallpaperLine = new QHBoxLayout();
+    wallpaperLine->setContentsMargins(0, 0, 0, 0);
     wallpaperLine->setSpacing(6);
     wallpaperValue_ = text(QString(), tokens::fontRowLabel, tokens::rowLabel);
     wallpaperLine->addWidget(wallpaperValue_, 0, Qt::AlignVCenter);
@@ -337,8 +380,10 @@ ColoursPage::ColoursPage(SettingsStore *store, QWidget *parent)
     wallpaperLine->addWidget(pick);
     wallpaperLine->addWidget(reset);
     wallpaperLine->addStretch(1);
-    addWideRow(QStringLiteral("الخلفية"), QStringLiteral("صورة من جهازك، أو صورة صخر"),
-               wallpapers);
+    wallpaperColumn->addLayout(wallpaperLine);
+
+    addWideRow(QStringLiteral("الخلفية"),
+               QStringLiteral("صورة من صور صخر، أو صورة من جهازك"), wallpapers);
 
     if (store_) {
         dark_->setOn(store_->darkMode());
@@ -378,10 +423,20 @@ ColoursPage::ColoursPage(SettingsStore *store, QWidget *parent)
             if (file.isEmpty())
                 return;
             store_->setWallpaperPath(file);
+            for (QAbstractButton *button : wallpaperGroup_->buttons())
+                button->setChecked(false);
             wallpaperValue_->setText(wallpaperName());
         });
+        connect(wallpaperGroup_, &QButtonGroup::buttonClicked, this,
+                [this](QAbstractButton *button) {
+                    store_->setWallpaperPath(button->property("wallpaper").toString());
+                    wallpaperValue_->setText(wallpaperName());
+                });
         connect(reset, &QPushButton::clicked, this, [this]() {
             store_->setWallpaperPath(QString());
+            // The emblem is the default, so no thumbnail is the chosen one.
+            for (QAbstractButton *button : wallpaperGroup_->buttons())
+                button->setChecked(false);
             wallpaperValue_->setText(wallpaperName());
         });
     }

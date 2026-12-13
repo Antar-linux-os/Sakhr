@@ -35,6 +35,9 @@ protected:
 
 private:
     void placeColumn();
+    // Tells the theme whether the picture behind the icons is light, so the
+    // labels flip to dark ink on a white wallpaper instead of vanishing.
+    void notePictureBrightness(const QPixmap &picture);
     void reloadWallpaper();
 
     IconColumn *m_column = nullptr;

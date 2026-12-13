@@ -106,6 +106,7 @@ private:
     QLabel *darkState_ = nullptr;
     QLabel *wallpaperValue_ = nullptr;
     QButtonGroup *accentGroup_ = nullptr;
+    QButtonGroup *wallpaperGroup_ = nullptr;
 };
 
 // عام: the shell's own language, digits and calendar, and the weak-device

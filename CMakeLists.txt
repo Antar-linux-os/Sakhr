@@ -93,3 +93,6 @@ install(FILES data/openbox/rc.xml
 # a layout toggle the session does not switch on.
 install(FILES data/xkb-options DESTINATION ${CMAKE_INSTALL_DATADIR}/sakhr)
 install(FILES data/wallpaper.jpg data/logo.png DESTINATION ${CMAKE_INSTALL_DATADIR}/sakhr)
+# The pictures the Home edition offers beside the emblem. One directory, so
+# removing them is removing this line and data/wallpapers/.
+install(DIRECTORY data/wallpapers DESTINATION ${CMAKE_INSTALL_DATADIR}/sakhr)

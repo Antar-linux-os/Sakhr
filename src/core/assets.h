@@ -3,6 +3,7 @@
 #include <QColor>
 #include <QPixmap>
 #include <QString>
+#include <QVector>
 
 namespace sakhr::assets {
 
@@ -22,6 +23,20 @@ Image wallpaper();
 
 // Where it was found, for the log line and for the report.
 QString wallpaperPath();
+
+// One picture the edition ships as a choice in the picker.
+struct Wallpaper
+{
+    QString name;  // the file's name without its extension, for the tooltip
+    QString path;  // where it is now, in the build tree or installed
+};
+
+// Every picture in data/wallpapers/, sorted by file name. The picker builds its
+// row from this list, so a picture added or removed there appears or disappears
+// with no code change and no table to keep in step. Empty when the directory is
+// not installed, which is what a light build that carries no pictures looks
+// like.
+QVector<Wallpaper> shippedWallpapers();
 
 // The interface's one logo, lifted to a flat tint at the size asked for: the
 // artwork's own luminance is the alpha, so it drops onto the button with no

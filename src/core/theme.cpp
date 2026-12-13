@@ -102,6 +102,7 @@ void writeTokens(const TokenSet &set)
 // The two values the person chose, held for this process. They are read by the
 // accessors below on every paint, so a change needs no window rebuilt.
 bool g_dark = false;
+bool g_lightDesktop = false;
 QColor g_accent;
 
 // A colour that reads on both the light and the dark surface: white on the
@@ -158,20 +159,29 @@ QColor powerBtnBorder() { return hex(0x45494f); }
 QColor powerIcon() { return hex(0xb9bec4); }
 QColor powerLabel() { return hex(0xa9aeb4); }
 
-QColor tileIcon() { return hex(0xc6cbd1); }
-QColor tileLabel() { return hex(0xc9ced4); }
-QColor tileBg() { return QColor(255, 255, 255, 26); }         // rgba(255,255,255,.10)
-QColor tileHoverBg() { return QColor(255, 255, 255, 36); }    // rgba(255,255,255,.14)
+QColor tileIcon() { return g_lightDesktop ? hex(0x3d4146) : hex(0xc6cbd1); }
+QColor tileLabel() { return g_lightDesktop ? hex(0x2b2d30) : hex(0xc9ced4); }
+QColor tileBg()
+{
+    return g_lightDesktop ? QColor(0, 0, 0, 18) : QColor(255, 255, 255, 26);
+}
+QColor tileHoverBg()
+{
+    return g_lightDesktop ? QColor(0, 0, 0, 30) : QColor(255, 255, 255, 36);
+}
 QColor tileSelectedBg()
 {
     if (g_accent.isValid()) {
         QColor tint = g_accent;
-        tint.setAlpha(110);
+        tint.setAlpha(g_lightDesktop ? 140 : 110);
         return tint;
     }
-    return QColor(255, 255, 255, 44); // rgba(255,255,255,.17)
+    return g_lightDesktop ? QColor(0, 0, 0, 40) : QColor(255, 255, 255, 44);
 }
-QColor tileBorder() { return QColor(255, 255, 255, 26); }     // rgba(255,255,255,.10)
+QColor tileBorder()
+{
+    return g_lightDesktop ? QColor(0, 0, 0, 26) : QColor(255, 255, 255, 26);
+}
 
 // The window frame is drawn from the same table as the applications' own
 // surfaces, so the dark set moves the title bar and the body together and there
@@ -248,6 +258,16 @@ QFont arabicFont(int pixelSize, int weight)
 bool darkMode()
 {
     return g_dark;
+}
+
+void setDesktopBackgroundIsLight(bool light)
+{
+    g_lightDesktop = light;
+}
+
+bool desktopBackgroundIsLight()
+{
+    return g_lightDesktop;
 }
 
 QColor defaultAccent()
