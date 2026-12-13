@@ -4,6 +4,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QVBoxLayout>
+#include <QStringList>
 
 #include "core/theme.h"
 
@@ -101,6 +102,21 @@ void IconTile::mouseReleaseEvent(QMouseEvent *event)
     if (!rect().contains(event->pos()))
         return;
     emit activated();
+}
+
+QString IconColumn::describeTiles() const
+{
+    QStringList parts;
+    for (IconTile *tile : m_tiles) {
+        const QRect rect = tile->geometry();
+        parts.append(QStringLiteral("tile-%1=%2,%3,%4,%5")
+                         .arg(tile->command())
+                         .arg(rect.x())
+                         .arg(rect.y())
+                         .arg(rect.width())
+                         .arg(rect.height()));
+    }
+    return parts.join(QLatin1Char(' '));
 }
 
 IconColumn::IconColumn(QWidget *parent)

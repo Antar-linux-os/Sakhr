@@ -55,6 +55,32 @@ void DesktopWindow::notePictureBrightness(const QPixmap &picture)
     theme::setDesktopBackgroundIsLight(average > 0.6);
 }
 
+QString DesktopWindow::describeTiles() const
+{
+    if (!m_column)
+        return QString();
+    // The column is placed inside the desktop, so its own coordinates are
+    // relative to it: the offsets are added here, once, instead of in every
+    // reader.
+    const QPoint origin = m_column->pos();
+    QStringList parts;
+    for (const QString &part : m_column->describeTiles().split(QLatin1Char(' '))) {
+        const int equals = part.indexOf(QLatin1Char('='));
+        if (equals <= 0)
+            continue;
+        const QStringList numbers = part.mid(equals + 1).split(QLatin1Char(','));
+        if (numbers.size() != 4)
+            continue;
+        parts.append(QStringLiteral("%1=%2,%3,%4,%5")
+                         .arg(part.left(equals))
+                         .arg(numbers.at(0).toInt() + origin.x())
+                         .arg(numbers.at(1).toInt() + origin.y())
+                         .arg(numbers.at(2))
+                         .arg(numbers.at(3)));
+    }
+    return parts.join(QLatin1Char(' '));
+}
+
 void DesktopWindow::refreshAppearance()
 {
     reloadWallpaper();

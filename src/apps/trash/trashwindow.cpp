@@ -9,6 +9,7 @@
 #include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QShortcut>
 #include <QStandardPaths>
 #include <QTextStream>
 #include <QUrl>
@@ -142,6 +143,20 @@ TrashWindow::TrashWindow(QWidget *parent)
     footLine->addStretch(1);
     outer->addWidget(foot);
 
+    // The keyboard, because a window a person has to aim a mouse at is a window
+    // that gets used once. Return puts the selected item back where it came
+    // from, which is the one thing this window is for; Ctrl+Delete empties it,
+    // with the question the button asks.
+    auto *restoreKey = new QShortcut(QKeySequence(Qt::Key_Return), this);
+    restoreKey->setContext(Qt::WindowShortcut);
+    connect(restoreKey, &QShortcut::activated, this, &TrashWindow::restoreSelected);
+    auto *restoreEnter = new QShortcut(QKeySequence(Qt::Key_Enter), this);
+    restoreEnter->setContext(Qt::WindowShortcut);
+    connect(restoreEnter, &QShortcut::activated, this, &TrashWindow::restoreSelected);
+    auto *emptyKey = new QShortcut(QKeySequence(QStringLiteral("Ctrl+Delete")), this);
+    emptyKey->setContext(Qt::WindowShortcut);
+    connect(emptyKey, &QShortcut::activated, this, &TrashWindow::emptyTrash);
+
     theme::applyLayoutDirection(this);
     reload();
 }
@@ -165,6 +180,10 @@ void TrashWindow::reload()
                              ? entry.originalPath
                              : QStringLiteral("اتحذف في %1\nمن %2").arg(entry.deletedAt, entry.originalPath));
     }
+    // The first item is selected, so Return has something to put back the
+    // moment the window opens.
+    if (m_list->count() > 0)
+        m_list->setCurrentRow(0);
     m_status->setText(entries.isEmpty()
                           ? QStringLiteral("سلة المهملات فاضية")
                           : QStringLiteral("%1 عنصر في سلة المهملات").arg(entries.size()));
@@ -208,10 +227,16 @@ void TrashWindow::emptyTrash()
 {
     if (m_list->count() == 0)
         return;
-    const auto answer = QMessageBox::question(
-        this, QStringLiteral("إفراغ سلة المهملات"),
-        QStringLiteral("هيتشال %1 عنصر نهائي. مفيش رجوع بعد كده.").arg(m_list->count()));
-    if (answer != QMessageBox::Yes)
+    // Yes is the default button: the question was reached by asking for the
+    // empty, so Return is the answer, and Escape is the way out.
+    QMessageBox question(QMessageBox::Question, QStringLiteral("إفراغ سلة المهملات"),
+                         QStringLiteral("هيتشال %1 عنصر نهائي. مفيش رجوع بعد كده.")
+                             .arg(m_list->count()),
+                         QMessageBox::Yes | QMessageBox::No, this);
+    question.setDefaultButton(QMessageBox::Yes);
+    question.button(QMessageBox::Yes)->setText(QStringLiteral("إفراغ"));
+    question.button(QMessageBox::No)->setText(QStringLiteral("إلغاء"));
+    if (question.exec() != QMessageBox::Yes)
         return;
     QDir files(filesDir());
     const QFileInfoList items = files.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot

@@ -26,6 +26,10 @@ public:
     // without a logout.
     void refreshAppearance();
 
+    // The tiles' rectangles in this window's coordinates, for the shell's state
+    // line. See IconColumn::describeTiles.
+    QString describeTiles() const;
+
 signals:
     void iconActivated(const QString &label, const QString &command);
 

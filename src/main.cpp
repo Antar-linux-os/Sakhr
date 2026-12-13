@@ -590,7 +590,7 @@ int main(int argc, char *argv[])
         }
     };
 
-    ipc.setStateProvider([&menu, &quick, &panel, &calendar, &notice]() {
+    ipc.setStateProvider([&menu, &quick, &panel, &calendar, &notice, &desktop]() {
         return QStringLiteral("menu=%1 quick=%2 calendar=%3 month=%4 results=%5 notice=%6 %7 "
                               "recent=%8")
             .arg(menu.isVisible() ? 1 : 0)
@@ -601,7 +601,8 @@ int main(int argc, char *argv[])
             .arg(notice.isVisible() ? 1 : 0)
             .arg(panel.describe())
             .arg(menu.recentCount()) + QLatin1Char(' ') + menu.recentGeometry()
-            + QLatin1Char(' ') + menu.allAppsGeometry();
+            + QLatin1Char(' ') + menu.allAppsGeometry() + QLatin1Char(' ')
+            + desktop.describeTiles();
     });
 
     QObject::connect(&ipc, &ShellIpc::commandReceived, &menu, [&](const QString &command) {
