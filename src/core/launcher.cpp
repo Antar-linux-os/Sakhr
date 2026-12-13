@@ -180,14 +180,36 @@ QString Launcher::terminalProgram()
     if (!override.isEmpty())
         return override;
 
-    static const char *const candidates[] = {
-        "sakhr-terminal", "qterminal", "foot", "xterm", "konsole", "gnome-terminal",
-        "alacritty", "kitty",
-    };
-    for (const char *candidate : candidates) {
-        const QString found = QStandardPaths::findExecutable(QString::fromLatin1(candidate));
-        if (!found.isEmpty())
-            return found;
+    // The edition's own terminal, by name, from one word in a file the image
+    // ships: Home carries konsole and the light edition carries qterminal, and a
+    // third emulator arriving in a package list must not silently change which one
+    // the desktop opens. Without this the picker took the first one it found, which
+    // is why a walk on an image that happened to carry qterminal opened qterminal
+    // while the shipping Home image opens konsole, and nothing said so.
+    QString intended;
+    QFile wanted(QStringLiteral("/etc/sakhr/terminal"));
+    if (wanted.open(QIODevice::ReadOnly | QIODevice::Text))
+        intended = QString::fromUtf8(wanted.readAll()).trimmed();
+
+    QStringList candidates;
+    if (!intended.isEmpty())
+        candidates << intended;
+    for (const char *candidate : {"sakhr-terminal", "konsole", "qterminal", "foot", "xterm",
+                                  "lxterminal", "gnome-terminal", "alacritty", "kitty"})
+        candidates << QString::fromLatin1(candidate);
+
+    for (const QString &candidate : candidates) {
+        const QString found = QStandardPaths::findExecutable(candidate);
+        if (found.isEmpty())
+            continue;
+        // Said out loud, in the session log, because which terminal the desktop
+        // opens is otherwise only visible by looking at a window's title.
+        if (!intended.isEmpty() && candidate != intended)
+            qWarning("sakhr-shell: the edition's terminal %s is not installed; using %s",
+                     qUtf8Printable(intended), qUtf8Printable(candidate));
+        else
+            qInfo("sakhr-shell: the session's terminal is %s", qUtf8Printable(candidate));
+        return found;
     }
     return QString();
 }
