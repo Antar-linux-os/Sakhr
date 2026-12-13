@@ -346,10 +346,10 @@ int main(int argc, char *argv[])
     // colour chosen there lands here without closing and reopening the window:
     // the token table is a set of references, so a repaint is the whole change.
     QFileSystemWatcher themeWatch;
-    themeWatch.addPath(SettingsStore::configFilePath());
+    themeWatch.addPath(sakhr::SettingsStore::configFilePath());
     QObject::connect(&themeWatch, &QFileSystemWatcher::fileChanged, &window,
                      [&themeWatch, &window](const QString &path) {
-                         theme::applyAppearanceFromSettings();
+                         sakhr::theme::applyAppearanceFromSettings();
                          if (!themeWatch.files().contains(path))
                              themeWatch.addPath(path);
                          for (QWidget *widget : QApplication::allWidgets())
