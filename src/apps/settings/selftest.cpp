@@ -687,7 +687,7 @@ exit 0
                   QStringLiteral("the first button is written to settings.conf"));
             check(page->pinnedChoice(0) == QStringLiteral("firefox"),
                   QStringLiteral("and the picker shows it"));
-            // «فاضي» means no button, and it clears the key rather than leaving
+            // «فارغ» means no button, and it clears the key rather than leaving
             // the old program behind.
             page->setPinnedChoice(0, QString());
             check(conf().value(QStringLiteral("panel/pinned0")).toString().isEmpty(),
