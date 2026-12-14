@@ -99,7 +99,7 @@ QString TrashWindow::stateLine()
 }
 
 TrashWindow::TrashWindow(QWidget *parent)
-    : FrameWindow(QStringLiteral("سلة المهملات — صخر"), parent)
+    : FrameWindow(QStringLiteral("سلة المحذوفات — صخر"), parent)
 {
     setMinimumSize(560, 420);
 

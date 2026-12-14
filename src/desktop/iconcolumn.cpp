@@ -33,7 +33,7 @@ const TileSpec kTiles[] = {
     {"الطرفية", Glyph::Terminal, "sakhr-terminal"},
     {"الإعدادات", Glyph::Settings, "sakhr-settings"},
     {"المتجر", Glyph::Store, "sakhr-store"},
-    {"المهملات", Glyph::Trash, "sakhr-trash"},
+    {"سلة المحذوفات", Glyph::Trash, "sakhr-trash"},
 };
 
 } // namespace
