@@ -655,7 +655,7 @@ int main(int argc, char *argv[])
             // warn when the key is still not ours.
             auto attempts = std::make_shared<int>(0);
             auto grab = std::make_shared<std::function<void()>>();
-            *grab = [&superKey, &app, &runShortcut, attempts, grab]() {
+            *grab = [&superKey, &app, &runShortcut, &menu, &panel, menuRightEdge, attempts, grab]() {
                 QString error;
                 bool ok = false;
                 if (!superKey.hasConnection()) {
@@ -663,12 +663,22 @@ int main(int argc, char *argv[])
                     const bool connected = superKey.install(&error, true);
                     if (connected) {
                         // The menu opens on the key coming up, not going down.
-                        // Opened on the press it is closed again 56 ms later by
-                        // the release that follows, which is Qt closing a popup
-                        // whose opening press has ended. Opening on the release
-                        // leaves nothing behind it to close it.
+                        // A Qt::Popup that appears while the key that opened it
+                        // is still down is closed again by Qt 60-80 ms later -
+                        // the log shows Close before Hide before Deactivate, so
+                        // it is not a focus change. Opening on the release takes
+                        // away that one cause, and a menu that still goes away on
+                        // its own is put back once, with a line in the log.
                         QObject::connect(&superKey, &SuperKeyGrab::superReleased, &app,
-                                         [&runShortcut]() { runShortcut(QStringLiteral("win")); });
+                                         [&menu, &panel, menuRightEdge, &runShortcut]() {
+                                             runShortcut(QStringLiteral("win"));
+                                             QTimer::singleShot(400, &menu, [&menu, &panel, menuRightEdge]() {
+                                                 if (menu.isVisible())
+                                                     return;
+                                                 qInfo("sakhr-shell: menu closed itself right after Super; showing it again");
+                                                 menu.popUp(panel.geometry(), menuRightEdge);
+                                             });
+                                         });
                         QObject::connect(&superKey, &SuperKeyGrab::shortcutTriggered, &app,
                                          runShortcut);
                         ok = superKey.superGrabbed();
