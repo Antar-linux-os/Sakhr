@@ -11,7 +11,11 @@
 namespace sakhr {
 namespace {
 
-constexpr int kTileWidth = 92;
+// Wide enough for the longest label the column carries, «سلة المحذوفات». At 92 the
+// first letters were cut off the right edge: the label is drawn centred in the tile
+// width with no wrapping, so a name longer than the tile loses its beginning, which
+// in Arabic is the end of the line - the frame showed «ة المحذوفات».
+constexpr int kTileWidth = 124;
 // Tall enough for the Arabic descenders (الموسيقى, المتجر) under the label.
 constexpr int kTileHeight = 66;
 constexpr int kTileBox = 44;
