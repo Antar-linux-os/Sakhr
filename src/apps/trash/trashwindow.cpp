@@ -145,7 +145,7 @@ TrashWindow::TrashWindow(QWidget *parent)
     footLine->setContentsMargins(pane::panePaddingH, 8, pane::panePaddingH, 10);
     footLine->setSpacing(8);
     m_restore = new QPushButton(QStringLiteral("استرجاع"), foot);
-    m_empty = new QPushButton(QStringLiteral("إفراغ سلة المهملات"), foot);
+    m_empty = new QPushButton(QStringLiteral("إفراغ سلة المحذوفات"), foot);
     // The font first, then the width measured in that font: measuring before the
     // font is set measures the default one and sizes the button for text that is
     // not what it draws.
@@ -259,7 +259,7 @@ void TrashWindow::reload()
     // manager's sidebar all say «سلة المحذوفات», and this line said «المهملات» in
     // both of its states. Only the name changes here.
     m_status->setText(entries.isEmpty()
-                          ? QStringLiteral("سلة المحذوفات فاضية")
+                          ? QStringLiteral("سلة المحذوفات فارغة")
                           : QStringLiteral("%1 عنصر في سلة المحذوفات").arg(entries.size()));
     updateButtons();
 }
@@ -303,7 +303,7 @@ void TrashWindow::emptyTrash()
         return;
     // Yes is the default button: the question was reached by asking for the
     // empty, so Return is the answer, and Escape is the way out.
-    QMessageBox question(QMessageBox::Question, QStringLiteral("إفراغ سلة المهملات"),
+    QMessageBox question(QMessageBox::Question, QStringLiteral("إفراغ سلة المحذوفات"),
                          QStringLiteral("هيتشال %1 عنصر نهائي. مفيش رجوع بعد كده.")
                              .arg(m_list->count()),
                          QMessageBox::Yes | QMessageBox::No, this);
