@@ -154,7 +154,10 @@ timeout 5 xdotool key --clearmodifiers Escape; sleep 1
 close_popups
 
 # 7: quick settings open.
-timeout 5 close_popups
+# `close_popups` is a shell function: `timeout` can only run a program, so
+# `timeout 5 close_popups` failed with "No such file or directory" and the popups stayed
+# open for the rows that followed. The function's own calls are bounded.
+close_popups
 timeout 5 xdotool key --clearmodifiers super+a; sleep 1
 AFTER_Q=$(state)
 case "$AFTER_Q" in
@@ -268,6 +271,9 @@ esac
 
 # 21-24: rows with no equivalent are skipped by name, not hidden.
 skip "win-tab" "no equivalent in this release (PLAN.md section 5)"
+for id in win-shift-s win-v win-p; do
+    skip "$id" "no equivalent in this release; named here so it is not silently missing"
+done
 # The application rows wait for our own applications (week 3).
 for id in app-clipboard app-delete app-shift-delete app-rename app-new-folder app-properties app-refresh app-find; do
     skip "$id" "belongs to the application; sakhr-files arrives in week 3"

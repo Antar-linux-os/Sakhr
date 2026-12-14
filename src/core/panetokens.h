@@ -13,21 +13,21 @@
 namespace sakhr::pane {
 
 // ---- colours: the pane -----------------------------------------------------
-inline const QColor paneBg{0xf1, 0xf2, 0xf4};            // pane-bg
-inline const QColor paneTitle{0x25, 0x28, 0x2b};         // pane-title
-inline const QColor paneSubtitle{0x6f, 0x75, 0x7d};      // pane-subtitle
-inline const QColor rowDivider{0xd5, 0xd8, 0xdc};        // row-divider
-inline const QColor rowLabel{0x2c, 0x2f, 0x33};          // row-label
-inline const QColor rowDesc{0x6f, 0x75, 0x7d};           // row-desc
-inline const QColor noteBg{0xe6, 0xe8, 0xea};            // note-bg
-inline const QColor noteBorder{0xcf, 0xd3, 0xd8};        // note-border
-inline const QColor noteText{0x4a, 0x4f, 0x55};          // note-text
+inline QColor paneBg{0xf1, 0xf2, 0xf4};            // pane-bg
+inline QColor paneTitle{0x25, 0x28, 0x2b};         // pane-title
+inline QColor paneSubtitle{0x6f, 0x75, 0x7d};      // pane-subtitle
+inline QColor rowDivider{0xd5, 0xd8, 0xdc};        // row-divider
+inline QColor rowLabel{0x2c, 0x2f, 0x33};          // row-label
+inline QColor rowDesc{0x6f, 0x75, 0x7d};           // row-desc
+inline QColor noteBg{0xe6, 0xe8, 0xea};            // note-bg
+inline QColor noteBorder{0xcf, 0xd3, 0xd8};        // note-border
+inline QColor noteText{0x4a, 0x4f, 0x55};          // note-text
 
 // ---- the field: a button, an input, the same chrome ------------------------
-inline const QColor fieldFill{0xf7, 0xf8, 0xf9};         // field-bg
-inline const QColor fieldBorder{0xc2, 0xc6, 0xcb};       // field-border
-inline const QColor fieldHover{0xff, 0xff, 0xff};
-inline const QColor fieldPressed{0xe6, 0xe8, 0xea};      // note-bg, the one step darker
+inline QColor fieldFill{0xf7, 0xf8, 0xf9};         // field-bg
+inline QColor fieldBorder{0xc2, 0xc6, 0xcb};       // field-border
+inline QColor fieldHover{0xff, 0xff, 0xff};
+inline QColor fieldPressed{0xe6, 0xe8, 0xea};      // note-bg, the one step darker
 inline constexpr int radiusField = 5;                    // toolbar-field
 
 // ---- metrics: the pane -----------------------------------------------------

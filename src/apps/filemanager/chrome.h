@@ -182,6 +182,10 @@ protected:
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void leaveEvent(QEvent *event) override;
+    // The places and the devices do not always fit: on a short window the last
+    // device row was painted past the window's edge and cut mid-word. The list
+    // scrolls inside the sidebar instead, which is what a list does.
+    void wheelEvent(QWheelEvent *event) override;
     QSize sizeHint() const override;
 
 private:
@@ -194,6 +198,10 @@ private:
 
     int rowAt(const QPoint &pos) const;
     void layoutRows();
+    void clampScroll();
+
+    int m_scroll = 0;
+    int m_contentHeight = 0;
 
     QVector<Place> places_;
     QVector<DeviceEntry> devices_;

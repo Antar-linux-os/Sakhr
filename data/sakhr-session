@@ -17,10 +17,43 @@ set -e
 SAKHR_DATA="${SAKHR_DATA:-/usr/share/sakhr}"
 SAKHR_COMPOSITOR="${SAKHR_COMPOSITOR:-labwc}"
 
+# A session that ends without reaching its window manager has to say so: the
+# caller sends this script's stderr to the session log, and the absence of windows
+# is not a diagnosis. The exec below replaces this process, so a trap that fires
+# means the session stopped before the window manager was started.
+trap 'rc=$?; echo "sakhr-session: ended before the window manager, rc=$rc" >&2' EXIT
+echo "sakhr-session: compositor=$SAKHR_COMPOSITOR data=$SAKHR_DATA" >&2
+if [ ! -r "$SAKHR_DATA/session/openbox-rc.xml" ]; then
+	echo "sakhr-session: no window manager config at $SAKHR_DATA/session/openbox-rc.xml" >&2
+fi
+
 case "$SAKHR_COMPOSITOR" in
     openbox)
         sakhr-shell &
-        exec openbox --config-file "$SAKHR_DATA/session/openbox-rc.xml"
+        # The caption order follows the language, because it is a fact about how the person
+        # reads, not a constant: Windows in Arabic mirrors its buttons to the left edge with
+        # close outermost, and Windows in English puts close at the right edge. The language
+        # is chosen per install since the display manager reads one file for it, so this is
+        # the second fact that varies and it is decided in the same place - here, from the
+        # language the session already has, into a copy openbox is started with.
+        # The letters are openbox's own: N is the window icon and I is iconify. This wrote N,
+        # which is why every window carried the application's icon in the slot where the minimise
+        # button belongs and no frame ever showed a minimise mark - the icon was drawn there
+        # instead, at its own size, over the button. Windows puts close outermost at the leading
+        # edge in a right-to-left language and minimise outermost in a left-to-right one, so the
+        # two layouts are C M I L and I M C L.
+        case "${LANG%%.*}" in
+            ar|ar_*) layout=CMIL ;;
+            *) layout=IMCL ;;
+        esac
+        rc="$SAKHR_DATA/session/openbox-rc.xml"
+        if [ -w "${XDG_RUNTIME_DIR:-/tmp}" ] && [ -r "$rc" ]; then
+            sed "s|<titleLayout>[^<]*</titleLayout>|<titleLayout>$layout</titleLayout>|" \
+                "$rc" > "${XDG_RUNTIME_DIR:-/tmp}/openbox-rc.xml" 2>/dev/null &&
+                rc="${XDG_RUNTIME_DIR:-/tmp}/openbox-rc.xml"
+        fi
+        echo "sakhr-session: caption layout=$layout from LANG=${LANG:-unset}" >&2
+        exec openbox --config-file "$rc"
         ;;
     labwc)
         exec labwc -c "$SAKHR_DATA/session/labwc"

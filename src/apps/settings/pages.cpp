@@ -4,7 +4,13 @@
 
 #include "ui/alignment.h"
 
+#include <QAbstractButton>
+#include <QButtonGroup>
+#include <QPair>
+#include <QVector>
+#include <QColorDialog>
 #include <QComboBox>
+#include <QFileDialog>
 #include <QDir>
 #include <QFile>
 #include <QPainterPath>
@@ -25,6 +31,8 @@
 #include <QPainter>
 #include <QVBoxLayout>
 
+#include "core/arabiccount.h"
+#include "core/assets.h"
 #include "core/settingsstore.h"
 #include "core/theme.h"
 #include "tokens.h"
@@ -182,7 +190,7 @@ AppearancePage::AppearancePage(SettingsStore *store, QWidget *parent)
     animationState_->setWordWrap(false);
     // The concept puts the switch on its own line under the words, at the
     // right of the pane, with the state word to its left.
-    addRow(QStringLiteral("الأنيميشن"), QStringLiteral("حركة النوافذ والقوائم"), nullptr);
+    addRow(QStringLiteral("التأثيرات"), QStringLiteral("حركة النوافذ والقوائم"), nullptr);
     auto *switchLine = new QHBoxLayout();
     switchLine->setContentsMargins(0, 0, 0, tokens::rowPaddingV);
     switchLine->setSpacing(tokens::toggleGap);
@@ -201,7 +209,7 @@ AppearancePage::AppearancePage(SettingsStore *store, QWidget *parent)
                transparency_);
 
     column_->addStretch(1);
-    addNote(QStringLiteral("للأجهزة الضعيفة: أوقف الأنيميشن واجعل الشفافية بدون."));
+    addNote(QStringLiteral("للأجهزة الضعيفة: أوقف التأثيرات وألغِ الشفافية."));
 
     if (store_) {
         animation_->setOn(store_->effectsEnabled());
@@ -234,6 +242,243 @@ void AppearancePage::syncState()
     animationState_->setText(animationState());
 }
 
+
+// ---- ColoursPage ------------------------------------------------------------
+
+ColoursPage::ColoursPage(SettingsStore *store, QWidget *parent)
+    : SettingsPage(QStringLiteral("الألوان والخلفية"),
+                   QStringLiteral("الوضع ولون التمييز وصورة الخلفية"), parent)
+    , store_(store)
+{
+    addDivider();
+
+    // ---- الوضع الداكن -------------------------------------------------------
+    // Windows 10 puts "Choose your default app mode" here, with Light and Dark
+    // as the two answers, and the light one is what it starts on. The switch is
+    // the same control the rest of this page uses, so the page reads as one
+    // hand.
+    dark_ = new ToggleSwitch(this);
+    darkState_ = text(QString(), tokens::fontToggleState, tokens::toggleState);
+    darkState_->setWordWrap(false);
+    addRow(QStringLiteral("الوضع الداكن"),
+           QStringLiteral("نوافذ رمادية داكنة بدلاً من الفاتحة"), nullptr);
+    auto *darkLine = new QHBoxLayout();
+    darkLine->setContentsMargins(0, 0, 0, tokens::rowPaddingV);
+    darkLine->setSpacing(tokens::toggleGap);
+    darkLine->addWidget(dark_, 0, Qt::AlignVCenter);
+    darkLine->addWidget(darkState_, 0, Qt::AlignVCenter);
+    darkLine->addStretch(1);
+    column_->addLayout(darkLine);
+
+    addDivider();
+
+    // ---- لون التمييز --------------------------------------------------------
+    // Eight colours and a way to any other. The first is the edition's own
+    // selection blue, so "no choice" and "the blue" are the same pixel.
+    auto *accents = new QWidget(this);
+    auto *accentLine = new QHBoxLayout(accents);
+    accentLine->setContentsMargins(0, 0, 0, tokens::rowPaddingV);
+    accentLine->setSpacing(6);
+    accentGroup_ = new QButtonGroup(accents);
+    accentGroup_->setExclusive(true);
+    const QVector<QPair<QColor, QString>> palette = {
+        {theme::defaultAccent(), QStringLiteral("أزرق")},
+        {QColor(0x10, 0x7c, 0x10), QStringLiteral("أخضر")},
+        {QColor(0x00, 0xb7, 0xc3), QStringLiteral("فيروزي")},
+        {QColor(0xc2, 0x39, 0xb3), QStringLiteral("بنفسجي")},
+        {QColor(0xe8, 0x11, 0x23), QStringLiteral("أحمر")},
+        {QColor(0xff, 0x8c, 0x00), QStringLiteral("برتقالي")},
+        {QColor(0x76, 0x76, 0x76), QStringLiteral("رمادي")},
+        {QColor(0x4c, 0x4a, 0x48), QStringLiteral("فحمي")},
+    };
+    const QColor chosen = store_ ? QColor(store_->accentColor()) : QColor();
+    for (const auto &entry : palette) {
+        auto *swatch = new QPushButton(accents);
+        swatch->setFixedSize(24, 24);
+        swatch->setCheckable(true);
+        swatch->setCursor(Qt::PointingHandCursor);
+        swatch->setToolTip(entry.second);
+        swatch->setAccessibleName(entry.second);
+        swatch->setStyleSheet(QStringLiteral(
+                                  "QPushButton { background: %1; border: 1px solid %2;"
+                                  " border-radius: 12px; }"
+                                  "QPushButton:checked { border: 3px solid %3; }")
+                                  .arg(entry.first.name(), sakhr::ui::tokens::fieldBorder.name(),
+                                       sakhr::ui::tokens::winText.name()));
+        swatch->setProperty("accent", entry.first.name());
+        accentGroup_->addButton(swatch);
+        if (!chosen.isValid() ? entry.first == theme::defaultAccent()
+                              : entry.first.name() == chosen.name())
+            swatch->setChecked(true);
+        accentLine->addWidget(swatch);
+    }
+    auto *custom = new QPushButton(QStringLiteral("لون آخر…"), accents);
+    custom->setFont(theme::arabicFont(tokens::fontRowLabel));
+    custom->setCursor(Qt::PointingHandCursor);
+    accentLine->addWidget(custom);
+    accentLine->addStretch(1);
+    addWideRow(QStringLiteral("لون التمييز"),
+               QStringLiteral("الصف المحدد والأزرار في الشريط والقوائم"), accents);
+
+    addDivider();
+
+    // ---- الخلفية ------------------------------------------------------------
+    // The person's own picture, used where it is: nothing is copied, so moving
+    // the file is the only way to break it, and the window then says which file
+    // it cannot read instead of showing a black screen.
+    auto *wallpapers = new QWidget(this);
+    auto *wallpaperColumn = new QVBoxLayout(wallpapers);
+    wallpaperColumn->setContentsMargins(0, 0, 0, tokens::rowPaddingV);
+    wallpaperColumn->setSpacing(6);
+
+    // The pictures the edition ships, one thumbnail each, built from whatever is
+    // in data/wallpapers/: a picture added or removed there appears or disappears
+    // here with no code change. Then the emblem and a file of the person's own.
+    auto *shippedLine = new QHBoxLayout();
+    shippedLine->setContentsMargins(0, 0, 0, 0);
+    shippedLine->setSpacing(5);
+    wallpaperGroup_ = new QButtonGroup(wallpapers);
+    wallpaperGroup_->setExclusive(true);
+    const QString current = store_ ? store_->wallpaperPath() : QString();
+    for (const assets::Wallpaper &picture : assets::shippedWallpapers()) {
+        auto *thumb = new QPushButton(wallpapers);
+        thumb->setFixedSize(44, 26);
+        thumb->setCheckable(true);
+        thumb->setCursor(Qt::PointingHandCursor);
+        thumb->setToolTip(picture.name);
+        thumb->setAccessibleName(picture.name);
+        QPixmap art(picture.path);
+        if (!art.isNull()) {
+            thumb->setIcon(QIcon(art.scaled(40, 22, Qt::KeepAspectRatioByExpanding,
+                                            Qt::SmoothTransformation)));
+            thumb->setIconSize(QSize(40, 22));
+        }
+        thumb->setStyleSheet(QStringLiteral(
+                                 "QPushButton { background: %1; border: 1px solid %2;"
+                                 " border-radius: 4px; }"
+                                 "QPushButton:checked { border: 2px solid %3; }")
+                                 .arg(sakhr::ui::tokens::fieldBg.name(), sakhr::ui::tokens::fieldBorder.name(),
+                                      sakhr::ui::tokens::winText.name()));
+        thumb->setProperty("wallpaper", picture.path);
+        wallpaperGroup_->addButton(thumb);
+        if (picture.path == current)
+            thumb->setChecked(true);
+        shippedLine->addWidget(thumb);
+    }
+    shippedLine->addStretch(1);
+    if (shippedLine->count() > 1)
+        wallpaperColumn->addLayout(shippedLine);
+
+    auto *wallpaperLine = new QHBoxLayout();
+    wallpaperLine->setContentsMargins(0, 0, 0, 0);
+    wallpaperLine->setSpacing(6);
+    wallpaperValue_ = text(QString(), tokens::fontRowLabel, tokens::rowLabel);
+    wallpaperLine->addWidget(wallpaperValue_, 0, Qt::AlignVCenter);
+    auto *pick = new QPushButton(QStringLiteral("اختيار صورة…"), wallpapers);
+    pick->setFont(theme::arabicFont(tokens::fontRowLabel));
+    pick->setCursor(Qt::PointingHandCursor);
+    auto *reset = new QPushButton(QStringLiteral("صورة صخر"), wallpapers);
+    reset->setFont(theme::arabicFont(tokens::fontRowLabel));
+    reset->setCursor(Qt::PointingHandCursor);
+    wallpaperLine->addWidget(pick);
+    wallpaperLine->addWidget(reset);
+    wallpaperLine->addStretch(1);
+    wallpaperColumn->addLayout(wallpaperLine);
+
+    addWideRow(QStringLiteral("الخلفية"),
+               QStringLiteral("صورة من صور صخر، أو صورة من جهازك"), wallpapers);
+
+    if (store_) {
+        dark_->setOn(store_->darkMode());
+        connect(dark_, &ToggleSwitch::toggled, store_, &SettingsStore::setDarkMode);
+        connect(store_, &SettingsStore::darkModeChanged, this, [this](bool dark) {
+            dark_->setOn(dark);
+            syncState();
+            applyTheme();
+            emit appearanceChanged();
+        });
+        connect(accentGroup_, &QButtonGroup::buttonClicked, this,
+                [this](QAbstractButton *button) {
+                    const QString hex = button->property("accent").toString();
+                    store_->setAccentColor(hex);
+                    applyTheme();
+                    emit appearanceChanged();
+                });
+        connect(custom, &QPushButton::clicked, this, [this]() {
+            const QColor picked = QColorDialog::getColor(theme::accent(), this,
+                                                         QStringLiteral("لون التمييز"));
+            if (!picked.isValid())
+                return;
+            store_->setAccentColor(picked.name());
+            for (QAbstractButton *button : accentGroup_->buttons())
+                button->setChecked(button->property("accent").toString() == picked.name());
+            applyTheme();
+            emit appearanceChanged();
+        });
+        connect(pick, &QPushButton::clicked, this, [this]() {
+            const QString start = store_->wallpaperPath().isEmpty()
+                ? QDir::homePath()
+                : store_->wallpaperPath();
+            const QString file = QFileDialog::getOpenFileName(
+                this, QStringLiteral("اختر صورة"), start,
+                QStringLiteral("صور (*.png *.jpg *.jpeg *.bmp *.webp)"),
+                nullptr, QFileDialog::DontUseNativeDialog);
+            if (file.isEmpty())
+                return;
+            store_->setWallpaperPath(file);
+            for (QAbstractButton *button : wallpaperGroup_->buttons())
+                button->setChecked(false);
+            wallpaperValue_->setText(wallpaperName());
+        });
+        connect(wallpaperGroup_, &QButtonGroup::buttonClicked, this,
+                [this](QAbstractButton *button) {
+                    store_->setWallpaperPath(button->property("wallpaper").toString());
+                    wallpaperValue_->setText(wallpaperName());
+                });
+        connect(reset, &QPushButton::clicked, this, [this]() {
+            store_->setWallpaperPath(QString());
+            // The emblem is the default, so no thumbnail is the chosen one.
+            for (QAbstractButton *button : wallpaperGroup_->buttons())
+                button->setChecked(false);
+            wallpaperValue_->setText(wallpaperName());
+        });
+    }
+
+    connect(dark_, &ToggleSwitch::toggled, this, [this]() { syncState(); });
+    syncState();
+}
+
+QString ColoursPage::darkState() const
+{
+    return dark_->isOn() ? QStringLiteral("داكن") : QStringLiteral("فاتح");
+}
+
+QString ColoursPage::wallpaperName() const
+{
+    if (!store_)
+        return QStringLiteral("صورة صخر");
+    const QString path = store_->wallpaperPath();
+    if (path.isEmpty())
+        return QStringLiteral("صورة صخر");
+    const QString name = QFileInfo(path).fileName();
+    if (!QFileInfo::exists(path))
+        return QStringLiteral("%1 (غير موجود)").arg(name);
+    return name;
+}
+
+void ColoursPage::applyTheme()
+{
+    if (!store_)
+        return;
+    theme::applyAppearance(store_->darkMode(), store_->accentColor());
+}
+
+void ColoursPage::syncState()
+{
+    darkState_->setText(darkState());
+    wallpaperValue_->setText(wallpaperName());
+}
+
 // ---- GeneralPage ------------------------------------------------------------
 
 GeneralPage::GeneralPage(SettingsStore *store, QWidget *parent)
@@ -264,7 +509,7 @@ GeneralPage::GeneralPage(SettingsStore *store, QWidget *parent)
     weakState_ = text(QString(), tokens::fontToggleState, tokens::toggleState);
     weakState_->setWordWrap(false);
     addRow(QStringLiteral("وضع الأجهزة الضعيفة"),
-           QStringLiteral("يوقف الأنيميشن والشفافية"), nullptr);
+           QStringLiteral("يوقف التأثيرات والشفافية"), nullptr);
     auto *weakLine = new QHBoxLayout();
     weakLine->setContentsMargins(0, 0, 0, tokens::rowPaddingV);
     weakLine->setSpacing(tokens::toggleGap);
@@ -274,7 +519,7 @@ GeneralPage::GeneralPage(SettingsStore *store, QWidget *parent)
     column_->addLayout(weakLine);
 
     column_->addStretch(1);
-    addNote(QStringLiteral("التغيير هنا بيظهر في القشرة على طول، من غير إعادة تشغيل."));
+    addNote(QStringLiteral("يظهر التغيير هنا في الواجهة فورًا، دون إعادة تشغيل."));
 
     if (store_) {
         digits_->setOn(store_->arabicDigits());
@@ -318,7 +563,7 @@ AboutPage::AboutPage(QWidget *parent)
 
 
     column_->addStretch(1);
-    addNote(QStringLiteral("مفيش قياسات ولا بيانات بتتبعت من الجهاز."));
+    addNote(QStringLiteral("لا تُرسل أي قياسات أو بيانات من الجهاز."));
 }
 
 void AboutPage::addFact(const QString &label, const QString &value)
@@ -395,9 +640,9 @@ ScreenPage::ScreenPage(QWidget *parent)
 
     column_->addStretch(1);
     if (hasOutputs())
-        addNote(QStringLiteral("الوضع بيرجع لوحده بعد 15 ثانية لو مأكدتوش."));
+        addNote(QStringLiteral("يُستعاد الوضع تلقائيًا بعد 15 ثانية إذا لم تؤكّده."));
     else
-        addNote(QStringLiteral("محتاج wlr-randr أو xrandr، ومش مثبّت هنا."));
+        addNote(QStringLiteral("يتطلب wlr-randr أو xrandr، وغير مثبَّت هنا."));
 }
 
 QString ScreenPage::deviceName() const
@@ -436,7 +681,7 @@ QString ScreenPage::modeSummary() const
 
 QString ScreenPage::noBacklightText() const
 {
-    return QStringLiteral("مفيش شاشة على الجهاز ده بتقبل التحكم في السطوع من النظام.");
+    return QStringLiteral("لا توجد شاشة على هذا الجهاز تقبل التحكم في السطوع من النظام.");
 }
 
 
@@ -473,8 +718,8 @@ public:
         outer->addWidget(countdown_);
 
         auto *row = new QHBoxLayout();
-        auto *confirm = new QPushButton(QStringLiteral("أيوه، شايفها"));
-        auto *revert = new QPushButton(QStringLiteral("رجّع ") + oldMode);
+        auto *confirm = new QPushButton(QStringLiteral("نعم، أراها"));
+        auto *revert = new QPushButton(QStringLiteral("استعادة ") + oldMode);
         confirm->setDefault(true);
         row->addWidget(confirm);
         row->addWidget(revert);
@@ -510,7 +755,7 @@ public:
 private:
     void updateCountdown()
     {
-        countdown_->setText(QStringLiteral("بترجع لوحدها بعد %1 ثانية").arg(qMax(0, seconds_)));
+        countdown_->setText(QStringLiteral("يُستعاد تلقائيًا بعد %1 ثانية").arg(qMax(0, seconds_)));
     }
 
     int seconds_ = 15;
@@ -538,7 +783,7 @@ bool ScreenPage::applyMode(int index, int seconds)
     QFile::remove(ack);
     const QString tool = sakhr::display::toolName();
     if (tool.isEmpty()) {
-        lastModeError_ = QStringLiteral("مفيش أداة للدقة على الجهاز");
+        lastModeError_ = QStringLiteral("لا توجد أداة للدقة على الجهاز");
         return false;
     }
     QStringList restoreArgs;
@@ -689,8 +934,8 @@ NetworkPage::NetworkPage(QWidget *parent)
                 wifi_->setCurrentIndex(i);
         }
         QHBoxLayout *row = addRow(QStringLiteral("الواي فاي"),
-                                  connected.isEmpty() ? QStringLiteral("اختار شبكة عشان تتوصل")
-                                                      : QStringLiteral("متوصل بـ ") + connected,
+                                  connected.isEmpty() ? QStringLiteral("اختر شبكة للاتصال")
+                                                      : QStringLiteral("متصل بـ ") + connected,
                                   wifi_);
         // The description label is the line the page rewrites when the manager
         // refuses a network: the person sees the refusal where they asked.
@@ -714,7 +959,7 @@ NetworkPage::NetworkPage(QWidget *parent)
         });
     } else {
         addRow(QStringLiteral("الواي فاي"),
-               lastWifiError_.isEmpty() ? QStringLiteral("مفيش شبكة ظاهرة") : lastWifiError_,
+               lastWifiError_.isEmpty() ? QStringLiteral("لا توجد شبكة ظاهرة") : lastWifiError_,
                nullptr);
     }
 
@@ -735,7 +980,7 @@ NetworkPage::NetworkPage(QWidget *parent)
         interfaceLines_.append(interface.name + QStringLiteral(": ") + value);
     }
     if (!wired)
-        addRow(QStringLiteral("الكابل"), QStringLiteral("مفيش كابل متوصل"), nullptr);
+        addRow(QStringLiteral("الكابل"), QStringLiteral("لا يوجد كابل موصول"), nullptr);
 
     addDivider();
 
@@ -757,7 +1002,7 @@ NetworkPage::NetworkPage(QWidget *parent)
     const QVector<sakhr::network::Radio> found = sakhr::network::radios();
     if (found.isEmpty()) {
         airplane_->setEnabled(false);
-        airplaneNote_->setText(QStringLiteral("مفيش راديو على الجهاز ده"));
+        airplaneNote_->setText(QStringLiteral("لا يوجد راديو على هذا الجهاز"));
     } else {
         airplane_->setOn(sakhr::network::airplaneMode());
         airplane_->setEnabled(true);
@@ -778,16 +1023,16 @@ NetworkPage::NetworkPage(QWidget *parent)
 
     addDivider();
     addRow(QStringLiteral("البروكسي"),
-           QStringLiteral("عنوان السيرفر والاستثناءات، لسه مش مبني"), nullptr);
+           QStringLiteral("عنوان الخادم والاستثناءات، لم يُنجز بعد"), nullptr);
 
     column_->addStretch(1);
 
     if (backendTool_ == QLatin1String("nmcli"))
         addNote(QStringLiteral("الشبكات من NetworkManager، والطيران من rfkill."));
     else if (backendTool_.isEmpty())
-        addNote(QStringLiteral("محتاج NetworkManager (nmcli) عشان يشوف شبكات الواي فاي."));
+        addNote(QStringLiteral("يتطلب NetworkManager (nmcli) لعرض شبكات الواي فاي."));
     else
-        addNote(QStringLiteral("عندك %1، ولسه مش موصول بالصفحة.").arg(backendTool_));
+        addNote(QStringLiteral("لديك %1، ولم يُوصل بالصفحة بعد.").arg(backendTool_));
 }
 
 void NetworkPage::syncCombo()
@@ -811,14 +1056,20 @@ QString NetworkPage::wifiSummary() const
         if (network.connected)
             connected = network.ssid;
     }
-    return connected.isEmpty() ? QStringLiteral("%1 شبكة").arg(networks_.size())
-                               : QStringLiteral("متوصل بـ ") + connected;
+    // The count is a phrase, not a numeral in front of a fixed noun: «شبكة
+    // واحدة», «شبكتان», «3 شبكات», «11 شبكة». The forms are the nominative
+    // ones because the phrase is a subject here.
+    const sakhr::arabic::Counted networkForms{
+        QStringLiteral("شبكة واحدة"), QStringLiteral("شبكتان"), QStringLiteral("شبكات"),
+        QStringLiteral("شبكة"), QStringLiteral("شبكة")};
+    return connected.isEmpty() ? sakhr::arabic::counted(networks_.size(), networkForms)
+                               : QStringLiteral("متصل بـ ") + connected;
 }
 
 bool NetworkPage::join(int index, const QString &passphrase)
 {
     if (index < 0 || index >= networks_.size()) {
-        lastWifiError_ = QStringLiteral("مفيش شبكة بالرقم ده.");
+        lastWifiError_ = QStringLiteral("لا توجد شبكة بهذا الرقم.");
         return false;
     }
     const sakhr::network::WifiNetwork network = networks_.at(index);
@@ -834,7 +1085,7 @@ bool NetworkPage::join(int index, const QString &passphrase)
     for (sakhr::network::WifiNetwork &entry : networks_)
         entry.connected = entry.ssid == network.ssid;
     if (wifiState_)
-        wifiState_->setText(QStringLiteral("متوصل بـ ") + network.ssid);
+        wifiState_->setText(QStringLiteral("متصل بـ ") + network.ssid);
     return true;
 }
 
@@ -906,19 +1157,19 @@ AccountPage::AccountPage(SettingsStore *store, QWidget *parent)
     // puts it nowhere teaches a person that the window does not work, so it is
     // off until there is something to show it in.
     name_->setEnabled(false);
-    name_->setToolTip(QStringLiteral("مفيش مكان بيظهر فيه الاسم لسه"));
-    addRow(QStringLiteral("الاسم"), QStringLiteral("لسه مش بيتعرض في حاجة"), name_);
+    name_->setToolTip(QStringLiteral("لا يوجد مكان يظهر فيه الاسم بعد"));
+    addRow(QStringLiteral("الاسم"), QStringLiteral("لم يُعرض في أي مكان بعد"), name_);
     connect(name_, &QLineEdit::editingFinished, this, [this]() { setNameText(name_->text()); });
 
     addDivider();
 
-    auto *loginValue = text(login_.isEmpty() ? QStringLiteral("مش معروف") : login_,
+    auto *loginValue = text(login_.isEmpty() ? QStringLiteral("غير معروف") : login_,
                             tokens::fontRowLabel, tokens::rowLabel);
     loginValue->setWordWrap(false);
     addCompactRow(QStringLiteral("اسم الحساب"), loginValue);
 
     const QString face = QDir::homePath() + QStringLiteral("/.face");
-    picture_ = QFileInfo::exists(face) ? QStringLiteral("في صورة") : QStringLiteral("مفيش صورة");
+    picture_ = QFileInfo::exists(face) ? QStringLiteral("توجد صورة") : QStringLiteral("لا توجد صورة");
     auto *pictureValue = text(picture_, tokens::fontRowLabel, tokens::rowLabel);
     pictureValue->setWordWrap(false);
     addCompactRow(QStringLiteral("الصورة"), pictureValue);
@@ -926,13 +1177,13 @@ AccountPage::AccountPage(SettingsStore *store, QWidget *parent)
     addDivider();
 
     addRow(QStringLiteral("كلمة السر"),
-           QStringLiteral("النظام بيسأل عنها بنفسه، والصفحة دي مش بتخزنها"), nullptr);
+           QStringLiteral("يسأل عنها النظام بنفسه، ولا تحتفظ بها هذه الصفحة"), nullptr);
     addRow(QStringLiteral("الدخول التلقائي"),
-           QStringLiteral("محتاج إعداد مدير الدخول، لسه مش مبني"), nullptr);
+           QStringLiteral("يتطلب إعداد مدير الدخول، ولم يُنجز بعد"), nullptr);
 
     column_->addStretch(1);
-    addNote(QStringLiteral("الاسم هيتفعّل لما شاشة القفل تبقى موجودة، لأنها أول حاجة هتعرضه. "
-                           "مفيش حساب سحابي ومفيش مزامنة."));
+    addNote(QStringLiteral("سيُفعَّل الاسم عند توفر شاشة القفل، لأنها أول ما يعرضه. "
+                           "لا يوجد حساب سحابي ولا مزامنة."));
 }
 
 QString AccountPage::nameText() const
@@ -969,13 +1220,13 @@ PanelPage::PanelPage(SettingsStore *store, QWidget *parent)
         picker->setLayoutDirection(Qt::RightToLeft);
         picker->setFont(theme::arabicFont(tokens::fontRowLabel));
         picker->setMinimumWidth(160);
-        picker->addItem(QStringLiteral("فاضي"), QString());
+        picker->addItem(QStringLiteral("فارغ"), QString());
         for (const sakhr::programs::Program &program : programs_)
             picker->addItem(program.name, program.command);
         const QString current = store_ ? store_->pinnedCommand(slot) : QString();
         const int found = picker->findData(current);
         picker->setCurrentIndex(found >= 0 ? found : 0);
-        addRow(labels.at(slot), QStringLiteral("اللي بيفتحه الزر في الشريط"), picker);
+        addRow(labels.at(slot), QStringLiteral("ما يفتحه الزر في الشريط"), picker);
         pinned_.append(picker);
         connect(picker, QOverload<int>::of(&QComboBox::activated), this, [this, slot, picker](int i) {
             setPinnedChoice(slot, picker->itemData(i).toString());
@@ -983,7 +1234,7 @@ PanelPage::PanelPage(SettingsStore *store, QWidget *parent)
     }
 
     column_->addStretch(1);
-    addNote(QStringLiteral("الشريط بيقرا الزرين على طول، من غير إعادة تشغيل."));
+    addNote(QStringLiteral("يقرأ الشريط الزرين فورًا، دون إعادة تشغيل."));
 }
 
 QComboBox *PanelPage::pinnedSlot(int index) const
@@ -1117,7 +1368,7 @@ StubPage::StubPage(const QString &title, const QString &subtitle, const QString 
     paragraph->setMinimumSize(1, 1);
     column_->addWidget(paragraph);
     column_->addStretch(1);
-    addNote(QStringLiteral("الصفحة دي لسه فاضية، واللي مكتوب فوق هو اللي هتاخده."));
+    addNote(QStringLiteral("هذه الصفحة فارغة بعد، وما هو مكتوب أعلاه هو ما ستأخذه."));
 }
 
 } // namespace sakhr::settings

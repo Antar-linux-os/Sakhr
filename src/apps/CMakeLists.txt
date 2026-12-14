@@ -19,3 +19,5 @@ add_subdirectory(store)
 # مدير المهام: the machine's processes, read from /proc.
 add_subdirectory(taskmanager)
 add_subdirectory(lock)
+# سلة المهملات: a window over the freedesktop trash the file manager deletes into.
+add_subdirectory(trash)

@@ -429,6 +429,16 @@ jobs:
           SAKHR_SHELL: build/src/sakhr-shell
         run: timeout 900 tools/keys-probe.sh
 
+      # docs/shortcuts.md is generated from the table, the two compositor
+      # configs, the session's keyboard options and the probe's own words. This
+      # step regenerates it and fails if the committed file says anything else,
+      # and cross-checks the table against the shell's own dump so the document
+      # cannot describe a row the binary does not carry.
+      - name: The shortcuts document matches the sources
+        run: |
+          build/src/sakhr-shell --shortcuts-dump > /tmp/shortcuts-dump.tsv
+          python3 tools/gen-shortcuts.py --dump /tmp/shortcuts-dump.tsv --check
+
   frame:
     name: Window frame (ours)
     runs-on: ubuntu-24.04

@@ -35,7 +35,7 @@ bool runTool(const QString &tool, const QStringList &arguments, const QByteArray
     process.start(tool, arguments);
     if (!process.waitForStarted(5000)) {
         if (error)
-            *error = QStringLiteral("مش قادر أشغّل %1").arg(tool);
+            *error = QStringLiteral("تعذّر تشغيل %1: البرنامج غير موجود أو لا يمكن تنفيذه.").arg(tool);
         return false;
     }
     if (!input.isEmpty())
@@ -185,12 +185,12 @@ QVector<WifiNetwork> wifiNetworks(QString *error)
     const QString tool = backendTool();
     if (tool.isEmpty()) {
         if (error)
-            *error = QStringLiteral("مفيش مدير شبكة على الجهاز ده (nmcli، connmanctl، iwctl).");
+            *error = QStringLiteral("لا يوجد مدير شبكة على هذا الجهاز (nmcli، connmanctl، iwctl).");
         return {};
     }
     if (tool != QLatin1String("nmcli")) {
         if (error)
-            *error = QStringLiteral("الموصّل اللي عندك %1، ولسه مش موصول بالصفحة.").arg(tool);
+            *error = QStringLiteral("الموصّل المتوفر لديك %1، ولم يُوصل بالصفحة بعد.").arg(tool);
         return {};
     }
     QString out;
@@ -214,8 +214,8 @@ bool connectWifi(const WifiNetwork &network, const QString &passphrase, QString 
     if (tool != QLatin1String("nmcli")) {
         if (error) {
             *error = tool.isEmpty()
-                         ? QStringLiteral("مفيش مدير شبكة على الجهاز ده.")
-                         : QStringLiteral("الموصّل اللي عندك %1، ولسه مش موصول بالصفحة.").arg(tool);
+                         ? QStringLiteral("لا يوجد مدير شبكة على هذا الجهاز.")
+                         : QStringLiteral("الموصّل المتوفر لديك %1، ولم يُوصل بالصفحة بعد.").arg(tool);
         }
         return false;
     }
@@ -238,8 +238,8 @@ bool connectWifi(const WifiNetwork &network, const QString &passphrase, QString 
 QString Interface::state() const
 {
     if (!up)
-        return QStringLiteral("مقفول");
-    return carrier ? QStringLiteral("متوصل") : QStringLiteral("مفصول");
+        return QStringLiteral("مقفل");
+    return carrier ? QStringLiteral("متصل") : QStringLiteral("مفصول");
 }
 
 QString netRoot()
@@ -330,7 +330,7 @@ bool setAirplaneMode(bool on, QString *error)
     const QVector<Radio> all = radios();
     if (all.isEmpty()) {
         if (error)
-            *error = QStringLiteral("مفيش راديو على الجهاز ده يقفل (rfkill فاضي).");
+            *error = QStringLiteral("لا يوجد راديو على هذا الجهاز يمكن إقفاله (rfkill فارغ).");
         return false;
     }
     const QString device = rfkillDevice();
@@ -338,7 +338,7 @@ bool setAirplaneMode(bool on, QString *error)
     const int handle = ::open(path.constData(), O_WRONLY | O_CLOEXEC);
     if (handle < 0) {
         if (error)
-            *error = QStringLiteral("مش قادر أفتح %1.").arg(device);
+            *error = QStringLiteral("تعذّر فتح %1.").arg(device);
         return false;
     }
     // struct rfkill_event: index, type, op, soft, hard. op 2 is CHANGE, and

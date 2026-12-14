@@ -246,16 +246,16 @@ exit 0
     if (!apkFoundWithoutPath) {
         // No package manager: the list is still worth reading, nothing is
         // announced before it is needed, and the reason appears where the person
-        // hits it — opening a category, or pressing تسطيب.
+        // hits it — opening a category, or pressing تثبيت.
         StoreWindow window;
         check(window.categoryRowCount() == categories().size(),
               QStringLiteral("with no apk the catalogue still lists its %1 categories")
                   .arg(window.categoryRowCount()));
-        check(!window.statusText().contains(QStringLiteral("مفيش apk")),
+        check(!window.statusText().contains(QStringLiteral("لا يوجد apk")),
               QStringLiteral("and nothing is announced before it is needed: %1")
                   .arg(window.statusText()));
         window.selectCategory(0);
-        check(window.emptyText().contains(QStringLiteral("مفيش apk")),
+        check(window.emptyText().contains(QStringLiteral("لا يوجد apk")),
               QStringLiteral("opening a category says why it is empty: %1")
                   .arg(window.emptyText()));
     } else {
@@ -355,7 +355,7 @@ exit 0
             "WARNING: updating https://dl-cdn.alpinelinux.org/alpine/v3.20/main: could not "
             "connect to server (check repositories file)");
         const QString said = plainApkError(realOffline);
-        check(said.contains(QStringLiteral("مفيش نت")),
+        check(said.contains(QStringLiteral("لا يوجد اتصال بالشبكة")),
               QStringLiteral("apk's real no-network line becomes one sentence: %1").arg(said));
         check(!said.contains(QStringLiteral("APKINDEX")),
               QStringLiteral("and none of apk's text leaks through with it"));
@@ -477,14 +477,14 @@ exit 0
         // person what they are agreeing to.
         window.search(QStringLiteral("quietpkg"));
         const QString quiet = window.confirmSummary(0);
-        check(quiet.contains(QStringLiteral("الحجم: apk ما قالش")),
+        check(quiet.contains(QStringLiteral("الحجم: apk لم يذكر")),
               QStringLiteral("an unreported size is said in words: %1").arg(quiet.simplified()));
-        check(quiet.contains(QStringLiteral("apk ما قالش هنجيب إيه كمان")),
+        check(quiet.contains(QStringLiteral("apk لم يذكر ما سيُجلب معها")),
               QStringLiteral("and so is an unreported transaction: %1").arg(quiet.simplified()));
 
         // The install ends only when the installed list says so.
         window.search(QStringLiteral("firefox"));
-        check(!window.rowText(0).contains(QStringLiteral("متسطّبة")),
+        check(!window.rowText(0).contains(QStringLiteral("مثبَّتة")),
               QStringLiteral("a row that is not installed does not claim to be"));
         const bool installed = window.installRow(0, false);
         check(installed, QStringLiteral("the install reports success"));
@@ -492,7 +492,7 @@ exit 0
               QStringLiteral("and the installed list really has it"));
         check(window.statusText().contains(QStringLiteral("firefox")),
               QStringLiteral("and the window says what happened: %1").arg(window.statusText()));
-        check(window.rowText(0).contains(QStringLiteral("متسطّبة")),
+        check(window.rowText(0).contains(QStringLiteral("مثبَّتة")),
               QStringLiteral("and the row itself now says it is installed: %1").arg(window.rowText(0)));
 
         // The remove is confirmed the same way, and says what stayed behind.
@@ -500,9 +500,9 @@ exit 0
         check(removed, QStringLiteral("the remove reports success"));
         check(!packages::isInstalled(QStringLiteral("firefox")),
               QStringLiteral("and the installed list really has it gone"));
-        check(window.statusText().contains(QStringLiteral("فضلت")),
+        check(window.statusText().contains(QStringLiteral("بقي مثبَّتًا")),
               QStringLiteral("and it says the dependants stayed: %1").arg(window.statusText()));
-        check(!window.rowText(0).contains(QStringLiteral("متسطّبة")),
+        check(!window.rowText(0).contains(QStringLiteral("مثبَّتة")),
               QStringLiteral("and the row stops saying it is installed: %1").arg(window.rowText(0)));
 
         // The refresh is the only thing that touches the index.
@@ -510,7 +510,7 @@ exit 0
         window.refreshIndex();
         check(window.refreshCount() == before + 1,
               QStringLiteral("pressing refresh is what refreshes"));
-        check(window.statusText().contains(QStringLiteral("اتحدّثت")),
+        check(window.statusText().contains(QStringLiteral("تم تحديث القائمة")),
               QStringLiteral("and it runs apk update, not a search: %1").arg(window.statusText()));
     }
 

@@ -121,11 +121,11 @@ QString summaryFor(const packages::Package &package, const QString &sizeText,
     // is the confirmation quietly not telling the person what they are agreeing
     // to, which is the one thing it exists to do.
     text += QStringLiteral("\nالحجم: %1")
-                .arg(sizeText.isEmpty() ? QStringLiteral("apk ما قالش") : sizeText);
+                .arg(sizeText.isEmpty() ? QStringLiteral("apk لم يذكر") : sizeText);
     if (!planReported) {
-        text += QStringLiteral("\napk ما قالش هنجيب إيه كمان معاها.");
+        text += QStringLiteral("\napk لم يذكر ما سيُجلب معها.");
     } else if (!extra.isEmpty()) {
-        text += QStringLiteral("\nهيجيب معاه كمان %1:")
+        text += QStringLiteral("\nسيُجلب معها أيضًا %1:")
                     .arg(arabic::counted(extra.size(), packageForms, arabicIndic));
         for (const QString &name : extra)
             text += QStringLiteral("\n• ") + name;
@@ -147,12 +147,12 @@ QString plainApkError(const QString &error)
 {
     // apk not being on the machine is not apk refusing a request, and dressing
     // it up as a refusal makes a missing package manager look like a bad package.
-    if (error.contains(QStringLiteral("مفيش apk")))
-        return QStringLiteral("مفيش apk على الجهاز ده، فمفيش حاجة تتثبت.");
+    if (error.contains(QStringLiteral("لا يوجد apk")))
+        return QStringLiteral("لا يوجد apk على هذا الجهاز، فلا يوجد ما يمكن تثبيته.");
     const QString lower = error.toLower();
     if (lower.contains(QLatin1String("no such package"))
         || lower.contains(QLatin1String("unable to select")))
-        return QStringLiteral("مفيش حزمة بالاسم ده. جرّب جزء من الاسم.");
+        return QStringLiteral("لا توجد حزمة بهذا الاسم. جرّب جزءًا من الاسم.");
     if (lower.contains(QLatin1String("temporary error"))
         || lower.contains(QLatin1String("temporary failure"))
         || lower.contains(QLatin1String("try again later"))
@@ -165,8 +165,8 @@ QString plainApkError(const QString &error)
         || lower.contains(QLatin1String("no such host"))
         || lower.contains(QLatin1String("network"))
         || lower.contains(QLatin1String("dns")))
-        return QStringLiteral("مفيش نت، أو المستودع مش رادّ. اتأكد من الشبكة وجرّب تاني.");
-    return QStringLiteral("apk رفض الطلب: ") + error.simplified();
+        return QStringLiteral("لا يوجد اتصال بالشبكة، أو المستودع لا يستجيب. تحقق من الشبكة وحاول مرة أخرى.");
+    return QStringLiteral("رفض apk الطلب: ") + error.simplified();
 }
 
 StoreWindow::StoreWindow(QWidget *parent)
@@ -181,9 +181,13 @@ StoreWindow::StoreWindow(QWidget *parent)
     // The installed list is read once when the window opens. The index is not
     // refreshed here: on a slow machine that is a freeze on the first click, so
     // it happens when the person asks for it.
+    // readInstalledState() is main's: it reads the list once, remembers whether
+    // the read worked, and raises the retry line when it did not. The branch read
+    // the same list inline, without that third state. Its sentence is kept: the
+    // same message in MSA, which is the register this interface is going to.
     readInstalledState();
     if (installedKnown_ || !packages::available())
-        setStatus(QStringLiteral("اختار قسم من برامج النظام، أو دوّر على حزمة."));
+        setStatus(QStringLiteral("اختر قسمًا من برامج النظام، أو ابحث عن حزمة."));
 
     // No permanent line here about a missing apk. The catalogue is still worth
     // reading, and the sentence belongs at the moment the person tries to
@@ -283,14 +287,14 @@ void StoreWindow::buildChrome()
     search_->setStyleSheet(sakhr::pane::inputChrome());
     topLine->addWidget(search_, 1);
 
-    refresh_ = new QPushButton(QStringLiteral("حدّث القايمة"));
+    refresh_ = new QPushButton(QStringLiteral("تحديث القائمة"));
     refresh_->setFont(theme::arabicFont(tokens::fontRowLabel));
     refresh_->setCursor(Qt::PointingHandCursor);
     refresh_->setStyleSheet(buttonStyle());
     topLine->addWidget(refresh_, 0);
     searchOuter->addWidget(top);
 
-    updated_ = text(QStringLiteral("القايمة من apk، ولسه محدّثتهاش."), tokens::fontNote,
+    updated_ = text(QStringLiteral("القائمة من apk، ولم تُحدَّث بعد."), tokens::fontNote,
                     tokens::rowDesc);
     updated_->setContentsMargins(tokens::panePaddingH, 0, tokens::panePaddingH, 6);
     searchOuter->addWidget(updated_);
@@ -357,9 +361,9 @@ void StoreWindow::showSection(Section section)
     if (section == Section::Search) {
         search_->setFocus();
         if (results_.isEmpty() && emptyWords_.isEmpty())
-            setStatus(QStringLiteral("اكتب اسم حزمة، أو اختار قسم من برامج النظام."));
+            setStatus(QStringLiteral("اكتب اسم حزمة، أو اختر قسمًا من برامج النظام."));
     } else if (currentCategory_ < 0) {
-        setStatus(QStringLiteral("اختار قسم، أو دوّر على حزمة."));
+        setStatus(QStringLiteral("اختر قسمًا، أو ابحث عن حزمة."));
     }
 }
 
@@ -451,7 +455,7 @@ void StoreWindow::showCategories()
                         0, Qt::AlignVCenter);
         line->addStretch(1);
 
-        auto *open = new QPushButton(QStringLiteral("افتح"));
+        auto *open = new QPushButton(QStringLiteral("فتح"));
         open->setFont(theme::arabicFont(tokens::fontRowDesc));
         open->setCursor(Qt::PointingHandCursor);
         open->setStyleSheet(buttonStyle());
@@ -463,7 +467,7 @@ void StoreWindow::showCategories()
             systemRows_->insertWidget(systemRows_->count() - 1, divider());
     }
     if (section_ == Section::System)
-        setStatus(QStringLiteral("اختار قسم، أو دوّر على حزمة."));
+        setStatus(QStringLiteral("اختر قسمًا، أو ابحث عن حزمة."));
 }
 
 // The package rows of the open category, in the first section.
@@ -530,7 +534,7 @@ void StoreWindow::selectCategory(int index)
         showResults({}, plainApkError(error));
         return;
     }
-    showResults(found, QStringLiteral("مفيش حاجة في القسم ده على المستودع."));
+    showResults(found, QStringLiteral("لا يوجد شيء في هذا القسم في المستودع."));
 }
 
 void StoreWindow::search(const QString &term)
@@ -539,7 +543,7 @@ void StoreWindow::search(const QString &term)
     if (search_ && search_->text() != term)
         search_->setText(term);
     if (term.trimmed().isEmpty()) {
-        showResults({}, QStringLiteral("اكتب اسم حزمة عشان تدوّر."));
+        showResults({}, QStringLiteral("اكتب اسم حزمة للبحث."));
         return;
     }
     QString error;
@@ -548,7 +552,7 @@ void StoreWindow::search(const QString &term)
         showResults({}, plainApkError(error));
         return;
     }
-    showResults(found, QStringLiteral("مفيش حزمة بالاسم ده. جرّب جزء من الاسم."));
+    showResults(found, QStringLiteral("لا توجد حزمة بهذا الاسم. جرّب جزءًا من الاسم."));
 }
 
 void StoreWindow::refreshIndex()
@@ -557,20 +561,20 @@ void StoreWindow::refreshIndex()
     // `apk update` is the one command that talks to the repository; a search
     // reads the index it leaves behind. The button runs it and shows its own
     // output, then the line says when it last ran.
-    updated_->setText(QStringLiteral("بحدّث القايمة…"));
-    setStatus(QStringLiteral("بحدّث القايمة…"));
+    updated_->setText(QStringLiteral("جارٍ تحديث القائمة…"));
+    setStatus(QStringLiteral("جارٍ تحديث القائمة…"));
     QString error;
     const bool ok = packages::update(&error, [this](const QString &line) {
         if (!line.trimmed().isEmpty())
             setStatus(line);
     });
     if (!ok) {
-        updated_->setText(QStringLiteral("التحديث ما جابش نتيجة."));
+        updated_->setText(QStringLiteral("لم يُرجع التحديث نتيجة."));
         setStatus(plainApkError(error));
         return;
     }
-    updated_->setText(QStringLiteral("القايمة اتحدّثت دلوقتي."));
-    setStatus(QStringLiteral("القايمة اتحدّثت."));
+    updated_->setText(QStringLiteral("تم تحديث القائمة الآن."));
+    setStatus(QStringLiteral("تم تحديث القائمة."));
 }
 
 void StoreWindow::showResults(const QVector<packages::Package> &list, const QString &emptyWords)
@@ -585,7 +589,7 @@ void StoreWindow::showResults(const QVector<packages::Package> &list, const QStr
 }
 
 // Draws package rows into one of the two sections. Called again after a change
-// so the row that changed says so, instead of the page going on saying تسطيب
+// so the row that changed says so, instead of the page going on saying تثبيت
 // about a package that is now on the machine.
 void StoreWindow::renderRows(QVBoxLayout *into, const QVector<packages::Package> &list,
                              const QString &emptyWords)
@@ -624,7 +628,7 @@ void StoreWindow::renderRows(QVBoxLayout *into, const QVector<packages::Package>
         if (!list.at(i).description.isEmpty())
             english += QStringLiteral(" · ") + list.at(i).description;
         const QString detail = installed
-                                   ? QStringLiteral("متسطّبة · ") + ltr(english)
+                                   ? QStringLiteral("مثبَّتة · ") + ltr(english)
                                    : ltr(english);
         words->addWidget(text(detail, tokens::fontRowDesc, tokens::rowDesc));
         line->addLayout(words, 1);
@@ -784,7 +788,7 @@ QString StoreWindow::rowText(int index) const
     const packages::Package &package = results_.at(index);
     const bool installed = installedNames_.contains(package.name);
     return package.name + QStringLiteral(" ")
-           + (installed ? QStringLiteral("متسطّبة ") : QString())
+           + (installed ? QStringLiteral("مثبَّتة ") : QString())
            + package.fullVersion()
            + (package.description.isEmpty() ? QString() : QStringLiteral(" · ") + package.description);
 }
@@ -812,9 +816,9 @@ bool StoreWindow::installRow(int index, bool ask)
     const packages::Package package = results_.at(index);
 
     // Said where it bites: the list stays browsable, and this is what the person
-    // gets when they press تسطيب on a machine with no package manager.
+    // gets when they press تثبيت on a machine with no package manager.
     if (!packages::available()) {
-        setStatus(QStringLiteral("مفيش apk على الجهاز ده، فمفيش حاجة تتثبت."));
+        setStatus(QStringLiteral("لا يوجد apk على هذا الجهاز، فلا يوجد ما يمكن تثبيته."));
         return false;
     }
 
@@ -831,7 +835,7 @@ bool StoreWindow::installRow(int index, bool ask)
     confirm.setModal(true);
     auto *layout = new QVBoxLayout(&confirm);
     layout->setContentsMargins(16, 14, 16, 14);
-    auto *title = new QLabel(QStringLiteral("تسطيب ") + package.name);
+    auto *title = new QLabel(QStringLiteral("تثبيت ") + package.name);
     title->setFont(theme::arabicFont(14, QFont::DemiBold));
     layout->addWidget(title);
     auto *body = new QLabel(confirmSummary(index));
@@ -839,7 +843,7 @@ bool StoreWindow::installRow(int index, bool ask)
     body->setWordWrap(true);
     layout->addWidget(body);
     auto *buttons = new QHBoxLayout();
-    auto *go = new QPushButton(QStringLiteral("تسطيب"));
+    auto *go = new QPushButton(QStringLiteral("تثبيت"));
     auto *cancel = new QPushButton(QStringLiteral("إلغاء"));
     go->setDefault(true);
     buttons->addWidget(go);
@@ -848,12 +852,12 @@ bool StoreWindow::installRow(int index, bool ask)
     connect(go, &QPushButton::clicked, &confirm, &QDialog::accept);
     connect(cancel, &QPushButton::clicked, &confirm, &QDialog::reject);
     if (confirm.exec() != QDialog::Accepted) {
-        setStatus(QStringLiteral("اتلغى، ومفيش حاجة اتغيرت."));
+        setStatus(QStringLiteral("أُلغي، ولم يتغير شيء."));
         return false;
     }
     }
 
-    setStatus(QStringLiteral("بسطّب ") + package.name + QStringLiteral("…"));
+    setStatus(QStringLiteral("جارٍ تثبيت ") + package.name + QStringLiteral("…"));
     QString error;
     const bool ok = packages::install(package.name, &error, [this](const QString &line) {
         if (!line.trimmed().isEmpty())
@@ -865,13 +869,13 @@ bool StoreWindow::installRow(int index, bool ask)
     }
     // The exit code is not proof: the installed list is asked again.
     if (!packages::isInstalled(package.name)) {
-        setStatus(QStringLiteral("apk خلّص من غير خطأ، بس الحزمة مش في القايمة. مش هقول إنها اتسطّبت."));
+        setStatus(QStringLiteral("انتهى apk دون خطأ، لكن الحزمة ليست في القائمة. لن أقول إنها ثُبِّتت."));
         return false;
     }
     if (!installedNames_.contains(package.name))
         installedNames_.append(package.name);
     showResults(results_, emptyWords_);
-    setStatus(QStringLiteral("اتسطّبت ") + package.name + QStringLiteral("."));
+    setStatus(QStringLiteral("تم تثبيت ") + package.name + QStringLiteral("."));
     return true;
 }
 
@@ -888,16 +892,16 @@ bool StoreWindow::removeRow(int index, bool ask)
         confirm.setModal(true);
         auto *layout = new QVBoxLayout(&confirm);
         layout->setContentsMargins(16, 14, 16, 14);
-        auto *title = new QLabel(QStringLiteral("تشيل ") + package.name + QStringLiteral("؟"));
+        auto *title = new QLabel(QStringLiteral("هل تريد إزالة ") + package.name + QStringLiteral("؟"));
         title->setFont(theme::arabicFont(14, QFont::DemiBold));
         layout->addWidget(title);
-        auto *body = new QLabel(QStringLiteral("هتتشال %1 بس. أي حاجة بتعتمد عليها هتفضل متسطّبة.")
+        auto *body = new QLabel(QStringLiteral("ستُزال %1 فقط. أي شيء يعتمد عليها سيبقى مثبَّتًا.")
                                     .arg(package.name));
         body->setFont(theme::arabicFont(tokens::fontRowDesc));
         body->setWordWrap(true);
         layout->addWidget(body);
         auto *buttons = new QHBoxLayout();
-        auto *go = new QPushButton(QStringLiteral("شيل"));
+        auto *go = new QPushButton(QStringLiteral("إزالة"));
         auto *cancel = new QPushButton(QStringLiteral("إلغاء"));
         buttons->addWidget(go);
         buttons->addWidget(cancel);
@@ -905,11 +909,11 @@ bool StoreWindow::removeRow(int index, bool ask)
         connect(go, &QPushButton::clicked, &confirm, &QDialog::accept);
         connect(cancel, &QPushButton::clicked, &confirm, &QDialog::reject);
         if (confirm.exec() != QDialog::Accepted) {
-            setStatus(QStringLiteral("اتلغى، ومفيش حاجة اتغيرت."));
+            setStatus(QStringLiteral("أُلغي، ولم يتغير شيء."));
             return false;
         }
     }
-    setStatus(QStringLiteral("بشيل ") + package.name + QStringLiteral("…"));
+    setStatus(QStringLiteral("جارٍ إزالة ") + package.name + QStringLiteral("…"));
     QString error;
     const bool ok = packages::remove(package.name, &error, [this](const QString &line) {
         if (!line.trimmed().isEmpty())
@@ -920,15 +924,15 @@ bool StoreWindow::removeRow(int index, bool ask)
         return false;
     }
     if (packages::isInstalled(package.name)) {
-        setStatus(QStringLiteral("apk قال إنها اتشالت، بس هي لسه في القايمة."));
+        setStatus(QStringLiteral("ذكر apk أنها أُزيلت، لكنها لا تزال في القائمة."));
         return false;
     }
     installedNames_.removeAll(package.name);
     showResults(results_, emptyWords_);
     // What depended on it stays: apk del does not remove orphans, and a store
     // that quietly removed them could break a working machine.
-    setStatus(QStringLiteral("اتشالت ") + package.name
-              + QStringLiteral(". أي حاجة كانت بتعتمد عليها فضلت متسطّبة."));
+    setStatus(QStringLiteral("تمت إزالة ") + package.name
+              + QStringLiteral(". أي شيء كان يعتمد عليها بقي مثبَّتًا."));
     return true;
 }
 

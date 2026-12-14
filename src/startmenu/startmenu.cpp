@@ -1,5 +1,6 @@
 #include "startmenu/startmenu.h"
 
+#include <QDateTime>
 #include <QKeyEvent>
 
 #include <QCoreApplication>
@@ -35,6 +36,9 @@ constexpr int kMenuPaddingTop = 14;
 constexpr int kMenuPaddingBottom = 10;
 constexpr int kSearchHeight = 34;
 constexpr int kRowHeight = 40;
+// How many program rows the list shows before it scrolls. Six keeps the whole
+// menu above the panel on a 800 px screen with room for the footer.
+constexpr int kResultRows = 6;
 constexpr int kPowerHeight = 46;
 constexpr int kEffectsDurationMs = 160;
 
@@ -179,7 +183,10 @@ void StartMenu::buildUi()
     title->setFont(theme::arabicFont(14.5, QFont::DemiBold));
     auto *version = new QLabel(QCoreApplication::applicationVersion(), m_body);
     version->setFont(theme::arabicFont(9.5));
-    version->setStyleSheet(QStringLiteral("color:#7f858b;"));
+    // The version is how we know what he was running when he reports something, so
+    // it is ink like any other: #9aa0a6 on the menu surface is 4.90:1, where #7f858b
+    // was 2.73:1 and read as a smudge.
+    version->setStyleSheet(QStringLiteral("color:#9aa0a6;"));
     header->addWidget(logo);
     header->addWidget(title);
     header->addStretch(1);
@@ -189,8 +196,12 @@ void StartMenu::buildUi()
     m_search = new QLineEdit(m_body);
     m_search->setPlaceholderText(QStringLiteral("ابحث عن تطبيق"));
     m_search->setFixedHeight(kSearchHeight);
-    m_search->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    // Right to left, so the box reads the way the menu does. The alignment is
+    // asked for on the left because Qt flips left and right for a right-to-left
+    // widget: asking for the right put the placeholder at the far left while the
+    // caret sat at the right, and one of them had to move.
     m_search->setLayoutDirection(Qt::RightToLeft);
+    m_search->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     connect(m_search, &QLineEdit::textChanged, this, &StartMenu::applyFilter);
     // Enter starts what the search found first, the way Windows does: the list
     // is already ordered the way it is shown, so the first row is the answer.
@@ -201,9 +212,9 @@ void StartMenu::buildUi()
     column->addWidget(m_search);
 
     m_results = new QListWidget(m_body);
-    m_results->setFixedHeight(3 * kRowHeight);
-    m_results->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_results->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_results->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_results->setUniformItemSizes(true);
     m_results->hide();
     // A single click opens what the row names. itemActivated alone is Enter or a
     // double click, and a row that needs a second click to do anything is a row
@@ -222,7 +233,7 @@ void StartMenu::buildUi()
     connect(m_results, &QListWidget::itemClicked, this, activate);
     column->addWidget(m_results);
 
-    m_empty = new QLabel(QStringLiteral("مفيش نتائج"), m_body);
+    m_empty = new QLabel(QStringLiteral("لا توجد نتائج"), m_body);
     m_empty->setFont(theme::arabicFont(12));
     m_empty->setAlignment(Qt::AlignCenter);
     m_empty->setFixedHeight(kRowHeight);
@@ -231,8 +242,9 @@ void StartMenu::buildUi()
 
     m_rowsLayout = new QVBoxLayout();
     m_rowsLayout->setSpacing(2);
-    m_rowsLayout->addWidget(new ClickableRow(QStringLiteral("كل التطبيقات"), Glyph::Grid,
-                                             [this]() { showAllApps(); }, m_body));
+    m_allAppsRow = new ClickableRow(QStringLiteral("كل التطبيقات"), Glyph::Grid,
+                                   [this]() { showAllApps(); }, m_body);
+    m_rowsLayout->addWidget(m_allAppsRow);
     // The recent files row reads the machine's own recently-used list. When that
     // list is empty or absent the row is not there at all: an empty box promises
     // content it does not have.
@@ -242,7 +254,7 @@ void StartMenu::buildUi()
     m_rowsLayout->addWidget(new ClickableRow(QStringLiteral("الأدوات"), Glyph::Hash,
                                              [this]() {
         emit noticeRequested(QStringLiteral("الأدوات"),
-                             QStringLiteral("قائمة الأدوات لسه مش متبنية."));
+                             QStringLiteral("قائمة الأدوات لم تُنجز بعد."));
     }, m_body));
     column->addLayout(m_rowsLayout);
 
@@ -254,12 +266,14 @@ void StartMenu::buildUi()
     auto *buttons = new QHBoxLayout();
     buttons->setSpacing(8);
     const QVector<QPair<QString, PowerAction>> sessionButtons = {
-        {QStringLiteral("إغلاق النظام"), PowerAction::Shutdown},
+        {QStringLiteral("إيقاف التشغيل"), PowerAction::Shutdown},
         {QStringLiteral("إعادة التشغيل"), PowerAction::Reboot},
         {QStringLiteral("قفل"), PowerAction::Lock},
     };
     for (const auto &entry : sessionButtons) {
         auto *button = new QPushButton(entry.first, m_body);
+        if (entry.second == PowerAction::Lock)
+            m_lockButton = button;
         button->setCursor(Qt::PointingHandCursor);
         button->setFixedHeight(kPowerHeight);
         button->setFont(theme::arabicFont(9.5));
@@ -272,6 +286,16 @@ void StartMenu::buildUi()
         buttons->addWidget(button);
     }
     column->addLayout(buttons);
+}
+
+void StartMenu::setLockAvailable(bool available, const QString &reason)
+{
+    if (!m_lockButton)
+        return;
+    m_lockButton->setEnabled(available);
+    m_lockButton->setToolTip(available ? QString() : reason);
+    if (!available)
+        m_lockButton->setText(QStringLiteral("قفل"));
 }
 
 void StartMenu::activateRow(int row)
@@ -345,6 +369,8 @@ void StartMenu::popUp(const QRect &panelGeometry, int rightEdge, bool animated)
         m_empty->hide();
 
     // Tokens: menu-right 12, menu-bottom 46 (the menu sits on the panel).
+    m_panelTop = panelGeometry.top();
+    m_rightEdge = rightEdge;
     const int x = rightEdge - width();
     const int y = panelGeometry.top() - height();
     move(x, y);
@@ -364,6 +390,27 @@ void StartMenu::popUp(const QRect &panelGeometry, int rightEdge, bool animated)
     focusSearch();
 }
 
+bool StartMenu::event(QEvent *event)
+{
+    switch (event->type()) {
+    case QEvent::Show:
+        qInfo("sakhr-shell: menu shown at %lld", QDateTime::currentMSecsSinceEpoch());
+        break;
+    case QEvent::Hide:
+        qInfo("sakhr-shell: menu hidden at %lld", QDateTime::currentMSecsSinceEpoch());
+        break;
+    case QEvent::Close:
+        qInfo("sakhr-shell: menu closed at %lld", QDateTime::currentMSecsSinceEpoch());
+        break;
+    case QEvent::WindowDeactivate:
+        qInfo("sakhr-shell: menu deactivated at %lld", QDateTime::currentMSecsSinceEpoch());
+        break;
+    default:
+        break;
+    }
+    return QWidget::event(event);
+}
+
 void StartMenu::setCaptureMode(bool on)
 {
     if (on)
@@ -373,6 +420,18 @@ void StartMenu::setCaptureMode(bool on)
 void StartMenu::focusSearch()
 {
     m_search->setFocus(Qt::PopupFocusReason);
+}
+
+QString StartMenu::allAppsGeometry() const
+{
+    if (!isVisible() || !m_allAppsRow || !m_allAppsRow->isVisible())
+        return QString();
+    const QRect row(m_allAppsRow->mapToGlobal(QPoint(0, 0)), m_allAppsRow->size());
+    return QStringLiteral("all-apps=%1,%2,%3,%4")
+        .arg(row.left())
+        .arg(row.top())
+        .arg(row.width())
+        .arg(row.height());
 }
 
 QString StartMenu::recentGeometry() const
@@ -436,7 +495,7 @@ void StartMenu::showRecentFiles()
         // The list emptied since the menu was drawn: say so, do not draw a box
         // with nothing in it.
         emit noticeRequested(QStringLiteral("الملفات الحديثة"),
-                             QStringLiteral("مفيش ملفات حديثة على الجهاز."));
+                             QStringLiteral("لا توجد ملفات حديثة على الجهاز."));
         return;
     }
     setRowsVisible(false);
@@ -466,16 +525,42 @@ void StartMenu::showAllApps()
         item->setData(Qt::UserRole, app.id);
         item->setFont(theme::arabicFont(13));
     }
+    fitResults();
+}
+
+void StartMenu::fitResults()
+{
+    const int rows = m_results->count();
+    if (rows <= 0) {
+        m_results->setFixedHeight(0);
+        return;
+    }
+    const int rowHeight = qMax(1, m_results->sizeHintForRow(0));
+    const int shown = qMin(rows, kResultRows);
+    m_results->setFixedHeight(shown * rowHeight + 2 * m_results->frameWidth());
+    m_results->setVerticalScrollBarPolicy(rows > shown ? Qt::ScrollBarAlwaysOn
+                                                       : Qt::ScrollBarAlwaysOff);
+    reanchor();
+}
+
+void StartMenu::reanchor()
+{
+    if (!isVisible() || m_panelTop <= 0)
+        return;
+    adjustSize();
+    move(m_rightEdge - width(), m_panelTop - height());
 }
 
 void StartMenu::applyFilter(const QString &text)
 {
     const QString query = text.trimmed();
     if (query.isEmpty()) {
+        m_results->clear();
         m_results->hide();
         if (m_empty)
             m_empty->hide();
         setRowsVisible(true);
+        reanchor();
         return;
     }
 
@@ -493,6 +578,7 @@ void StartMenu::applyFilter(const QString &text)
         item->setFont(theme::arabicFont(13));
     }
     const bool any = m_results->count() > 0;
+    fitResults();
     m_results->setVisible(any);
     m_empty->setVisible(!any);
     if (any)

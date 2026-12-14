@@ -15,25 +15,25 @@ namespace sakhr::settings::tokens {
 // and the category list's own colours, which are the sidebar's. A using
 // directive would not be seen through a qualified `tokens::` lookup, so each one
 // is named here.
-inline const QColor winBg = sakhr::ui::tokens::winBg;                    // win-bg
-inline const QColor winBorder = sakhr::ui::tokens::winBorder;            // win-border
-inline const QColor sidebarBg = sakhr::ui::tokens::sidebarBg;            // sidebar-bg
-inline const QColor sidebarBorder = sakhr::ui::tokens::sidebarBorder;    // sidebar-border
-inline const QColor sidebarItemText = sakhr::ui::tokens::sidebarItemText;
-inline const QColor sidebarItemIcon = sakhr::ui::tokens::sidebarItemIcon;
-inline const QColor sidebarItemSelectedBg = sakhr::ui::tokens::sidebarItemSelectedBg;
-inline const QColor sidebarItemSelectedFg = sakhr::ui::tokens::sidebarItemSelectedFg;
+inline const QColor &winBg = sakhr::ui::tokens::winBg;                    // win-bg
+inline const QColor &winBorder = sakhr::ui::tokens::winBorder;            // win-border
+inline const QColor &sidebarBg = sakhr::ui::tokens::sidebarBg;            // sidebar-bg
+inline const QColor &sidebarBorder = sakhr::ui::tokens::sidebarBorder;    // sidebar-border
+inline const QColor &sidebarItemText = sakhr::ui::tokens::sidebarItemText;
+inline const QColor &sidebarItemIcon = sakhr::ui::tokens::sidebarItemIcon;
+inline const QColor &sidebarItemSelectedBg = sakhr::ui::tokens::sidebarItemSelectedBg;
+inline const QColor &sidebarItemSelectedFg = sakhr::ui::tokens::sidebarItemSelectedFg;
 inline constexpr int radiusWindow = sakhr::ui::tokens::radiusWindow;     // window
 inline constexpr int radiusField = sakhr::ui::tokens::radiusField;       // toolbar-field
 inline constexpr int windowBorder = sakhr::ui::tokens::windowBorder;     // window-border
 
 // ---- colours: settings pane ------------------------------------------------
-inline const QColor paneBg = sakhr::pane::paneBg;
-inline const QColor paneTitle = sakhr::pane::paneTitle;
-inline const QColor paneSubtitle = sakhr::pane::paneSubtitle;
-inline const QColor rowDivider = sakhr::pane::rowDivider;
-inline const QColor rowLabel = sakhr::pane::rowLabel;
-inline const QColor rowDesc = sakhr::pane::rowDesc;
+inline const QColor &paneBg = sakhr::pane::paneBg;
+inline const QColor &paneTitle = sakhr::pane::paneTitle;
+inline const QColor &paneSubtitle = sakhr::pane::paneSubtitle;
+inline const QColor &rowDivider = sakhr::pane::rowDivider;
+inline const QColor &rowLabel = sakhr::pane::rowLabel;
+inline const QColor &rowDesc = sakhr::pane::rowDesc;
 inline const QColor toggleTrack{0xb3, 0xb8, 0xbe};       // toggle-track
 inline const QColor toggleKnob{0xff, 0xff, 0xff};        // toggle-knob
 inline const QColor toggleState{0x4a, 0x4f, 0x55};       // toggle-state
@@ -42,9 +42,9 @@ inline const QColor sliderFill{0x6f, 0x75, 0x7d};        // slider-fill
 inline const QColor sliderKnob{0xff, 0xff, 0xff};        // slider-knob
 inline const QColor sliderKnobBorder{0x8d, 0x93, 0x9a};  // slider-knob-border
 inline const QColor sliderMarks{0x6f, 0x75, 0x7d};       // slider-marks
-inline const QColor noteBg = sakhr::pane::noteBg;
-inline const QColor noteBorder = sakhr::pane::noteBorder;
-inline const QColor noteText = sakhr::pane::noteText;
+inline const QColor &noteBg = sakhr::pane::noteBg;
+inline const QColor &noteBorder = sakhr::pane::noteBorder;
+inline const QColor &noteText = sakhr::pane::noteText;
 
 // The concept draws the switch only in its off state: light track, knob at the
 // right. On, the track takes a full step darker (the slider's fill) and the knob

@@ -47,6 +47,13 @@ class IconColumn : public QWidget
 public:
     explicit IconColumn(QWidget *parent = nullptr);
 
+    // Where each tile is, as `tile-<command>=x,y,w,h` in this widget's
+    // coordinates, joined by spaces. The walk asks the running shell for it and
+    // clicks the middle of a tile instead of a remembered pixel: a coordinate
+    // typed from memory is how the store window got opened by a click that
+    // landed on the desktop.
+    QString describeTiles() const;
+
 signals:
     // The label is what the user reads; the command is what gets started.
     void iconActivated(const QString &label, const QString &command);

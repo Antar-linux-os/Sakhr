@@ -11,6 +11,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QStandardPaths>
+#include <QWheelEvent>
 #include <QToolButton>
 #include <QUrl>
 
@@ -353,7 +354,7 @@ void TabBar::syncButtons()
         button->setAutoRaise(true);
         button->setCursor(Qt::PointingHandCursor);
         button->setFocusPolicy(Qt::NoFocus);
-        button->setToolTip(QStringLiteral("اقفل التبويب"));
+        button->setToolTip(QStringLiteral("إغلاق التبويب"));
         button->setStyleSheet(QStringLiteral(
             "QToolButton { border: none; background: transparent; border-radius: 3px; }"
             "QToolButton:hover { background: #cfd3d8; }"));
@@ -438,6 +439,11 @@ Sidebar::Sidebar(QWidget *parent)
         {QStringLiteral("الصور"), Glyph::Image, placePath(QStandardPaths::PicturesLocation)},
         {QStringLiteral("الموسيقى"), Glyph::Music, placePath(QStandardPaths::MusicLocation)},
         {QStringLiteral("الفيديو"), Glyph::Video, placePath(QStandardPaths::MoviesLocation)},
+        // Not a folder: the trash has no useful view of its own (the files in
+        // ~/.local/share/Trash/files have lost their names' meaning without the
+        // .trashinfo beside them), so this row opens the window that owns it.
+        // The path is the marker the window reads.
+        {QStringLiteral("سلة المحذوفات"), Glyph::Trash, QStringLiteral("trash:")},
     };
     devices_.append({QStringLiteral("القرص المحلي"), QStringLiteral("/")});
     layoutRows();
@@ -488,6 +494,31 @@ void Sidebar::layoutRows()
     addHeading(QStringLiteral("الأجهزة"));
     for (const DeviceEntry &device : devices_)
         addPlace(device.label, Glyph::Disk, device.path);
+
+    m_contentHeight = y + tokens::sidebarPaddingV;
+    clampScroll();
+}
+
+// How far the list can be scrolled: the part of it that does not fit. A list
+// shorter than the window does not scroll at all, and the offset never sits
+// past the last row.
+void Sidebar::clampScroll()
+{
+    const int overflow = qMax(0, m_contentHeight - height());
+    if (m_scroll > overflow)
+        m_scroll = overflow;
+    if (m_scroll < 0)
+        m_scroll = 0;
+}
+
+void Sidebar::wheelEvent(QWheelEvent *event)
+{
+    const int before = m_scroll;
+    m_scroll -= event->angleDelta().y() / 2;
+    clampScroll();
+    if (m_scroll != before)
+        update();
+    event->accept();
 }
 
 int Sidebar::deviceCount() const
@@ -559,8 +590,8 @@ int Sidebar::rowAt(const QPoint &pos) const
         const SidebarRow &row = rows_.at(i);
         if (row.kind != SidebarRow::Place)
             continue;
-        const QRect box(tokens::sidebarPaddingH, row.top, width() - 2 * tokens::sidebarPaddingH,
-                        row.height);
+        const QRect box(tokens::sidebarPaddingH, row.top - m_scroll,
+                        width() - 2 * tokens::sidebarPaddingH, row.height);
         if (box.contains(pos))
             return i;
     }
@@ -588,6 +619,9 @@ void Sidebar::paintEvent(QPaintEvent *)
     painter.setPen(QPen(tokens::sidebarBorder, 1));
     painter.drawLine(QPointF(0.5, 0), QPointF(0.5, height()));
 
+    clampScroll();
+    painter.save();
+    painter.translate(0, -m_scroll);
     for (int i = 0; i < rows_.size(); ++i) {
         const SidebarRow &row = rows_.at(i);
         if (row.kind == SidebarRow::Heading) {
@@ -637,6 +671,7 @@ void Sidebar::paintEvent(QPaintEvent *)
         painter.setLayoutDirection(Qt::LeftToRight);
         painter.drawText(textRect, Qt::AlignRight | Qt::AlignVCenter, row.label);
     }
+    painter.restore();
 }
 
 void Sidebar::mouseReleaseEvent(QMouseEvent *event)

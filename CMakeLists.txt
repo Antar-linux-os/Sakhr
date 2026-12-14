@@ -77,7 +77,7 @@ install(PROGRAMS data/sakhr-session DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 # The decoration theme: one openbox-3 theme, read by labwc on Wayland and by
 # openbox on X11, so every window that is not ours still wears our frame.
-install(DIRECTORY data/themes/Sakhr DESTINATION ${CMAKE_INSTALL_DATADIR}/themes)
+install(DIRECTORY data/themes/Sakhr data/themes/SakhrDark DESTINATION ${CMAKE_INSTALL_DATADIR}/themes)
 
 # The session's own window-manager config, so the theme and the Super binding
 # are in force without editing the user's own files.
@@ -88,4 +88,11 @@ install(FILES data/openbox/rc.xml
 
 # The wallpaper and the start button are one picture, and it is a file so it can
 # be swapped for another without rebuilding.
+# The keyboard options the session applies, in one place: the session script reads
+# this file and docs/shortcuts.md is generated from it, so the document cannot claim
+# a layout toggle the session does not switch on.
+install(FILES data/xkb-options DESTINATION ${CMAKE_INSTALL_DATADIR}/sakhr)
 install(FILES data/wallpaper.jpg data/logo.png DESTINATION ${CMAKE_INSTALL_DATADIR}/sakhr)
+# The pictures the Home edition offers beside the emblem. One directory, so
+# removing them is removing this line and data/wallpapers/.
+install(DIRECTORY data/wallpapers DESTINATION ${CMAKE_INSTALL_DATADIR}/sakhr)

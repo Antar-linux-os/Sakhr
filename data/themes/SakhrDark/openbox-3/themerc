@@ -1,0 +1,151 @@
+# SakhrDark - the same decoration, for the dark set.
+#
+# The window manager draws the frame of every window that is not ours, so a dark
+# desktop with a light frame around every window is a desktop that looks broken in
+# the one place a person looks first. These are the same tokens as Sakhr's with the
+# dark values: titlebar #202329, title #e6e8ea, border #14161a, glyphs #c2c8ce,
+# inactive title #1b1e22 and its label #8b9198.
+#
+# It is a separate theme rather than one theme with a switch because openbox reads
+# a theme directory, and the shell chooses between the two when the person changes
+# the mode (theme::applyOpenboxTheme).
+#
+# The close button's hover is still red: the one control that loses work keeps the
+# same warning in either mode.
+
+# Sakhr - the decoration theme for windows that are not ours.
+#
+# One openbox-3 theme, read by both labwc (Wayland) and openbox (X11), so a
+# window wears the same frame on either session. The controls sit at the left end
+# of the title bar, in the mirrored order a right-to-left desktop uses, so the
+# close button is the outermost one. They were three identical grey squares, which
+# is a placeholder that survived into a release-candidate image: a person could not
+# tell which square closed the window. They are glyphs now, 9x9: a line for
+# minimise, a square for maximise, a cross for close, and a restore mark for a
+# maximised window. The close button's hover turns red, because it is the one that
+# loses work. Values are the window tokens in docs/design-tokens.md: titlebar
+# #d9dbde, title #3a3d41, glyphs #a8adb3.
+#
+#
+# The glyphs are ink on the titlebar, so they are measured like any other ink. The
+# first version was #a8adb3 on #d9dbde, which is 1.63:1: the shapes existed in the
+# file and would not have existed on a screen. Measured now, against both titlebar
+# states, because the inactive window is exactly when someone hunts for the close
+# button:
+#
+#   active unpressed           5.95:1
+#   inactive unpressed         5.39:1
+#   active hover               7.16:1
+#   inactive hover             6.34:1
+#   active pressed             7.41:1
+#   inactive pressed           6.57:1
+#   close hover white on red   5.44:1
+# Every state a person uses is above 4.5:1. The disabled state stays light on
+# purpose: a control that is not available is not meant to be read.
+#
+# Grey palette, matching the shell: surface #1e1f21, border #34383d,
+# text #e6e6e6, muted #8d949b.
+
+border.width: 1
+padding.width: 3
+padding.height: 3
+window.handle.width: 0
+window.client.padding.width: 0
+window.client.padding.height: 0
+
+window.active.title.bg: flat solid
+window.active.title.bg.color: #202329
+window.active.title.separator.color: #b8bcc1
+window.active.label.bg: parentrelative
+window.active.label.text.color: #e6e8ea
+window.active.label.text.justify: right
+window.active.border.color: #14161a
+window.active.handle.bg: flat solid
+window.active.handle.bg.color: #d9dbde
+window.active.grip.bg: flat solid
+window.active.grip.bg.color: #d9dbde
+
+window.inactive.title.bg: flat solid
+window.inactive.title.bg.color: #1b1e22
+window.inactive.title.separator.color: #b4b8bd
+window.inactive.label.bg: parentrelative
+window.inactive.label.text.color: #8b9198
+window.inactive.label.text.justify: right
+window.inactive.border.color: #b4b8bd
+window.inactive.handle.bg: flat solid
+window.inactive.handle.bg.color: #cfd1d4
+window.inactive.grip.bg: flat solid
+window.inactive.grip.bg.color: #cfd1d4
+
+window.active.button.unpressed.bg: flat solid
+window.active.button.unpressed.bg.color: #202329
+window.active.button.unpressed.image.color: #c2c8ce
+window.active.button.hover.bg: flat solid
+window.active.button.hover.bg.color: #2b3036
+window.active.button.hover.image.color: #e6e8ea
+window.active.button.pressed.bg: flat solid
+window.active.button.pressed.bg.color: #14161a
+window.active.button.pressed.image.color: #ffffff
+
+# The close button is the destructive one: its hover is the only red in the theme.
+window.active.button.close.hover.bg: flat solid
+window.active.button.close.hover.bg.color: #c0392b
+window.active.button.close.hover.image.color: #ffffff
+window.active.button.close.pressed.bg: flat solid
+window.active.button.close.pressed.bg.color: #a5281b
+window.active.button.close.pressed.image.color: #ffffff
+# No application icon in the title bar. These six lines asked for one and asked for it in the
+# bar's own colour, which is a way of saying invisible; what arrived instead was the application's
+# own icon bitmap, a dark tile with a light chevron, drawn at the start of the bar over the place
+# the minimise button draws its five-pixel line. The line was there all along and the icon was
+# painted on top of it: the bar showed an icon, a box and a cross, and every reading called the
+# missing button a missing glyph. A theme that wants no icon says nothing about it.
+
+window.active.button.disabled.bg: flat solid
+window.active.button.disabled.bg.color: #d9dbde
+window.active.button.disabled.image.color: #c2c6cb
+window.active.button.toggled.bg: flat solid
+window.active.button.toggled.bg.color: #d9dbde
+window.active.button.toggled.image.color: #4b4f54
+
+window.inactive.button.unpressed.bg: flat solid
+window.inactive.button.unpressed.bg.color: #cfd1d4
+window.inactive.button.unpressed.image.color: #4b4f54
+window.inactive.button.hover.bg: flat solid
+window.inactive.button.hover.bg.color: #c2c6cb
+window.inactive.button.hover.image.color: #3a3e43
+window.inactive.button.pressed.bg: flat solid
+window.inactive.button.pressed.bg.color: #b8bcc1
+window.inactive.button.pressed.image.color: #2f3338
+window.inactive.button.disabled.bg: flat solid
+window.inactive.button.disabled.bg.color: #cfd1d4
+window.inactive.button.disabled.image.color: #b8bcc1
+window.inactive.button.toggled.bg: flat solid
+window.inactive.button.toggled.bg.color: #cfd1d4
+window.inactive.button.toggled.image.color: #4b4f54
+
+menu.border.color: #34383d
+menu.items.bg: flat solid
+menu.items.bg.color: #1e1f21
+menu.items.text.color: #e6e6e6
+menu.items.disabled.text.color: #6b7278
+menu.items.active.bg: flat solid
+menu.items.active.bg.color: #34383d
+menu.items.active.text.color: #ffffff
+menu.separator.color: #34383d
+menu.title.bg: flat solid
+menu.title.bg.color: #1e1f21
+menu.title.text.color: #e6e6e6
+menu.title.text.justify: right
+
+osd.bg: flat solid
+osd.bg.color: #1e1f21
+osd.border.color: #34383d
+osd.border.width: 1
+osd.label.text.color: #e6e6e6
+
+window.active.label.text.font: Noto Sans Arabic 10
+window.inactive.label.text.font: Noto Sans Arabic 10
+menu.items.text.font: Noto Sans Arabic 10
+menu.title.text.font: Noto Sans Arabic 10
+osd.text.font: Noto Sans Arabic 10

@@ -1,6 +1,8 @@
 #include "core/assets.h"
 
 #include <QCoreApplication>
+#include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QImage>
 #include <QStringList>
@@ -43,7 +45,45 @@ QString findWallpaper()
     return QString();
 }
 
+// The same three places the emblem is looked for, with the directory that holds
+// the choices beside it.
+QStringList wallpaperDirectories()
+{
+    const QString appDir = QCoreApplication::applicationDirPath();
+    return {
+        appDir + QStringLiteral("/../../data/wallpapers"),        // running from a build tree
+        appDir + QStringLiteral("/../share/sakhr/wallpapers"),    // installed beside the binary
+        QStringLiteral(SAKHR_DATA_DIR) + QStringLiteral("/wallpapers"),
+    };
+}
+
 } // namespace
+
+QVector<Wallpaper> shippedWallpapers()
+{
+    QVector<Wallpaper> found;
+    for (const QString &dir : wallpaperDirectories()) {
+        const QDir directory(dir);
+        if (!directory.exists())
+            continue;
+        const QStringList names = directory.entryList({QStringLiteral("*.jpg"),
+                                                       QStringLiteral("*.jpeg"),
+                                                       QStringLiteral("*.png")},
+                                                      QDir::Files, QDir::Name);
+        for (const QString &name : names) {
+            Wallpaper picture;
+            picture.name = QFileInfo(name).completeBaseName();
+            picture.path = directory.absoluteFilePath(name);
+            found.append(picture);
+        }
+        // The first directory that has pictures wins: the build tree when there is
+        // one, the installed copy otherwise. Two rows of the same pictures would
+        // be worse than none.
+        if (!found.isEmpty())
+            break;
+    }
+    return found;
+}
 
 QString wallpaperPath()
 {
@@ -69,6 +109,21 @@ Image wallpaper()
         return result;
     }();
     return image;
+}
+
+QString defaultWallpaperPath()
+{
+    QFile listing(QStringLiteral("/usr/share/backgrounds/antar/default-background"));
+    if (!listing.open(QIODevice::ReadOnly | QIODevice::Text))
+        return QString();
+    while (!listing.atEnd()) {
+        const QString line = QString::fromUtf8(listing.readLine()).trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#')))
+            continue;
+        if (QFileInfo::exists(line))
+            return line;
+    }
+    return QString();
 }
 
 QString logoPath()

@@ -7,6 +7,7 @@
 #include "startmenu/appcatalog.h"
 
 class QLabel;
+class QPushButton;
 class QLineEdit;
 class QListWidget;
 class QVBoxLayout;
@@ -42,6 +43,16 @@ public:
 
     void focusSearch();
 
+    // The menu is a Qt::Popup, and Qt closes a popup on events the shell does not
+    // choose. Its show and hide events are logged so the log says which one
+    // closed it instead of leaving "it did not open" as the only trace.
+    bool event(QEvent *event) override;
+
+    // A lock on a system with no password is not a lock: Enter opens it. When the
+    // live session has no password the button says so and is off, rather than
+    // offering a control that protects nothing.
+    void setLockAvailable(bool available, const QString &reason);
+
     // How many rows the search is showing: the state query reports it so the
     // probe can tell "filtered" from "still showing everything".
     int resultCount() const;
@@ -54,6 +65,13 @@ public:
     // probe clicks what the menu drew instead of arithmetic of its own. Empty
     // when the menu is closed or the results are not showing files.
     QString recentGeometry() const;
+
+    // Where the "كل التطبيقات" row is on the screen. The probe used to click a
+    // point typed from a frame, which is a test of that number rather than of the
+    // menu: when the row moved, the click landed on whatever was there and the run
+    // reported that the list had not opened. The row says where it is, and the
+    // probe clicks the row that was drawn.
+    QString allAppsGeometry() const;
 
 signals:
     void powerActionRequested(PowerAction action);
@@ -80,6 +98,12 @@ private:
     void showRecentFiles();
     void refreshRecentRow();
     void setRowsVisible(bool visible);
+    // Sizes the program list to a whole number of its own rows and turns its
+    // scrollbar on when there are more rows than fit: a list cut mid-row is a
+    // program nobody can reach.
+    void fitResults();
+    // Keeps the menu sitting on the panel after its height changes.
+    void reanchor();
 
     SettingsStore *m_settings = nullptr;
     QWidget *m_body = nullptr;
@@ -88,7 +112,11 @@ private:
     QLabel *m_empty = nullptr;
     QVBoxLayout *m_rowsLayout = nullptr;
     QVector<AppEntry> m_apps;
+    QPushButton *m_lockButton = nullptr;
+    int m_panelTop = 0;
+    int m_rightEdge = 0;
     QWidget *m_recentRow = nullptr;
+    QWidget *m_allAppsRow = nullptr;
     QVector<RecentFile> m_recent;
     bool m_resultsAreFiles = false;
 };

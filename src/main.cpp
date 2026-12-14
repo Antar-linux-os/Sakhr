@@ -1,15 +1,23 @@
 #include <QApplication>
+#include <QFileSystemWatcher>
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QDebug>
 #include <QGuiApplication>
 #include <QImage>
 #include <QPainter>
+#include <QFile>
+#include <QMessageBox>
 #include <QProcess>
+#include <QPushButton>
 #include <QScreen>
+#include <QTimer>
 #include <QStandardPaths>
 #include <QTextStream>
 #include <QVector>
+
+#include <functional>
+#include <memory>
 
 #include <QFileInfo>
 
@@ -197,6 +205,12 @@ int main(int argc, char *argv[])
         QStringLiteral("launch"),
         QStringLiteral("Start an application from a .desktop entry or a command line, then exit."),
         QStringLiteral("entry"));
+    // What a new process reads from the settings file, in one line. The walk
+    // asks this after changing the theme, so "it survived" is a value a fresh
+    // process printed rather than a claim about a window that was already open.
+    const QCommandLineOption appearanceDump(
+        QStringLiteral("appearance-dump"),
+        QStringLiteral("Print the appearance a new process reads, and exit."));
     const QCommandLineOption sizeOption(
         QStringLiteral("size"),
         QStringLiteral("Capture size, WxH."),
@@ -220,8 +234,24 @@ int main(int argc, char *argv[])
     parser.addOption(withQuick);
     parser.addOption(toggleCalendar);
     parser.addOption(withCalendar);
+    parser.addOption(appearanceDump);
     parser.addOption(sizeOption);
     parser.process(app);
+
+    if (parser.isSet(appearanceDump)) {
+        const SettingsStore settings;
+        QTextStream(stdout)
+            << QStringLiteral("appearance_dark=%1 appearance_accent=%2 "
+                              "appearance_accent_stored=%3 appearance_wallpaper=%4")
+                   .arg(settings.darkMode() ? 1 : 0)
+                   .arg(theme::accent().name())
+                   .arg(settings.accentColor().isEmpty() ? QStringLiteral("default")
+                                                         : settings.accentColor())
+                   .arg(settings.wallpaperPath().isEmpty() ? QStringLiteral("emblem")
+                                                           : settings.wallpaperPath())
+            << Qt::endl;
+        return 0;
+    }
 
     // The session wrapper's question, asked before the shell exists: does this
     // machine want a compositor at all? Weak-device mode means none, so the
@@ -377,8 +407,18 @@ int main(int argc, char *argv[])
 
     ShellIpc ipc;
     if (!capture && !ipc.listen()) {
-        qInfo("sakhr-shell: another instance already owns the panel");
-        return 0;
+        // The shell cannot own the panel. A desktop that stays empty with one line
+        // in a log looks broken, so the reason goes on the screen in the shell's own
+        // notice surface, and the process still exits non-zero for the session log.
+        qWarning("sakhr-shell: cannot own the panel socket %s: %s",
+                 qPrintable(ShellIpc::socketPath()), qPrintable(ipc.errorString()));
+        Notice failure;
+        failure.present(QStringLiteral("صخر لم يبدأ"),
+                        QStringLiteral("هناك واجهة تعمل بالفعل في هذه الجلسة، ولم أستطع أخذ الشريط.\n%1\n%2")
+                            .arg(ShellIpc::socketPath(), ipc.errorString()));
+        QTimer::singleShot(12000, &app, []() { QCoreApplication::quit(); });
+        app.exec();
+        return 1;
     }
 
     DesktopWindow desktop(size);
@@ -401,6 +441,91 @@ int main(int argc, char *argv[])
     auto showNotice = [&notice](const QString &title, const QString &body) {
         notice.present(title, body);
     };
+
+    // A live system's user has no password, and slock on a passwordless account
+    // is opened by Enter: that is not a lock, and offering it would tell a person
+    // their machine is protected when it is not. The live session says so and
+    // leaves the button off; an installed system, where the installer set a
+    // password, gets the real thing.
+    auto liveSession = []() {
+        QFile mounts(QStringLiteral("/proc/mounts"));
+        if (!mounts.open(QIODevice::ReadOnly | QIODevice::Text))
+            return false;
+        const QStringList lines = QString::fromUtf8(mounts.readAll()).split(QLatin1Char('\n'));
+        for (const QString &line : lines) {
+            const QStringList fields = line.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+            if (fields.size() >= 3 && fields.at(1) == QLatin1String("/"))
+                return fields.at(2) == QLatin1String("overlay")
+                    || fields.at(2) == QLatin1String("squashfs");
+        }
+        return false;
+    };
+    const bool noLock = liveSession();
+    if (noLock)
+        menu.setLockAvailable(false,
+            QStringLiteral("النظام الحيّ لا يحتوي كلمة سر، فالقفل لا معنى له هنا. "
+                           "بعد التثبيت على القرص وإضافة كلمة سر، يعمل القفل."));
+
+    // Locking is the locker's job, not the shell's: slock is X11, needs no
+    // compositor and asks PAM for the password. The shell only starts it.
+    auto lockSession = [&showNotice, noLock]() {
+        if (noLock) {
+            showNotice(QStringLiteral("القفل لا يعمل على النظام الحيّ"),
+                       QStringLiteral("النظام الحيّ لا يحتوي كلمة سر، فأي شخص يستطيع فتح القفل. "
+                                      "ثبّت على القرص وأضف كلمة سر."));
+            return;
+        }
+        if (QStandardPaths::findExecutable(QStringLiteral("slock")).isEmpty()) {
+            showNotice(QStringLiteral("لا يوجد قفل على الجهاز"),
+                       QStringLiteral("slock غير مثبَّت. القفل لا يعمل بدونه."));
+            return;
+        }
+        if (!QProcess::startDetached(QStringLiteral("slock"), {}))
+            showNotice(QStringLiteral("تعذّر القفل"), QStringLiteral("لم يعمل slock."));
+    };
+
+    // The power actions go through logind, never a raw exec of poweroff: it is
+    // the session manager that knows whether this user may end the session, and
+    // it is what tells every other program on the machine what is happening.
+    // Three buttons the same size in a row, one of which stops the machine, is one
+    // misclick away from losing whatever was open, and nothing stood between the
+    // click and loginctl poweroff. Shutting down and restarting ask first, in the
+    // words of the action rather than "are you sure", and the answer that does the
+    // destructive thing is not the default. A restart throws away unsaved work
+    // exactly as a shutdown does, so both ask. The lock does not: it costs nothing.
+    auto confirmThen = [&showNotice](const QString &question, const QString &detail,
+                                     const QString &verb, const QString &title) {
+        QMessageBox box;
+        box.setWindowTitle(question);
+        box.setText(question);
+        box.setInformativeText(detail);
+        box.setIcon(QMessageBox::Question);
+        QPushButton *go = box.addButton(verb == QStringLiteral("poweroff")
+                                            ? QStringLiteral("إيقاف التشغيل")
+                                            : QStringLiteral("إعادة التشغيل"),
+                                        QMessageBox::DestructiveRole);
+        QPushButton *back = box.addButton(QStringLiteral("إلغاء"), QMessageBox::RejectRole);
+        box.setDefaultButton(back);
+        box.exec();
+        if (box.clickedButton() != go)
+            return;
+        if (QStandardPaths::findExecutable(QStringLiteral("loginctl")).isEmpty()) {
+            showNotice(title, QStringLiteral("loginctl غير موجود على الجهاز."));
+            return;
+        }
+        if (!QProcess::startDetached(QStringLiteral("loginctl"), {verb}))
+            showNotice(title, QStringLiteral("لم يقبل loginctl الطلب."));
+    };
+
+    auto sessionAction = [&showNotice](const QString &verb, const QString &title) {
+        if (QStandardPaths::findExecutable(QStringLiteral("loginctl")).isEmpty()) {
+            showNotice(title, QStringLiteral("loginctl غير موجود على الجهاز."));
+            return;
+        }
+        if (!QProcess::startDetached(QStringLiteral("loginctl"), {verb}))
+            showNotice(title, QStringLiteral("لم يقبل loginctl الطلب."));
+    };
+
 
     auto toggleMenuPopup = [&menu, &panel, menuRightEdge]() {
         if (menu.isVisible())
@@ -453,12 +578,12 @@ int main(int argc, char *argv[])
             if (!result.ok) {
                 qWarning("sakhr-shell: %s did not start: %s", qUtf8Printable(target),
                          qUtf8Printable(result.error));
-                showNotice(QStringLiteral("مش قادر أشغّل %1").arg(target), result.error);
+                showNotice(QStringLiteral("تعذّر تشغيل %1").arg(target), result.error);
             }
         } else if (command.startsWith(QLatin1String("task:"))) {
             qInfo("sakhr-shell: pinned task %s has no entry yet", qUtf8Printable(command.mid(5)));
         } else if (command == QLatin1String("lock")) {
-            qInfo("sakhr-shell: lock is not wired to logind yet");
+            lockSession();
         } else if (command == QLatin1String("screenshot")) {
             qInfo("sakhr-shell: the screenshot tool is not built yet");
         } else if (command == QLatin1String("tools-menu")) {
@@ -468,7 +593,7 @@ int main(int argc, char *argv[])
         }
     };
 
-    ipc.setStateProvider([&menu, &quick, &panel, &calendar, &notice]() {
+    ipc.setStateProvider([&menu, &quick, &panel, &calendar, &notice, &desktop]() {
         return QStringLiteral("menu=%1 quick=%2 calendar=%3 month=%4 results=%5 notice=%6 %7 "
                               "recent=%8")
             .arg(menu.isVisible() ? 1 : 0)
@@ -478,7 +603,9 @@ int main(int argc, char *argv[])
             .arg(menu.resultCount())
             .arg(notice.isVisible() ? 1 : 0)
             .arg(panel.describe())
-            .arg(menu.recentCount()) + QLatin1Char(' ') + menu.recentGeometry();
+            .arg(menu.recentCount()) + QLatin1Char(' ') + menu.recentGeometry()
+            + QLatin1Char(' ') + menu.allAppsGeometry() + QLatin1Char(' ')
+            + desktop.describeTiles();
     });
 
     QObject::connect(&ipc, &ShellIpc::commandReceived, &menu, [&](const QString &command) {
@@ -496,17 +623,30 @@ int main(int argc, char *argv[])
         else
             qWarning("sakhr-shell: unknown command %s", qUtf8Printable(command));
     });
-    QObject::connect(&menu, &StartMenu::powerActionRequested, &app, [](PowerAction action) {
-        // Milestone 2 wires this to logind. Until then it only records the ask.
-        qInfo("sakhr-shell: session action %d requested, not wired to logind yet",
-              static_cast<int>(action));
+    QObject::connect(&menu, &StartMenu::powerActionRequested, &app,
+                     [&lockSession, &sessionAction, &confirmThen](PowerAction action) {
+        switch (action) {
+        case PowerAction::Shutdown:
+            confirmThen(QStringLiteral("إيقاف التشغيل؟"),
+                        QStringLiteral("سيُغلق كل ما هو مفتوح."),
+                        QStringLiteral("poweroff"), QStringLiteral("تعذّر إيقاف التشغيل"));
+            break;
+        case PowerAction::Reboot:
+            confirmThen(QStringLiteral("إعادة التشغيل؟"),
+                        QStringLiteral("سيُغلق كل ما هو مفتوح ثم يبدأ النظام من جديد."),
+                        QStringLiteral("reboot"), QStringLiteral("تعذّر إعادة التشغيل"));
+            break;
+        case PowerAction::Lock:
+            lockSession();
+            break;
+        }
     });
     QObject::connect(&menu, &StartMenu::appActivated, &app, [showNotice](const QString &id) {
         const LaunchResult result = Launcher::launchApplication(id);
         if (!result.ok) {
             qWarning("sakhr-shell: %s did not start: %s", qUtf8Printable(id),
                      qUtf8Printable(result.error));
-            showNotice(QStringLiteral("مش قادر أشغّل %1").arg(id), result.error);
+            showNotice(QStringLiteral("تعذّر تشغيل %1").arg(id), result.error);
         }
     });
     // The network mark opens the Settings app's own network page: the page
@@ -516,7 +656,7 @@ int main(int argc, char *argv[])
             QStringLiteral("sakhr-settings --page الشبكة"));
         if (!result.ok) {
             qWarning("sakhr-shell: the network page did not open: %s", qUtf8Printable(result.error));
-            showNotice(QStringLiteral("مش قادر أفتح صفحة الشبكة"), result.error);
+            showNotice(QStringLiteral("تعذّر فتح صفحة الشبكة"), result.error);
         }
     });
     QObject::connect(&panel, &Panel::pinnedRequested, &app,
@@ -525,7 +665,7 @@ int main(int argc, char *argv[])
         if (!result.ok) {
             qWarning("sakhr-shell: pinned %s did not start: %s", qUtf8Printable(command),
                      qUtf8Printable(result.error));
-            showNotice(QStringLiteral("مش قادر أشغّل %1").arg(command), result.error);
+            showNotice(QStringLiteral("تعذّر تشغيل %1").arg(command), result.error);
         }
     });
     QObject::connect(&panel, &Panel::noticeRequested, &app,
@@ -540,7 +680,7 @@ int main(int argc, char *argv[])
         if (!result.ok) {
             qWarning("sakhr-shell: %s did not open: %s", qUtf8Printable(path),
                      qUtf8Printable(result.error));
-            showNotice(QStringLiteral("مش قادر أفتح %1").arg(QFileInfo(path).fileName()),
+            showNotice(QStringLiteral("تعذّر فتح %1").arg(QFileInfo(path).fileName()),
                        result.error);
         }
     });
@@ -554,7 +694,7 @@ int main(int argc, char *argv[])
         if (!result.ok) {
             qWarning("sakhr-shell: %s did not start: %s", qUtf8Printable(label),
                      qUtf8Printable(result.error));
-            showNotice(QStringLiteral("مش قادر أفتح %1").arg(label), result.error);
+            showNotice(QStringLiteral("تعذّر فتح %1").arg(label), result.error);
         }
     });
 
@@ -562,23 +702,90 @@ int main(int argc, char *argv[])
     if (!capture) {
         const QString platform = QGuiApplication::platformName();
         if (platform.startsWith(QLatin1String("xcb"))) {
-            QString error;
-            // The session's window manager owns the Windows key; the shell only
-            // takes the combos it does not bind (src/core/superkeygrab.h).
-            if (superKey.install(&error, false)) {
-                QObject::connect(&superKey, &SuperKeyGrab::superPressed, &app,
-                                 [&runShortcut]() { runShortcut(QStringLiteral("win")); });
-                QObject::connect(&superKey, &SuperKeyGrab::shortcutTriggered, &app,
-                                 runShortcut);
-            }
-            else
-                qWarning("sakhr-shell: Super key grab unavailable (%s)", qUtf8Printable(error));
+            // The shell owns the Windows key: the start menu is the shell's, so
+            // the key that opens it is the shell's. The session's window manager
+            // is configured not to bind it (data/openbox/rc.xml). If another
+            // client already holds the key, the grab reports a conflict and the
+            // shell keeps only its own combos (src/core/superkeygrab.h).
+            //
+            // Openbox starts alongside the shell and grabs its own keys as it
+            // does, so the first attempt can be refused for a moment and then
+            // succeed. Giving up on that first refusal meant the key did nothing
+            // for the whole session on some launches and worked on others, which
+            // is a race, not a policy: keep asking for a few seconds and only
+            // warn when the key is still not ours.
+            auto attempts = std::make_shared<int>(0);
+            auto grab = std::make_shared<std::function<void()>>();
+            *grab = [&superKey, &app, &runShortcut, &menu, &panel, menuRightEdge, attempts, grab]() {
+                QString error;
+                bool ok = false;
+                if (!superKey.hasConnection()) {
+                    // First attempt: the combos and the bare key together.
+                    const bool connected = superKey.install(&error, true);
+                    if (connected) {
+                        // The menu opens on the key coming up, not going down.
+                        // A Qt::Popup that appears while the key that opened it
+                        // is still down is closed again by Qt 60-80 ms later -
+                        // the log shows Close before Hide before Deactivate, so
+                        // it is not a focus change. Opening on the release takes
+                        // away that one cause, and a menu that still goes away on
+                        // its own is put back once, with a line in the log.
+                        QObject::connect(&superKey, &SuperKeyGrab::superReleased, &app,
+                                         [&menu, &panel, menuRightEdge, &runShortcut]() {
+                                             runShortcut(QStringLiteral("win"));
+                                             QTimer::singleShot(400, &menu, [&menu, &panel, menuRightEdge]() {
+                                                 if (menu.isVisible())
+                                                     return;
+                                                 qInfo("sakhr-shell: menu closed itself right after Super; showing it again");
+                                                 menu.popUp(panel.geometry(), menuRightEdge);
+                                             });
+                                         });
+                        QObject::connect(&superKey, &SuperKeyGrab::shortcutTriggered, &app,
+                                         runShortcut);
+                        ok = superKey.superGrabbed();
+                        if (!ok)
+                            error = QStringLiteral("another client holds Super");
+                    }
+                } else {
+                    // Later attempts ask for the bare key alone, so a first
+                    // attempt that lost it still ends with the key working.
+                    ok = superKey.retrySuperGrab(&error);
+                }
+                if (ok) {
+                    qInfo("sakhr-shell: Super key grab ok after %d attempts", *attempts + 1);
+                    return;
+                }
+                if (++*attempts >= 20) {
+                    qWarning("sakhr-shell: Super key grab unavailable after %d attempts (%s)",
+                             *attempts, qUtf8Printable(error));
+                    return;
+                }
+                QTimer::singleShot(250, &app, *grab);
+            };
+            (*grab)();
         } else {
             qInfo("sakhr-shell: %s session - the compositor binds Super to "
                   "`sakhr-shell --toggle-menu`",
                   qUtf8Printable(platform));
         }
     }
+
+    // The theme and the wallpaper are the person's, and the Settings app writes
+    // them from another process. The shell watches the file and repaints, so a
+    // colour or a picture chosen there lands here without a logout.
+    auto *themeWatch = new QFileSystemWatcher(&app);
+    themeWatch->addPath(SettingsStore::configFilePath());
+    QObject::connect(themeWatch, &QFileSystemWatcher::fileChanged, &app,
+                     [&desktop, themeWatch](const QString &path) {
+        theme::applyAppearanceFromSettings();
+        // QSettings replaces the file when it syncs, so the watch has to be
+        // re-armed on the path that is there now.
+        if (!themeWatch->files().contains(path))
+            themeWatch->addPath(path);
+        desktop.refreshAppearance();
+        for (QWidget *widget : QApplication::allWidgets())
+            widget->update();
+    });
 
     desktop.show();
     panel.show();

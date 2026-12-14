@@ -55,14 +55,43 @@ void drawTerminal(QPainter &p, qreal x, qreal y, qreal w, qreal h)
 
 void drawSettings(QPainter &p, qreal x, qreal y, qreal w, qreal h)
 {
-    p.drawEllipse(QRectF(x + w * 0.30, y + h * 0.30, w * 0.40, h * 0.40));
+    // The mark he sent: a gear, a circle inside it, and a wrench lying across that
+    // circle with its open jaw to the upper right. Drawn in the tile pen, so the
+    // ring, the inner circle and the wrench are one weight.
+    //
+    // It is a lot of drawing for the box a desktop tile gives it: the tile box is
+    // 44 pixels, the inner circle is 22 across, and the wrench inside it is about
+    // 16. At that size the wrench stops being a wrench. The geometry is written as
+    // fractions of the box so it holds at any size, and the CI frames are where it
+    // is judged - this is not the place to quietly simplify it.
+    const qreal cx = x + w * 0.5;
+    const qreal cy = y + h * 0.5;
+    p.drawEllipse(QPointF(cx, cy), w * 0.35, h * 0.35);
+    QPen tooth = p.pen();
+    tooth.setWidthF(qMax(2.0, w * 0.10));
+    p.save();
+    p.setPen(tooth);
     for (int angle = 0; angle < 360; angle += 45) {
         const qreal rad = angle * kPi / 180.0;
-        const qreal cx = x + w * 0.5;
-        const qreal cy = y + h * 0.5;
-        p.drawLine(QPointF(cx + std::cos(rad) * w * 0.24, cy + std::sin(rad) * h * 0.24),
-                   QPointF(cx + std::cos(rad) * w * 0.38, cy + std::sin(rad) * h * 0.38));
+        p.drawLine(QPointF(cx + std::cos(rad) * w * 0.37, cy + std::sin(rad) * h * 0.37),
+                   QPointF(cx + std::cos(rad) * w * 0.48, cy + std::sin(rad) * h * 0.48));
     }
+    p.restore();
+    p.drawEllipse(QPointF(cx, cy), w * 0.25, h * 0.25);
+    // The wrench: an open jaw and its handle. The jaw is an arc left open at the
+    // upper right, which is what makes it a spanner rather than a ring.
+    QPen wrench = p.pen();
+    wrench.setWidthF(qMax(2.2, w * 0.105));
+    wrench.setCapStyle(Qt::RoundCap);
+    p.save();
+    p.setPen(wrench);
+    const qreal jx = cx + w * 0.055;
+    const qreal jy = cy - h * 0.055;
+    const qreal jr = w * 0.145;
+    p.drawArc(QRectF(jx - jr, jy - jr, jr * 2, jr * 2), 20 * 16, 270 * 16);
+    p.drawLine(QPointF(cx + w * 0.03, cy - h * 0.03),
+               QPointF(cx - w * 0.20, cy + h * 0.20));
+    p.restore();
 }
 
 void drawStore(QPainter &p, qreal x, qreal y, qreal w, qreal h)
@@ -345,6 +374,21 @@ void drawChevronRight(QPainter &p, qreal x, qreal y, qreal w, qreal h)
     p.drawLine(QPointF(x + w * 0.64, y + h * 0.50), QPointF(x + w * 0.38, y + h * 0.82));
 }
 
+void drawTrash(QPainter &p, qreal x, qreal y, qreal w, qreal h)
+{
+    // A lid with a handle, and a tapered body with two ribs: the same stroke
+    // weight as the rest, no fill, so it reads at 24px on the desktop.
+    p.drawLine(QPointF(x + w * 0.14, y + h * 0.28), QPointF(x + w * 0.86, y + h * 0.28));
+    p.drawLine(QPointF(x + w * 0.38, y + h * 0.18), QPointF(x + w * 0.62, y + h * 0.18));
+    p.drawLine(QPointF(x + w * 0.38, y + h * 0.18), QPointF(x + w * 0.36, y + h * 0.28));
+    p.drawLine(QPointF(x + w * 0.62, y + h * 0.18), QPointF(x + w * 0.64, y + h * 0.28));
+    p.drawLine(QPointF(x + w * 0.22, y + h * 0.30), QPointF(x + w * 0.28, y + h * 0.86));
+    p.drawLine(QPointF(x + w * 0.78, y + h * 0.30), QPointF(x + w * 0.72, y + h * 0.86));
+    p.drawLine(QPointF(x + w * 0.28, y + h * 0.86), QPointF(x + w * 0.72, y + h * 0.86));
+    p.drawLine(QPointF(x + w * 0.44, y + h * 0.42), QPointF(x + w * 0.46, y + h * 0.74));
+    p.drawLine(QPointF(x + w * 0.56, y + h * 0.42), QPointF(x + w * 0.54, y + h * 0.74));
+}
+
 void drawMenu(QPainter &p, qreal x, qreal y, qreal w, qreal h)
 {
     for (qreal fy : {0.28, 0.50, 0.72})
@@ -405,6 +449,7 @@ void paintGlyph(QPainter &painter, Glyph glyph, const QRectF &rect, const QColor
     case Glyph::ChevronLeft: drawChevronLeft(painter, x, y, w, h); break;
     case Glyph::ChevronRight: drawChevronRight(painter, x, y, w, h); break;
     case Glyph::Menu: drawMenu(painter, x, y, w, h); break;
+    case Glyph::Trash: drawTrash(painter, x, y, w, h); break;
     case Glyph::Dot:
         painter.setBrush(color);
         painter.drawEllipse(QRectF(x + w * 0.2, y + h * 0.2, w * 0.6, h * 0.6));

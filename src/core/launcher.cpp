@@ -1,13 +1,22 @@
 #include "core/launcher.h"
 
+#include <cerrno>
+#include <csignal>
+#include <sys/types.h>
+
+#include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
+#include <QEventLoop>
+#include <QThread>
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QStringConverter>
 #include <QTextStream>
+
+#include "core/theme.h"
 
 namespace sakhr {
 namespace {
@@ -178,14 +187,36 @@ QString Launcher::terminalProgram()
     if (!override.isEmpty())
         return override;
 
-    static const char *const candidates[] = {
-        "sakhr-terminal", "qterminal", "foot", "xterm", "konsole", "gnome-terminal",
-        "alacritty", "kitty",
-    };
-    for (const char *candidate : candidates) {
-        const QString found = QStandardPaths::findExecutable(QString::fromLatin1(candidate));
-        if (!found.isEmpty())
-            return found;
+    // The edition's own terminal, by name, from one word in a file the image
+    // ships: Home carries konsole and the light edition carries qterminal, and a
+    // third emulator arriving in a package list must not silently change which one
+    // the desktop opens. Without this the picker took the first one it found, which
+    // is why a walk on an image that happened to carry qterminal opened qterminal
+    // while the shipping Home image opens konsole, and nothing said so.
+    QString intended;
+    QFile wanted(QStringLiteral("/etc/sakhr/terminal"));
+    if (wanted.open(QIODevice::ReadOnly | QIODevice::Text))
+        intended = QString::fromUtf8(wanted.readAll()).trimmed();
+
+    QStringList candidates;
+    if (!intended.isEmpty())
+        candidates << intended;
+    for (const char *candidate : {"sakhr-terminal", "konsole", "qterminal", "foot", "xterm",
+                                  "lxterminal", "gnome-terminal", "alacritty", "kitty"})
+        candidates << QString::fromLatin1(candidate);
+
+    for (const QString &candidate : candidates) {
+        const QString found = QStandardPaths::findExecutable(candidate);
+        if (found.isEmpty())
+            continue;
+        // Said out loud, in the session log, because which terminal the desktop
+        // opens is otherwise only visible by looking at a window's title.
+        if (!intended.isEmpty() && candidate != intended)
+            qWarning("sakhr-shell: the edition's terminal %s is not installed; using %s",
+                     qUtf8Printable(intended), qUtf8Printable(candidate));
+        else
+            qInfo("sakhr-shell: the session's terminal is %s", qUtf8Printable(candidate));
+        return found;
     }
     return QString();
 }
@@ -329,12 +360,70 @@ LaunchResult Launcher::start(const LaunchResult &resolved)
         return result;
     }
 
+    // The environment the child gets. A KDE application - konsole is the one on
+    // this desktop - draws its toolbar and menu bar from a palette it reads
+    // itself, so it needs to be told which plugin reads ~/.config/kdeglobals;
+    // without that it takes Qt's built-in light palette and stays light inside a
+    // dark window. Only in the dark mode: a light session keeps exactly the
+    // environment it had before this existed, so nothing about it moves.
+    QProcess proc;
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    if (theme::darkMode())
+        env.insert(QStringLiteral("QT_QPA_PLATFORMTHEME"), QStringLiteral("KDE"));
+    else
+        env.remove(QStringLiteral("QT_QPA_PLATFORMTHEME"));
+    proc.setProcessEnvironment(env);
+    proc.setProgram(result.program);
+    proc.setArguments(result.arguments);
+    proc.setWorkingDirectory(QDir::homePath());
+
     // Detached: the application outlives the shell and is not its child, so
     // closing the shell never takes the applications down with it.
-    if (!QProcess::startDetached(result.program, result.arguments, QDir::homePath())) {
+    qint64 childPid = 0;
+    if (!proc.startDetached(&childPid)) {
         result.ok = false;
         result.error = QStringLiteral("could not start %1").arg(result.program);
         qWarning("sakhr-shell: launch failed: %s", qUtf8Printable(result.error));
+        return result;
+    }
+
+    // A fork is not a start. startDetached returns true when the child was
+    // created, so a program that dies in its first second was reported to the
+    // person as opened: no window, no notice, nothing in the log. Every launch
+    // path on this desktop goes through here - the tiles, the menu, the pinned
+    // buttons, recent files - so that gap was every application's gap.
+    //
+    // The child is still detached and the shell does not wait for it: it is asked
+    // once whether it is alive, a second and a half after the fork, and a program
+    // that is alive then passes whatever it does afterwards, so a slow start is
+    // never a failure. A program that is already gone is reported as a failure, so
+    // the caller's own notice («تعذّر تشغيل ...») appears for it.
+    //
+    // Its exit code cannot be read: the child is not this process's child any
+    // more, so it is reparented and reaped elsewhere. What is known, and logged,
+    // is that it exited within that window - which is the fact the person needs.
+    if (childPid > 0) {
+        // The wait does not freeze the desktop: events are processed between the
+        // checks so the menu closes and the panel keeps drawing, and user input is
+        // excluded so a second click cannot re-enter a launch while this one is
+        // being checked. Thirty checks at fifty milliseconds is the second and a
+        // half.
+        bool alive = true;
+        for (int i = 0; i < 30; ++i) {
+            QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 50);
+            QThread::msleep(50);
+            if (::kill(static_cast<pid_t>(childPid), 0) != 0 && errno == ESRCH) {
+                alive = false;
+                break;
+            }
+        }
+        if (!alive) {
+            result.ok = false;
+            result.error = QStringLiteral("أُغلق البرنامج فور فتحه. حاول تشغيله مرة أخرى.");
+            qWarning("sakhr-shell: %s started and was gone within 1.5 s (pid %lld); "
+                     "its exit code is not readable because the child is detached",
+                     qUtf8Printable(result.program), static_cast<long long>(childPid));
+        }
     }
     return result;
 }

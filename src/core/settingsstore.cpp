@@ -1,5 +1,6 @@
 #include "core/settingsstore.h"
 
+#include <QColor>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -226,6 +227,49 @@ void SettingsStore::setHijriCalendar(bool enabled)
     m_settings.setValue(kHijriCalendar, enabled);
     m_settings.sync();
     emit hijriCalendarChanged(enabled);
+}
+
+bool SettingsStore::darkMode() const
+{
+    return m_settings.value(QStringLiteral("appearance/dark"), false).toBool();
+}
+
+void SettingsStore::setDarkMode(bool dark)
+{
+    if (darkMode() == dark)
+        return;
+    m_settings.setValue(QStringLiteral("appearance/dark"), dark);
+    m_settings.sync();
+    emit darkModeChanged(dark);
+}
+
+QString SettingsStore::accentColor() const
+{
+    const QString stored = m_settings.value(QStringLiteral("appearance/accent"), QString()).toString();
+    return QColor(stored).isValid() ? stored : QString();
+}
+
+void SettingsStore::setAccentColor(const QString &hex)
+{
+    if (accentColor() == hex)
+        return;
+    m_settings.setValue(QStringLiteral("appearance/accent"), hex);
+    m_settings.sync();
+    emit accentColorChanged(hex);
+}
+
+QString SettingsStore::wallpaperPath() const
+{
+    return m_settings.value(QStringLiteral("desktop/wallpaper"), QString()).toString();
+}
+
+void SettingsStore::setWallpaperPath(const QString &path)
+{
+    if (wallpaperPath() == path)
+        return;
+    m_settings.setValue(QStringLiteral("desktop/wallpaper"), path);
+    m_settings.sync();
+    emit wallpaperPathChanged(path);
 }
 
 QString SettingsStore::pinnedCommand(int index) const

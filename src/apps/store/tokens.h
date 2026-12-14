@@ -12,12 +12,12 @@
 // the settings window aliases them.
 namespace sakhr::store::tokens {
 
-inline const QColor paneBg = sakhr::pane::paneBg;
-inline const QColor paneTitle = sakhr::pane::paneTitle;
-inline const QColor rowLabel = sakhr::pane::rowLabel;
-inline const QColor rowDesc = sakhr::pane::rowDesc;
-inline const QColor rowDivider = sakhr::pane::rowDivider;
-inline const QColor noteText = sakhr::pane::noteText;
+inline const QColor &paneBg = sakhr::pane::paneBg;
+inline const QColor &paneTitle = sakhr::pane::paneTitle;
+inline const QColor &rowLabel = sakhr::pane::rowLabel;
+inline const QColor &rowDesc = sakhr::pane::rowDesc;
+inline const QColor &rowDivider = sakhr::pane::rowDivider;
+inline const QColor &noteText = sakhr::pane::noteText;
 
 constexpr int panePaddingH = sakhr::pane::panePaddingH;
 constexpr int panePaddingV = sakhr::pane::panePaddingV;

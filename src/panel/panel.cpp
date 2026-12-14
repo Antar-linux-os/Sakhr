@@ -11,12 +11,15 @@
 #include <QLocale>
 #include <QMouseEvent>
 #include <QPainter>
+
+#include <ctime>
 #include <QPen>
 #include <QTime>
 #include <QTimer>
 
 #include "core/appicon.h"
 #include "core/assets.h"
+#include "core/hijricalendar.h"
 #include "core/glyphs.h"
 #include "core/settingsstore.h"
 #include "core/systemstate.h"
@@ -104,6 +107,10 @@ Panel::Panel(SettingsStore *settings, QWidget *parent)
     // to notice, rarely enough to stay invisible on a weak machine.
     m_trayTimer = new QTimer(this);
     connect(m_trayTimer, &QTimer::timeout, this, &Panel::refreshTray);
+    if (m_settings) {
+        connect(m_settings, &SettingsStore::arabicDigitsChanged, this, qOverload<>(&QWidget::update));
+        connect(m_settings, &SettingsStore::hijriCalendarChanged, this, qOverload<>(&QWidget::update));
+    }
     m_trayTimer->start(3000);
     refreshTray();
 }
@@ -270,16 +277,38 @@ QSize Panel::sizeHint() const
     return QSize(1024, m_settings ? m_settings->panelHeight() : 46);
 }
 
+namespace {
+// The digits the panel draws. Arabic Windows ships with 0-9 and Arabic-Indic
+// digits are a choice, so this is off unless the settings say otherwise.
+QString inDigits(const QString &text, bool arabicDigits)
+{
+    if (!arabicDigits)
+        return text;
+    QString out = text;
+    static const QChar western[] = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    for (int i = 0; i < 10; ++i) {
+        const QChar eastern(0x0660 + i);
+        out.replace(western[i], eastern);
+    }
+    return out;
+}
+} // namespace
+
 QString Panel::clockText() const
 {
+    // The zone is read again on every tick: a machine whose zone is changed has
+    // to show the new time without the session being restarted, and the C
+    // library caches the zone until it is asked to look again.
+    tzset();
     const QTime now = QTime::currentTime();
     int hour = now.hour() % 12;
     if (hour == 0)
         hour = 12;
     const QString suffix = now.hour() >= 12 ? QStringLiteral("م") : QStringLiteral("ص");
+    const bool arabicDigits = m_settings && m_settings->arabicDigits();
     return QStringLiteral("%1:%2 %3")
-        .arg(hour)
-        .arg(now.minute(), 2, 10, QLatin1Char('0'))
+        .arg(inDigits(QString::number(hour), arabicDigits))
+        .arg(inDigits(QStringLiteral("%1").arg(now.minute(), 2, 10, QLatin1Char('0')), arabicDigits))
         .arg(suffix);
 }
 
@@ -287,13 +316,32 @@ QString Panel::dateText() const
 {
     const QDate today = QDate::currentDate();
     static const QLocale arabic(QLocale::Arabic, QLocale::Egypt);
+    const bool arabicDigits = m_settings && m_settings->arabicDigits();
     QString day = arabic.dayName(today.dayOfWeek(), QLocale::LongFormat);
-    QString month = arabic.monthName(today.month(), QLocale::LongFormat);
     if (day.isEmpty())
         day = QLocale(QLocale::English).dayName(today.dayOfWeek(), QLocale::LongFormat);
+
+    // The Hijri line is the same shape as the Gregorian one: day name, day,
+    // month, year, from the tables the calendar popup already draws with.
+    if (m_settings && m_settings->hijriCalendar()) {
+        const HijriDate hijri = hijriDate(today);
+        return inDigits(QStringLiteral("%1 %2 %3 %4")
+                            .arg(day)
+                            .arg(hijri.day)
+                            .arg(hijriMonthName(hijri.month))
+                            .arg(hijri.year),
+                        arabicDigits);
+    }
+
+    QString month = arabic.monthName(today.month(), QLocale::LongFormat);
     if (month.isEmpty())
         month = QLocale(QLocale::English).monthName(today.month(), QLocale::LongFormat);
-    return QStringLiteral("%1 %2 %3 %4").arg(day).arg(today.day()).arg(month).arg(today.year());
+    return inDigits(QStringLiteral("%1 %2 %3 %4")
+                        .arg(day)
+                        .arg(today.day())
+                        .arg(month)
+                        .arg(today.year()),
+                    arabicDigits);
 }
 
 void Panel::paintEvent(QPaintEvent *)
@@ -412,7 +460,7 @@ void Panel::paintEvent(QPaintEvent *)
         painter.setPen(QPen(theme::taskLabel()));
         painter.setFont(theme::arabicFont(10));
         painter.drawText(note, Qt::AlignRight | Qt::AlignVCenter,
-                         QStringLiteral("منطقة المهام — X11 بس لحد دلوقتي"));
+                         QStringLiteral("منطقة المهام — X11 فقط حتى الآن"));
         painter.setPen(Qt::NoPen);
     }
 
@@ -453,9 +501,9 @@ bool Panel::event(QEvent *event)
         const QVector<QRectF> tray = trayRects();
         if (tray.size() == 2 && tray.at(0).adjusted(-4, -8, 4, 8).contains(pos)) {
             if (!m_tray.knownNetwork)
-                text = QStringLiteral("الشبكة: مش قادر أقراها");
+                text = QStringLiteral("الشبكة: تعذّرت قراءتها");
             else if (!m_tray.online)
-                text = QStringLiteral("الشبكة: مفيش اتصال");
+                text = QStringLiteral("الشبكة: لا يوجد اتصال");
             else if (m_tray.wifiBars > 0)
                 text = QStringLiteral("الشبكة: %1 لاسلكي، الإشارة %2 من ٤")
                            .arg(m_tray.networkName).arg(m_tray.wifiBars);
@@ -463,9 +511,9 @@ bool Panel::event(QEvent *event)
                 text = QStringLiteral("الشبكة: %1 سلك").arg(m_tray.networkName);
         } else if (tray.size() == 2 && tray.at(1).adjusted(-4, -8, 4, 8).contains(pos)) {
             if (!SystemState::mixerAvailable())
-                text = QStringLiteral("الصوت: مفيش خلاط على الجهاز");
+                text = QStringLiteral("الصوت: لا يوجد خلاط على الجهاز");
             else if (!m_tray.knownVolume)
-                text = QStringLiteral("الصوت: الخلاط مش بيرد");
+                text = QStringLiteral("الصوت: الخلاط لا يستجيب");
             else if (m_tray.muted)
                 text = QStringLiteral("الصوت: مكتوم");
             else
@@ -494,7 +542,7 @@ void Panel::contextMenuEvent(QContextMenuEvent *event)
         QAction *minimise = menu->addAction(QStringLiteral("تصغير"));
         menu->addSeparator();
         QAction *close = menu->addAction(QStringLiteral("إغلاق"));
-        QAction *pin = menu->addAction(QStringLiteral("تثبيت في البانل"));
+        QAction *pin = menu->addAction(QStringLiteral("تثبيت في الشريط"));
         QAction *chosen = menu->exec(event->globalPos());
         if (chosen == raise)
             WindowList::activate(window.id);
@@ -503,9 +551,9 @@ void Panel::contextMenuEvent(QContextMenuEvent *event)
         else if (chosen == close)
             WindowList::close(window.id);
         else if (chosen == pin)
-            emit noticeRequested(QStringLiteral("تثبيت في البانل"),
-                                 QStringLiteral("تثبيت نافذة في البانل لسه مش متبني. الزرارين "
-                                                "المثبتين بيتغيّروا من الإعدادات."));
+            emit noticeRequested(QStringLiteral("تثبيت في الشريط"),
+                                 QStringLiteral("تثبيت نافذة في الشريط لم يُنجز بعد. الزرّان "
+                                                "المثبَّتان يُغيَّران من الإعدادات."));
         return;
     }
     QWidget::contextMenuEvent(event);

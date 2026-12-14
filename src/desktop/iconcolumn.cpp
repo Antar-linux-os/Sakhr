@@ -4,16 +4,26 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QVBoxLayout>
+#include <QStringList>
 
 #include "core/theme.h"
 
 namespace sakhr {
 namespace {
 
-constexpr int kTileWidth = 92;
-// Tall enough for the Arabic descenders (الموسيقى, المتجر) under the label.
-constexpr int kTileHeight = 66;
-constexpr int kTileBox = 44;
+// Wide enough for the longest label the column carries, «سلة المحذوفات». At 92 the
+// first letters were cut off the right edge: the label is drawn centred in the tile
+// width with no wrapping, so a name longer than the tile loses its beginning, which
+// in Arabic is the end of the line - the frame showed «ة المحذوفات».
+constexpr int kTileWidth = 124;
+// Tall enough for the Arabic descenders (المتجر, سلة المحذوفات) under the label.
+// The box inside it is 64, not 44: the settings mark he sent - a gear with a circle
+// and a wrench inside it - has three shapes inside a 44-pixel box and the wrench
+// stopped reading at that size. A bigger box keeps one mark at every size instead of
+// a simplified one at the tile, and it costs height, not width: the label keeps the
+// 18 pixels it had and the column stays 124 wide.
+constexpr int kTileHeight = 86;
+constexpr int kTileBox = 64;
 constexpr int kGlyphSize = 24;
 
 struct TileSpec
@@ -28,10 +38,10 @@ struct TileSpec
 const TileSpec kTiles[] = {
     {"الملفات", Glyph::Files, "sakhr-filemanager"},
     {"المتصفح", Glyph::Browser, "firefox"},
-    {"الموسيقى", Glyph::Music, "audacious"},
     {"الطرفية", Glyph::Terminal, "sakhr-terminal"},
     {"الإعدادات", Glyph::Settings, "sakhr-settings"},
     {"المتجر", Glyph::Store, "sakhr-store"},
+    {"سلة المحذوفات", Glyph::Trash, "sakhr-trash"},
 };
 
 } // namespace
@@ -100,6 +110,21 @@ void IconTile::mouseReleaseEvent(QMouseEvent *event)
     if (!rect().contains(event->pos()))
         return;
     emit activated();
+}
+
+QString IconColumn::describeTiles() const
+{
+    QStringList parts;
+    for (IconTile *tile : m_tiles) {
+        const QRect rect = tile->geometry();
+        parts.append(QStringLiteral("tile-%1=%2,%3,%4,%5")
+                         .arg(tile->command())
+                         .arg(rect.x())
+                         .arg(rect.y())
+                         .arg(rect.width())
+                         .arg(rect.height()));
+    }
+    return parts.join(QLatin1Char(' '));
 }
 
 IconColumn::IconColumn(QWidget *parent)

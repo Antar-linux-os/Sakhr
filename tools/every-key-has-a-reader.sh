@@ -17,8 +17,7 @@ KEYS="effectsEnabled transparencyPercent weakMode weakModeNow arabicDigits hijri
 # Written and not read yet, with who is making it real. An entry here must be
 # removed as soon as its reader lands, and the last check below fails if it is
 # not: a list of exceptions that quietly stays correct is how this rots.
-KNOWN_UNREAD="hijriCalendar:the panel date reads it in the Home agent's pass
-displayName:the lock screen shows it, and there is no lock screen yet"
+KNOWN_UNREAD="displayName:the lock screen shows it, and there is no lock screen yet"
 
 # A reader is a call on a settings object, not any line containing the word:
 # libfm's own displayName() is not a reader of our display name, and a grep that
