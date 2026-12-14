@@ -662,8 +662,21 @@ int main(int argc, char *argv[])
                     // First attempt: the combos and the bare key together.
                     const bool connected = superKey.install(&error, true);
                     if (connected) {
+                        // The key opens the menu the way the panel button does,
+                        // and it has to stay open: the press that opens it is
+                        // followed at once by a release, and a Qt::Popup can be
+                        // closed by what follows the press. If it went away on
+                        // its own, put it back once and say so in the log.
                         QObject::connect(&superKey, &SuperKeyGrab::superPressed, &app,
-                                         [&runShortcut]() { runShortcut(QStringLiteral("win")); });
+                                         [&menu, &panel, menuRightEdge, &runShortcut]() {
+                                             runShortcut(QStringLiteral("win"));
+                                             QTimer::singleShot(400, &menu, [&menu, &panel, menuRightEdge]() {
+                                                 if (menu.isVisible())
+                                                     return;
+                                                 qInfo("sakhr-shell: menu closed itself right after Super; showing it again");
+                                                 menu.popUp(panel.geometry(), menuRightEdge);
+                                             });
+                                         });
                         QObject::connect(&superKey, &SuperKeyGrab::shortcutTriggered, &app,
                                          runShortcut);
                         ok = superKey.superGrabbed();

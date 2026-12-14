@@ -43,6 +43,11 @@ public:
 
     void focusSearch();
 
+    // The menu is a Qt::Popup, and Qt closes a popup on events the shell does not
+    // choose. Its show and hide events are logged so the log says which one
+    // closed it instead of leaving "it did not open" as the only trace.
+    bool event(QEvent *event) override;
+
     // A lock on a system with no password is not a lock: Enter opens it. When the
     // live session has no password the button says so and is off, rather than
     // offering a control that protects nothing.

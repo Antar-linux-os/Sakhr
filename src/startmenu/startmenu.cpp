@@ -1,5 +1,6 @@
 #include "startmenu/startmenu.h"
 
+#include <QDateTime>
 #include <QKeyEvent>
 
 #include <QCoreApplication>
@@ -383,6 +384,27 @@ void StartMenu::popUp(const QRect &panelGeometry, int rightEdge, bool animated)
         show();
     }
     focusSearch();
+}
+
+bool StartMenu::event(QEvent *event)
+{
+    switch (event->type()) {
+    case QEvent::Show:
+        qInfo("sakhr-shell: menu shown at %lld", QDateTime::currentMSecsSinceEpoch());
+        break;
+    case QEvent::Hide:
+        qInfo("sakhr-shell: menu hidden at %lld", QDateTime::currentMSecsSinceEpoch());
+        break;
+    case QEvent::Close:
+        qInfo("sakhr-shell: menu closed at %lld", QDateTime::currentMSecsSinceEpoch());
+        break;
+    case QEvent::WindowDeactivate:
+        qInfo("sakhr-shell: menu deactivated at %lld", QDateTime::currentMSecsSinceEpoch());
+        break;
+    default:
+        break;
+    }
+    return QWidget::event(event);
 }
 
 void StartMenu::setCaptureMode(bool on)
