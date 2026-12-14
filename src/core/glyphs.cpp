@@ -55,25 +55,43 @@ void drawTerminal(QPainter &p, qreal x, qreal y, qreal w, qreal h)
 
 void drawSettings(QPainter &p, qreal x, qreal y, qreal w, qreal h)
 {
-    // A gear: the body circle, eight teeth standing on its edge, and the hole in
-    // the middle. The construction is the one this glyph always had; the rays
-    // that stood off the circle are gone because a circle with rays reads as a
-    // brightness sun, not as settings. Teeth are wider than rays were, so they
-    // read as teeth and not as spikes, and the pen is otherwise the tile pen.
+    // The mark he sent: a gear, a circle inside it, and a wrench lying across that
+    // circle with its open jaw to the upper right. Drawn in the tile pen, so the
+    // ring, the inner circle and the wrench are one weight.
+    //
+    // It is a lot of drawing for the box a desktop tile gives it: the tile box is
+    // 44 pixels, the inner circle is 22 across, and the wrench inside it is about
+    // 16. At that size the wrench stops being a wrench. The geometry is written as
+    // fractions of the box so it holds at any size, and the CI frames are where it
+    // is judged - this is not the place to quietly simplify it.
     const qreal cx = x + w * 0.5;
     const qreal cy = y + h * 0.5;
-    p.drawEllipse(QPointF(cx, cy), w * 0.24, h * 0.24);
+    p.drawEllipse(QPointF(cx, cy), w * 0.35, h * 0.35);
     QPen tooth = p.pen();
-    tooth.setWidthF(qMax(2.0, w * 0.11));
+    tooth.setWidthF(qMax(2.0, w * 0.10));
     p.save();
     p.setPen(tooth);
     for (int angle = 0; angle < 360; angle += 45) {
         const qreal rad = angle * kPi / 180.0;
-        p.drawLine(QPointF(cx + std::cos(rad) * w * 0.26, cy + std::sin(rad) * h * 0.26),
-                   QPointF(cx + std::cos(rad) * w * 0.38, cy + std::sin(rad) * h * 0.38));
+        p.drawLine(QPointF(cx + std::cos(rad) * w * 0.37, cy + std::sin(rad) * h * 0.37),
+                   QPointF(cx + std::cos(rad) * w * 0.48, cy + std::sin(rad) * h * 0.48));
     }
     p.restore();
-    p.drawEllipse(QPointF(cx, cy), w * 0.09, h * 0.09);
+    p.drawEllipse(QPointF(cx, cy), w * 0.25, h * 0.25);
+    // The wrench: an open jaw and its handle. The jaw is an arc left open at the
+    // upper right, which is what makes it a spanner rather than a ring.
+    QPen wrench = p.pen();
+    wrench.setWidthF(qMax(2.2, w * 0.105));
+    wrench.setCapStyle(Qt::RoundCap);
+    p.save();
+    p.setPen(wrench);
+    const qreal jx = cx + w * 0.055;
+    const qreal jy = cy - h * 0.055;
+    const qreal jr = w * 0.145;
+    p.drawArc(QRectF(jx - jr, jy - jr, jr * 2, jr * 2), 20 * 16, 270 * 16);
+    p.drawLine(QPointF(cx + w * 0.03, cy - h * 0.03),
+               QPointF(cx - w * 0.20, cy + h * 0.20));
+    p.restore();
 }
 
 void drawStore(QPainter &p, qreal x, qreal y, qreal w, qreal h)
