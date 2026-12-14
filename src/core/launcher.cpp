@@ -397,7 +397,7 @@ LaunchResult Launcher::start(const LaunchResult &resolved)
     // once whether it is alive, a second and a half after the fork, and a program
     // that is alive then passes whatever it does afterwards, so a slow start is
     // never a failure. A program that is already gone is reported as a failure, so
-    // the caller's own notice («مش قادر أشغّل ...») appears for it.
+    // the caller's own notice («تعذّر تشغيل ...») appears for it.
     //
     // Its exit code cannot be read: the child is not this process's child any
     // more, so it is reparented and reaped elsewhere. What is known, and logged,
@@ -419,7 +419,7 @@ LaunchResult Launcher::start(const LaunchResult &resolved)
         }
         if (!alive) {
             result.ok = false;
-            result.error = QStringLiteral("خرج بعد أقل من ثانية ونصف");
+            result.error = QStringLiteral("أُغلق البرنامج فور فتحه. حاول تشغيله مرة أخرى.");
             qWarning("sakhr-shell: %s started and was gone within 1.5 s (pid %lld); "
                      "its exit code is not readable because the child is detached",
                      qUtf8Printable(result.program), static_cast<long long>(childPid));

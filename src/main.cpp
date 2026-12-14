@@ -575,7 +575,7 @@ int main(int argc, char *argv[])
             if (!result.ok) {
                 qWarning("sakhr-shell: %s did not start: %s", qUtf8Printable(target),
                          qUtf8Printable(result.error));
-                showNotice(QStringLiteral("مش قادر أشغّل %1").arg(target), result.error);
+                showNotice(QStringLiteral("تعذّر تشغيل %1").arg(target), result.error);
             }
         } else if (command.startsWith(QLatin1String("task:"))) {
             qInfo("sakhr-shell: pinned task %s has no entry yet", qUtf8Printable(command.mid(5)));
@@ -643,7 +643,7 @@ int main(int argc, char *argv[])
         if (!result.ok) {
             qWarning("sakhr-shell: %s did not start: %s", qUtf8Printable(id),
                      qUtf8Printable(result.error));
-            showNotice(QStringLiteral("مش قادر أشغّل %1").arg(id), result.error);
+            showNotice(QStringLiteral("تعذّر تشغيل %1").arg(id), result.error);
         }
     });
     // The network mark opens the Settings app's own network page: the page
@@ -662,7 +662,7 @@ int main(int argc, char *argv[])
         if (!result.ok) {
             qWarning("sakhr-shell: pinned %s did not start: %s", qUtf8Printable(command),
                      qUtf8Printable(result.error));
-            showNotice(QStringLiteral("مش قادر أشغّل %1").arg(command), result.error);
+            showNotice(QStringLiteral("تعذّر تشغيل %1").arg(command), result.error);
         }
     });
     QObject::connect(&panel, &Panel::noticeRequested, &app,
