@@ -460,25 +460,25 @@ int main(int argc, char *argv[])
     const bool noLock = liveSession();
     if (noLock)
         menu.setLockAvailable(false,
-            QStringLiteral("النظام الحيّ مافيهوش كلمة سر، فالقفل مالوش معنى هنا. "
-                           "بعد التثبيت على القرص وكلمة السر، القفل يشتغل."));
+            QStringLiteral("النظام الحيّ لا يحتوي كلمة سر، فالقفل لا معنى له هنا. "
+                           "بعد التثبيت على القرص وإضافة كلمة سر، يعمل القفل."));
 
     // Locking is the locker's job, not the shell's: slock is X11, needs no
     // compositor and asks PAM for the password. The shell only starts it.
     auto lockSession = [&showNotice, noLock]() {
         if (noLock) {
-            showNotice(QStringLiteral("القفل مش شغال على النظام الحيّ"),
-                       QStringLiteral("النظام الحيّ مافيهوش كلمة سر، فأي حد يقدر يفتح القفل. "
-                                      "ثبّت على القرص وحط كلمة سر."));
+            showNotice(QStringLiteral("القفل لا يعمل على النظام الحيّ"),
+                       QStringLiteral("النظام الحيّ لا يحتوي كلمة سر، فأي شخص يستطيع فتح القفل. "
+                                      "ثبّت على القرص وأضف كلمة سر."));
             return;
         }
         if (QStandardPaths::findExecutable(QStringLiteral("slock")).isEmpty()) {
-            showNotice(QStringLiteral("مفيش قفل على الجهاز"),
-                       QStringLiteral("slock مش مثبت. القفل مش شغال من غير سِتّ."));
+            showNotice(QStringLiteral("لا يوجد قفل على الجهاز"),
+                       QStringLiteral("slock غير مثبَّت. القفل لا يعمل بدونه."));
             return;
         }
         if (!QProcess::startDetached(QStringLiteral("slock"), {}))
-            showNotice(QStringLiteral("مش قادر أقفل"), QStringLiteral("slock ما اشتغلش."));
+            showNotice(QStringLiteral("تعذّر القفل"), QStringLiteral("لم يعمل slock."));
     };
 
     // The power actions go through logind, never a raw exec of poweroff: it is
@@ -501,26 +501,26 @@ int main(int argc, char *argv[])
                                             ? QStringLiteral("إغلاق النظام")
                                             : QStringLiteral("إعادة التشغيل"),
                                         QMessageBox::DestructiveRole);
-        QPushButton *back = box.addButton(QStringLiteral("رجوع"), QMessageBox::RejectRole);
+        QPushButton *back = box.addButton(QStringLiteral("إلغاء"), QMessageBox::RejectRole);
         box.setDefaultButton(back);
         box.exec();
         if (box.clickedButton() != go)
             return;
         if (QStandardPaths::findExecutable(QStringLiteral("loginctl")).isEmpty()) {
-            showNotice(title, QStringLiteral("loginctl مش موجود على الجهاز."));
+            showNotice(title, QStringLiteral("loginctl غير موجود على الجهاز."));
             return;
         }
         if (!QProcess::startDetached(QStringLiteral("loginctl"), {verb}))
-            showNotice(title, QStringLiteral("loginctl ما قبلش الطلب."));
+            showNotice(title, QStringLiteral("لم يقبل loginctl الطلب."));
     };
 
     auto sessionAction = [&showNotice](const QString &verb, const QString &title) {
         if (QStandardPaths::findExecutable(QStringLiteral("loginctl")).isEmpty()) {
-            showNotice(title, QStringLiteral("loginctl مش موجود على الجهاز."));
+            showNotice(title, QStringLiteral("loginctl غير موجود على الجهاز."));
             return;
         }
         if (!QProcess::startDetached(QStringLiteral("loginctl"), {verb}))
-            showNotice(title, QStringLiteral("loginctl ما قبلش الطلب."));
+            showNotice(title, QStringLiteral("لم يقبل loginctl الطلب."));
     };
 
 
@@ -625,13 +625,13 @@ int main(int argc, char *argv[])
         switch (action) {
         case PowerAction::Shutdown:
             confirmThen(QStringLiteral("إغلاق النظام؟"),
-                        QStringLiteral("هيتقفل كل حاجة مفتوحة."),
-                        QStringLiteral("poweroff"), QStringLiteral("مش قادر أقفل النظام"));
+                        QStringLiteral("سيُغلق كل ما هو مفتوح."),
+                        QStringLiteral("poweroff"), QStringLiteral("تعذّر إغلاق النظام"));
             break;
         case PowerAction::Reboot:
             confirmThen(QStringLiteral("إعادة التشغيل؟"),
-                        QStringLiteral("هيتقفل كل حاجة مفتوحة وتشتغل من الأول."),
-                        QStringLiteral("reboot"), QStringLiteral("مش قادر أعيد التشغيل"));
+                        QStringLiteral("سيُغلق كل ما هو مفتوح ثم يبدأ النظام من جديد."),
+                        QStringLiteral("reboot"), QStringLiteral("تعذّر إعادة التشغيل"));
             break;
         case PowerAction::Lock:
             lockSession();
@@ -653,7 +653,7 @@ int main(int argc, char *argv[])
             QStringLiteral("sakhr-settings --page الشبكة"));
         if (!result.ok) {
             qWarning("sakhr-shell: the network page did not open: %s", qUtf8Printable(result.error));
-            showNotice(QStringLiteral("مش قادر أفتح صفحة الشبكة"), result.error);
+            showNotice(QStringLiteral("تعذّر فتح صفحة الشبكة"), result.error);
         }
     });
     QObject::connect(&panel, &Panel::pinnedRequested, &app,
@@ -677,7 +677,7 @@ int main(int argc, char *argv[])
         if (!result.ok) {
             qWarning("sakhr-shell: %s did not open: %s", qUtf8Printable(path),
                      qUtf8Printable(result.error));
-            showNotice(QStringLiteral("مش قادر أفتح %1").arg(QFileInfo(path).fileName()),
+            showNotice(QStringLiteral("تعذّر فتح %1").arg(QFileInfo(path).fileName()),
                        result.error);
         }
     });
@@ -691,7 +691,7 @@ int main(int argc, char *argv[])
         if (!result.ok) {
             qWarning("sakhr-shell: %s did not start: %s", qUtf8Printable(label),
                      qUtf8Printable(result.error));
-            showNotice(QStringLiteral("مش قادر أفتح %1").arg(label), result.error);
+            showNotice(QStringLiteral("تعذّر فتح %1").arg(label), result.error);
         }
     });
 
