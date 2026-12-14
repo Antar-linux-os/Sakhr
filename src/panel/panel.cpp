@@ -599,6 +599,11 @@ void Panel::leaveEvent(QEvent *event)
 void Panel::mouseReleaseEvent(QMouseEvent *event)
 {
     const QPointF pos = event->position();
+    // TEMPORARY, for the pinned-button investigation: every release is logged with
+    // its position, because a click that arrives and matches nothing looks exactly
+    // like a click that never arrives from everywhere except here. Remove once the
+    // question is answered - it writes a line per click.
+    qWarning("sakhr-panel: release %d,%d panel %dx%d", int(pos.x()), int(pos.y()), width(), height());
     if (pos.x() >= width() - kStartZone && pos.y() < height()) {
         emit startButtonClicked();
         return;
