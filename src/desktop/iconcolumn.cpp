@@ -16,9 +16,14 @@ namespace {
 // width with no wrapping, so a name longer than the tile loses its beginning, which
 // in Arabic is the end of the line - the frame showed «ة المحذوفات».
 constexpr int kTileWidth = 124;
-// Tall enough for the Arabic descenders (الموسيقى, المتجر) under the label.
-constexpr int kTileHeight = 66;
-constexpr int kTileBox = 44;
+// Tall enough for the Arabic descenders (المتجر, سلة المحذوفات) under the label.
+// The box inside it is 64, not 44: the settings mark he sent - a gear with a circle
+// and a wrench inside it - has three shapes inside a 44-pixel box and the wrench
+// stopped reading at that size. A bigger box keeps one mark at every size instead of
+// a simplified one at the tile, and it costs height, not width: the label keeps the
+// 18 pixels it had and the column stays 124 wide.
+constexpr int kTileHeight = 86;
+constexpr int kTileBox = 64;
 constexpr int kGlyphSize = 24;
 
 struct TileSpec
