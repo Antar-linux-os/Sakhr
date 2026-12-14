@@ -332,9 +332,9 @@ exit 0
     const QString appearanceText = allText(window.pageAt(1));
     check(appearanceText.contains(QStringLiteral("المظهر والأداء")),
           QStringLiteral("المظهر page is headed «المظهر والأداء»"));
-    check(appearanceText.contains(QStringLiteral("الأنيميشن"))
+    check(appearanceText.contains(QStringLiteral("التأثيرات"))
               && appearanceText.contains(QStringLiteral("الشفافية")),
-          QStringLiteral("المظهر page has الأنيميشن and الشفافية"));
+          QStringLiteral("المظهر page has التأثيرات and الشفافية"));
     check(appearanceText.contains(QStringLiteral("للأجهزة الضعيفة")),
           QStringLiteral("المظهر page carries the note line"));
 
@@ -593,14 +593,14 @@ exit 0
         for (const sakhr::network::Interface &interface : interfaces) {
             if (interface.name == QStringLiteral("enp1s0"))
                 sawCable = interface.carrier && !interface.wireless
-                           && interface.state() == QStringLiteral("متوصل");
+                           && interface.state() == QStringLiteral("متصل");
         }
         check(sawCable, QStringLiteral("enp1s0 reads as a cable that is plugged in"));
 
         NetworkPage *page = window.networkPage();
         check(page && page->wifiCount() == 3,
               QStringLiteral("الشبكة lists the manager's %1 networks").arg(page ? page->wifiCount() : 0));
-        check(page && page->wifiSummary() == QStringLiteral("متوصل بـ Cafe:Guest"),
+        check(page && page->wifiSummary() == QStringLiteral("متصل بـ Cafe:Guest"),
               QStringLiteral("الشبكة says which network is up (%1)")
                   .arg(page ? page->wifiSummary() : QString()));
 
@@ -629,7 +629,7 @@ exit 0
                   QStringLiteral("the passphrase is not in nmcli's argv"));
             check(onStdin.contains(secret),
                   QStringLiteral("the passphrase reaches nmcli on stdin"));
-            check(page->wifiSummary() == QStringLiteral("متوصل بـ Neighbour"),
+            check(page->wifiSummary() == QStringLiteral("متصل بـ Neighbour"),
                   QStringLiteral("after joining, the page names the network it is on (%1)")
                       .arg(page->wifiSummary()));
         }
@@ -733,8 +733,8 @@ exit 0
             const QString saved = stored.value(QStringLiteral("account/name")).toString();
             check(saved == arabic,
                   QStringLiteral("the name is written to settings.conf (%1)").arg(saved));
-            check(page->pictureState() == QStringLiteral("مفيش صورة")
-                      || page->pictureState() == QStringLiteral("في صورة"),
+            check(page->pictureState() == QStringLiteral("لا توجد صورة")
+                      || page->pictureState() == QStringLiteral("توجد صورة"),
                   QStringLiteral("الحساب reports whether there is a picture (%1)")
                       .arg(page->pictureState()));
         }
@@ -758,7 +758,7 @@ exit 0
     check(account.contains(QStringLiteral("كلمة السر"))
               && account.contains(QStringLiteral("اسم الحساب")),
           QStringLiteral("الحساب holds the password row and the login name"));
-    check(account.contains(QStringLiteral("لسه")),
+    check(account.contains(QStringLiteral("لم يُنجز بعد")),
           QStringLiteral("the row that is not built yet says so (الدخول التلقائي)"));
 
     // ---- عن صخر names the two versions ------------------------------------
