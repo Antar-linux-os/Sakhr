@@ -255,9 +255,12 @@ void TrashWindow::reload()
     // moment the window opens.
     if (m_list->count() > 0)
         m_list->setCurrentRow(0);
+    // One action, one name: the window's title, the desktop tile and the file
+    // manager's sidebar all say «سلة المحذوفات», and this line said «المهملات» in
+    // both of its states. Only the name changes here.
     m_status->setText(entries.isEmpty()
-                          ? QStringLiteral("سلة المهملات فاضية")
-                          : QStringLiteral("%1 عنصر في سلة المهملات").arg(entries.size()));
+                          ? QStringLiteral("سلة المحذوفات فاضية")
+                          : QStringLiteral("%1 عنصر في سلة المحذوفات").arg(entries.size()));
     updateButtons();
 }
 
