@@ -1,7 +1,14 @@
 #include "core/launcher.h"
 
+#include <cerrno>
+#include <csignal>
+#include <sys/types.h>
+
+#include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
+#include <QEventLoop>
+#include <QThread>
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
@@ -377,6 +384,46 @@ LaunchResult Launcher::start(const LaunchResult &resolved)
         result.ok = false;
         result.error = QStringLiteral("could not start %1").arg(result.program);
         qWarning("sakhr-shell: launch failed: %s", qUtf8Printable(result.error));
+        return result;
+    }
+
+    // A fork is not a start. startDetached returns true when the child was
+    // created, so a program that dies in its first second was reported to the
+    // person as opened: no window, no notice, nothing in the log. Every launch
+    // path on this desktop goes through here - the tiles, the menu, the pinned
+    // buttons, recent files - so that gap was every application's gap.
+    //
+    // The child is still detached and the shell does not wait for it: it is asked
+    // once whether it is alive, a second and a half after the fork, and a program
+    // that is alive then passes whatever it does afterwards, so a slow start is
+    // never a failure. A program that is already gone is reported as a failure, so
+    // the caller's own notice («مش قادر أشغّل ...») appears for it.
+    //
+    // Its exit code cannot be read: the child is not this process's child any
+    // more, so it is reparented and reaped elsewhere. What is known, and logged,
+    // is that it exited within that window - which is the fact the person needs.
+    if (childPid > 0) {
+        // The wait does not freeze the desktop: events are processed between the
+        // checks so the menu closes and the panel keeps drawing, and user input is
+        // excluded so a second click cannot re-enter a launch while this one is
+        // being checked. Thirty checks at fifty milliseconds is the second and a
+        // half.
+        bool alive = true;
+        for (int i = 0; i < 30; ++i) {
+            QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 50);
+            QThread::msleep(50);
+            if (::kill(static_cast<pid_t>(childPid), 0) != 0 && errno == ESRCH) {
+                alive = false;
+                break;
+            }
+        }
+        if (!alive) {
+            result.ok = false;
+            result.error = QStringLiteral("خرج بعد أقل من ثانية ونصف");
+            qWarning("sakhr-shell: %s started and was gone within 1.5 s (pid %lld); "
+                     "its exit code is not readable because the child is detached",
+                     qUtf8Printable(result.program), static_cast<long long>(childPid));
+        }
     }
     return result;
 }
