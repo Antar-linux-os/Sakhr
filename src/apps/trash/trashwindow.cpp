@@ -18,6 +18,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include "core/arabiccount.h"
 #include "core/theme.h"
 #include "core/panetokens.h"
 #include "ui/tokens.h"
@@ -303,9 +304,16 @@ void TrashWindow::emptyTrash()
         return;
     // Yes is the default button: the question was reached by asking for the
     // empty, so Return is the answer, and Escape is the way out.
+    // The count is a phrase, not a numeral in front of a fixed noun: «عنصر واحد»,
+    // «عنصرين», «3 عناصر», «11 عنصرًا». The forms are the accusative ones because
+    // the phrase is the object of «حذف» here - the dual is «عنصرين», not the
+    // nominative «عنصران» the store's forms carry for a subject.
+    const arabic::Counted itemForms{QStringLiteral("عنصر واحد"), QStringLiteral("عنصرين"),
+                                    QStringLiteral("عناصر"), QStringLiteral("عنصرًا"),
+                                    QStringLiteral("عنصر")};
     QMessageBox question(QMessageBox::Question, QStringLiteral("إفراغ سلة المحذوفات"),
-                         QStringLiteral("هيتشال %1 عنصر نهائي. مفيش رجوع بعد كده.")
-                             .arg(m_list->count()),
+                         QStringLiteral("سيتم حذف %1 نهائيًا. لا يمكن التراجع بعد ذلك.")
+                             .arg(arabic::counted(m_list->count(), itemForms)),
                          QMessageBox::Yes | QMessageBox::No, this);
     question.setDefaultButton(QMessageBox::Yes);
     question.button(QMessageBox::Yes)->setText(QStringLiteral("إفراغ"));
