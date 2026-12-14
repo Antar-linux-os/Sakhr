@@ -33,7 +33,6 @@ struct TileSpec
 const TileSpec kTiles[] = {
     {"الملفات", Glyph::Files, "sakhr-filemanager"},
     {"المتصفح", Glyph::Browser, "firefox"},
-    {"الموسيقى", Glyph::Music, "audacious"},
     {"الطرفية", Glyph::Terminal, "sakhr-terminal"},
     {"الإعدادات", Glyph::Settings, "sakhr-settings"},
     {"المتجر", Glyph::Store, "sakhr-store"},

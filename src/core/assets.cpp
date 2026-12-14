@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QImage>
 #include <QStringList>
@@ -108,6 +109,21 @@ Image wallpaper()
         return result;
     }();
     return image;
+}
+
+QString defaultWallpaperPath()
+{
+    QFile listing(QStringLiteral("/usr/share/backgrounds/antar/default-background"));
+    if (!listing.open(QIODevice::ReadOnly | QIODevice::Text))
+        return QString();
+    while (!listing.atEnd()) {
+        const QString line = QString::fromUtf8(listing.readLine()).trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#')))
+            continue;
+        if (QFileInfo::exists(line))
+            return line;
+    }
+    return QString();
 }
 
 QString logoPath()

@@ -81,7 +81,6 @@ QVector<AppEntry> AppCatalog::fallback()
     const QVector<QPair<QString, QString>> entries = {
         {QStringLiteral("الملفات"), QStringLiteral("sakhr-filemanager")},
         {QStringLiteral("المتصفح"), QStringLiteral("firefox")},
-        {QStringLiteral("الموسيقى"), QStringLiteral("audacious")},
         {QStringLiteral("الطرفية"), QStringLiteral("qterminal")},
         {QStringLiteral("الإعدادات"), QStringLiteral("sakhr-settings")},
         {QStringLiteral("المتجر"), QStringLiteral("sakhr-store")},

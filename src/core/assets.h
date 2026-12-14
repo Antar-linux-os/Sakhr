@@ -47,4 +47,10 @@ QPixmap logo(int size, const QColor &color);
 // Where the logo came from, for the log line and for the report.
 QString logoPath();
 
+// The background this edition ships, named by a one-line file the image writes at
+// /usr/share/backgrounds/antar/default-background. The shell asks that file rather
+// than carrying a filename of its own, so replacing the shipped background is one
+// edit in the image and not a second one here.
+QString defaultWallpaperPath();
+
 } // namespace sakhr::assets

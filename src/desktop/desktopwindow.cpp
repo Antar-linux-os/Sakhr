@@ -141,6 +141,22 @@ void DesktopWindow::reloadWallpaper()
         // The file is gone or unreadable: fall through to the emblem rather than
         // paint a black screen, which reads as a broken desktop.
     }
+    // The background this edition ships, when the person has not chosen one. The
+    // image names it in a file of its own, so replacing that background does not
+    // mean editing this line. The emblem below stays the fallback for a missing or
+    // unreadable file, which is the case it is for.
+    const QString shipped = assets::defaultWallpaperPath();
+    if (!shipped.isEmpty()) {
+        QPixmap shippedPicture(shipped);
+        if (!shippedPicture.isNull()) {
+            m_wallpaper = shippedPicture.scaled(size(), Qt::KeepAspectRatioByExpanding,
+                                                Qt::SmoothTransformation);
+            m_wallpaperBackground = QColor(0, 0, 0);
+            notePictureBrightness(m_wallpaper);
+            m_wallpaperOwn = true;
+            return;
+        }
+    }
     m_wallpaperOwn = false;
     const assets::Image picture = assets::wallpaper();
     notePictureBrightness(picture.pixmap);
