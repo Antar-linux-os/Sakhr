@@ -49,6 +49,10 @@ public:
 
 signals:
     void superPressed();
+    // The key came back up. The menu opens here, not on the press: a Qt::Popup
+    // that appears while the key is still down is closed again by the release
+    // that follows, 56 ms later in the log.
+    void superReleased();
     // One of the rows in Shortcuts that this class owns, by id ("win-e").
     void shortcutTriggered(const QString &id);
 

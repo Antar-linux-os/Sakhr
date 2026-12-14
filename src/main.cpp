@@ -655,28 +655,20 @@ int main(int argc, char *argv[])
             // warn when the key is still not ours.
             auto attempts = std::make_shared<int>(0);
             auto grab = std::make_shared<std::function<void()>>();
-            *grab = [&superKey, &app, &runShortcut, &menu, &panel, menuRightEdge, attempts, grab]() {
+            *grab = [&superKey, &app, &runShortcut, attempts, grab]() {
                 QString error;
                 bool ok = false;
                 if (!superKey.hasConnection()) {
                     // First attempt: the combos and the bare key together.
                     const bool connected = superKey.install(&error, true);
                     if (connected) {
-                        // The key opens the menu the way the panel button does,
-                        // and it has to stay open: the press that opens it is
-                        // followed at once by a release, and a Qt::Popup can be
-                        // closed by what follows the press. If it went away on
-                        // its own, put it back once and say so in the log.
-                        QObject::connect(&superKey, &SuperKeyGrab::superPressed, &app,
-                                         [&menu, &panel, menuRightEdge, &runShortcut]() {
-                                             runShortcut(QStringLiteral("win"));
-                                             QTimer::singleShot(400, &menu, [&menu, &panel, menuRightEdge]() {
-                                                 if (menu.isVisible())
-                                                     return;
-                                                 qInfo("sakhr-shell: menu closed itself right after Super; showing it again");
-                                                 menu.popUp(panel.geometry(), menuRightEdge);
-                                             });
-                                         });
+                        // The menu opens on the key coming up, not going down.
+                        // Opened on the press it is closed again 56 ms later by
+                        // the release that follows, which is Qt closing a popup
+                        // whose opening press has ended. Opening on the release
+                        // leaves nothing behind it to close it.
+                        QObject::connect(&superKey, &SuperKeyGrab::superReleased, &app,
+                                         [&runShortcut]() { runShortcut(QStringLiteral("win")); });
                         QObject::connect(&superKey, &SuperKeyGrab::shortcutTriggered, &app,
                                          runShortcut);
                         ok = superKey.superGrabbed();

@@ -179,6 +179,11 @@ void SuperKeyGrab::drain()
     while (XPending(display) > 0) {
         XEvent event;
         XNextEvent(display, &event);
+        if (event.type == KeyRelease) {
+            if (event.xkey.keycode == m_keycode)
+                emit superReleased();
+            continue;
+        }
         if (event.type != KeyPress)
             continue;
         // The grab is the only reason this connection sees a key at all, so
