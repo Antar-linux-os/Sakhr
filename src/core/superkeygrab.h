@@ -35,8 +35,24 @@ public:
     // a conflict and the shell keeps only its own combos.
     bool install(QString *error, bool grabBareSuper = true);
 
+    // True once the bare Windows key is ours. install() can succeed with only
+    // the combos when another client already holds the bare key, and in that
+    // state the key press goes nowhere.
+    bool superGrabbed() const { return m_keycode != 0; }
+    bool hasConnection() const { return m_display != 0; }
+
+    // Ask again for the bare Windows key on the connection install() opened.
+    // The retry has to cover the bare key too: when the first attempt loses it
+    // to another client, keeping only the combos leaves the key dead for the
+    // whole session.
+    bool retrySuperGrab(QString *error);
+
 signals:
     void superPressed();
+    // The key came back up. The menu opens here, not on the press: a Qt::Popup
+    // that appears while the key is still down is closed again by the release
+    // that follows, 56 ms later in the log.
+    void superReleased();
     // One of the rows in Shortcuts that this class owns, by id ("win-e").
     void shortcutTriggered(const QString &id);
 

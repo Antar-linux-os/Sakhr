@@ -16,6 +16,9 @@
 #include <QTextStream>
 #include <QVector>
 
+#include <functional>
+#include <memory>
+
 #include <QFileInfo>
 
 #include "core/hijricalendar.h"
@@ -699,20 +702,67 @@ int main(int argc, char *argv[])
     if (!capture) {
         const QString platform = QGuiApplication::platformName();
         if (platform.startsWith(QLatin1String("xcb"))) {
-            QString error;
             // The shell owns the Windows key: the start menu is the shell's, so
             // the key that opens it is the shell's. The session's window manager
             // is configured not to bind it (data/openbox/rc.xml). If another
             // client already holds the key, the grab reports a conflict and the
             // shell keeps only its own combos (src/core/superkeygrab.h).
-            if (superKey.install(&error, true)) {
-                QObject::connect(&superKey, &SuperKeyGrab::superPressed, &app,
-                                 [&runShortcut]() { runShortcut(QStringLiteral("win")); });
-                QObject::connect(&superKey, &SuperKeyGrab::shortcutTriggered, &app,
-                                 runShortcut);
-            }
-            else
-                qWarning("sakhr-shell: Super key grab unavailable (%s)", qUtf8Printable(error));
+            //
+            // Openbox starts alongside the shell and grabs its own keys as it
+            // does, so the first attempt can be refused for a moment and then
+            // succeed. Giving up on that first refusal meant the key did nothing
+            // for the whole session on some launches and worked on others, which
+            // is a race, not a policy: keep asking for a few seconds and only
+            // warn when the key is still not ours.
+            auto attempts = std::make_shared<int>(0);
+            auto grab = std::make_shared<std::function<void()>>();
+            *grab = [&superKey, &app, &runShortcut, &menu, &panel, menuRightEdge, attempts, grab]() {
+                QString error;
+                bool ok = false;
+                if (!superKey.hasConnection()) {
+                    // First attempt: the combos and the bare key together.
+                    const bool connected = superKey.install(&error, true);
+                    if (connected) {
+                        // The menu opens on the key coming up, not going down.
+                        // A Qt::Popup that appears while the key that opened it
+                        // is still down is closed again by Qt 60-80 ms later -
+                        // the log shows Close before Hide before Deactivate, so
+                        // it is not a focus change. Opening on the release takes
+                        // away that one cause, and a menu that still goes away on
+                        // its own is put back once, with a line in the log.
+                        QObject::connect(&superKey, &SuperKeyGrab::superReleased, &app,
+                                         [&menu, &panel, menuRightEdge, &runShortcut]() {
+                                             runShortcut(QStringLiteral("win"));
+                                             QTimer::singleShot(400, &menu, [&menu, &panel, menuRightEdge]() {
+                                                 if (menu.isVisible())
+                                                     return;
+                                                 qInfo("sakhr-shell: menu closed itself right after Super; showing it again");
+                                                 menu.popUp(panel.geometry(), menuRightEdge);
+                                             });
+                                         });
+                        QObject::connect(&superKey, &SuperKeyGrab::shortcutTriggered, &app,
+                                         runShortcut);
+                        ok = superKey.superGrabbed();
+                        if (!ok)
+                            error = QStringLiteral("another client holds Super");
+                    }
+                } else {
+                    // Later attempts ask for the bare key alone, so a first
+                    // attempt that lost it still ends with the key working.
+                    ok = superKey.retrySuperGrab(&error);
+                }
+                if (ok) {
+                    qInfo("sakhr-shell: Super key grab ok after %d attempts", *attempts + 1);
+                    return;
+                }
+                if (++*attempts >= 20) {
+                    qWarning("sakhr-shell: Super key grab unavailable after %d attempts (%s)",
+                             *attempts, qUtf8Printable(error));
+                    return;
+                }
+                QTimer::singleShot(250, &app, *grab);
+            };
+            (*grab)();
         } else {
             qInfo("sakhr-shell: %s session - the compositor binds Super to "
                   "`sakhr-shell --toggle-menu`",

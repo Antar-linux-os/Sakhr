@@ -129,6 +129,47 @@ bool SuperKeyGrab::install(QString *error, bool grabBareSuper)
 #endif
 }
 
+bool SuperKeyGrab::retrySuperGrab(QString *error)
+{
+#ifdef SAKHR_HAVE_X11
+    auto *display = reinterpret_cast<Display *>(m_display);
+    if (!display) {
+        if (error)
+            *error = QStringLiteral("no X display");
+        return false;
+    }
+    const int keycode = XKeysymToKeycode(display, XK_Super_L);
+    if (!keycode) {
+        if (error)
+            *error = QStringLiteral("no Super_L keycode on this keyboard map");
+        return false;
+    }
+    const Window root = DefaultRootWindow(display);
+    const unsigned int modifiers[] = {0, LockMask, Mod2Mask, LockMask | Mod2Mask};
+
+    XErrorHandler previousHandler = XSetErrorHandler(grabErrorHandler);
+    g_grabConflict = false;
+    for (unsigned int mask : modifiers)
+        XGrabKey(display, keycode, mask, root, False, GrabModeAsync, GrabModeAsync);
+    XSync(display, False);
+    const bool conflicted = g_grabConflict;
+    g_grabConflict = false;
+    XSetErrorHandler(previousHandler);
+
+    if (conflicted) {
+        if (error)
+            *error = QStringLiteral("another client holds Super");
+        return false;
+    }
+    m_keycode = keycode;
+    return true;
+#else
+    if (error)
+        *error = QStringLiteral("built without X11 support");
+    return false;
+#endif
+}
+
 void SuperKeyGrab::drain()
 {
 #ifdef SAKHR_HAVE_X11
@@ -138,8 +179,17 @@ void SuperKeyGrab::drain()
     while (XPending(display) > 0) {
         XEvent event;
         XNextEvent(display, &event);
+        if (event.type == KeyRelease) {
+            if (event.xkey.keycode == m_keycode)
+                emit superReleased();
+            continue;
+        }
         if (event.type != KeyPress)
             continue;
+        // The grab is the only reason this connection sees a key at all, so
+        // say which key arrived: a press that never shows up here is a
+        // different failure from a press that arrives and does nothing.
+        qInfo("sakhr-shell: grabbed key press keycode=%d", int(event.xkey.keycode));
         if (event.xkey.keycode == m_keycode) {
             emit superPressed();
             continue;
