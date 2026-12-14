@@ -262,7 +262,7 @@ void StartMenu::buildUi()
     auto *buttons = new QHBoxLayout();
     buttons->setSpacing(8);
     const QVector<QPair<QString, PowerAction>> sessionButtons = {
-        {QStringLiteral("إغلاق النظام"), PowerAction::Shutdown},
+        {QStringLiteral("إيقاف التشغيل"), PowerAction::Shutdown},
         {QStringLiteral("إعادة التشغيل"), PowerAction::Reboot},
         {QStringLiteral("قفل"), PowerAction::Lock},
     };
