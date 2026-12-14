@@ -501,7 +501,7 @@ int main(int argc, char *argv[])
         box.setInformativeText(detail);
         box.setIcon(QMessageBox::Question);
         QPushButton *go = box.addButton(verb == QStringLiteral("poweroff")
-                                            ? QStringLiteral("إغلاق النظام")
+                                            ? QStringLiteral("إيقاف التشغيل")
                                             : QStringLiteral("إعادة التشغيل"),
                                         QMessageBox::DestructiveRole);
         QPushButton *back = box.addButton(QStringLiteral("إلغاء"), QMessageBox::RejectRole);
@@ -627,9 +627,9 @@ int main(int argc, char *argv[])
                      [&lockSession, &sessionAction, &confirmThen](PowerAction action) {
         switch (action) {
         case PowerAction::Shutdown:
-            confirmThen(QStringLiteral("إغلاق النظام؟"),
+            confirmThen(QStringLiteral("إيقاف التشغيل؟"),
                         QStringLiteral("سيُغلق كل ما هو مفتوح."),
-                        QStringLiteral("poweroff"), QStringLiteral("تعذّر إغلاق النظام"));
+                        QStringLiteral("poweroff"), QStringLiteral("تعذّر إيقاف التشغيل"));
             break;
         case PowerAction::Reboot:
             confirmThen(QStringLiteral("إعادة التشغيل؟"),
