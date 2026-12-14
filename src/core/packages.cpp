@@ -20,7 +20,7 @@ bool runTool(const QString &program, const QStringList &arguments, QString *out,
     process.start(program, arguments);
     if (!process.waitForStarted(5000)) {
         if (error)
-            *error = QStringLiteral("مش قادر أشغّل %1.").arg(program);
+            *error = QStringLiteral("تعذّر تشغيل %1: البرنامج غير موجود أو لا يمكن تنفيذه.").arg(program);
         return false;
     }
     process.waitForFinished(60000);
@@ -335,7 +335,7 @@ bool stream(const QString &program, const QStringList &arguments, QString *error
     process.start(program, arguments);
     if (!process.waitForStarted(5000)) {
         if (error)
-            *error = QStringLiteral("مش قادر أشغّل %1.").arg(program);
+            *error = QStringLiteral("تعذّر تشغيل %1: البرنامج غير موجود أو لا يمكن تنفيذه.").arg(program);
         return false;
     }
     QString collected;

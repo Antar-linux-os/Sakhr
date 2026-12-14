@@ -35,7 +35,7 @@ bool runTool(const QString &tool, const QStringList &arguments, const QByteArray
     process.start(tool, arguments);
     if (!process.waitForStarted(5000)) {
         if (error)
-            *error = QStringLiteral("مش قادر أشغّل %1").arg(tool);
+            *error = QStringLiteral("تعذّر تشغيل %1: البرنامج غير موجود أو لا يمكن تنفيذه.").arg(tool);
         return false;
     }
     if (!input.isEmpty())
