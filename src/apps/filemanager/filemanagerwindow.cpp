@@ -28,6 +28,7 @@
 
 #include "chrome.h"
 #include "fileoperation.h"
+#include "core/arabiccount.h"
 #include "core/folder.h"
 #include "foldermodel.h"
 #include "proxyfoldermodel.h"
@@ -598,7 +599,7 @@ void FileManagerWindow::mountDevice(int index)
             [this, operation, volume](GError *error) {
                 if (error) {
                     QMessageBox box(QMessageBox::Warning, QStringLiteral("تركيب القرص"),
-                                    QStringLiteral("مش هينفع نركّب القرص ده."),
+                                    QStringLiteral("تعذّر تركيب هذا القرص."),
                                     QMessageBox::Ok, this);
                     box.setInformativeText(QString::fromUtf8(error->message));
                     setWarningGlyph(&box);
@@ -830,8 +831,15 @@ QMessageBox *FileManagerWindow::createDeleteConfirmation(int count) const
 {
     auto *box = new QMessageBox(const_cast<FileManagerWindow *>(this));
     box->setWindowTitle(QStringLiteral("حذف نهائي"));
-    box->setText(count == 1 ? QStringLiteral("هل تريد حذف هذا العنصر نهائيًا؟")
-                            : QStringLiteral("هل تريد حذف %1 عنصر نهائيًا؟").arg(count));
+    // The count is a phrase, not a numeral in front of a fixed noun: «عنصر
+    // واحد», «عنصرين», «3 عناصر», «11 عنصرًا». The forms are the accusative
+    // ones because the phrase is the object of «حذف» here: the dual is
+    // «عنصرين», not the nominative «عنصران» a subject would take.
+    const sakhr::arabic::Counted itemForms{QStringLiteral("عنصر واحد"), QStringLiteral("عنصرين"),
+                                           QStringLiteral("عناصر"), QStringLiteral("عنصرًا"),
+                                           QStringLiteral("عنصر")};
+    box->setText(QStringLiteral("هل تريد حذف %1 نهائيًا؟")
+                     .arg(sakhr::arabic::counted(count, itemForms)));
     // The permanent-delete question says what actually happens: this file does NOT
     // go to the trash and cannot be brought back. It used to say it in Egyptian
     // colloquial, in the one dialog where a beginner most needs to be certain.
@@ -878,7 +886,7 @@ void FileManagerWindow::applyRename(const QModelIndex &index, const QString &new
     if (QFileInfo::exists(QString::fromUtf8(destination.toString().get()))) {
         // Never replace by renaming: say so and leave both files alone.
         QMessageBox box(QMessageBox::Warning, QStringLiteral("إعادة تسمية"),
-                        QStringLiteral("فيه حاجة بنفس الاسم ده في المجلد."), QMessageBox::Ok,
+                        QStringLiteral("يوجد عنصر بالاسم نفسه في المجلد."), QMessageBox::Ok,
                         this);
         setWarningGlyph(&box);
         styleLight(&box);
@@ -894,7 +902,7 @@ void FileManagerWindow::applyRename(const QModelIndex &index, const QString &new
                      GFileCopyFlags(G_FILE_COPY_NOFOLLOW_SYMLINKS), nullptr, nullptr, nullptr,
                      &error)) {
         QMessageBox box(QMessageBox::Warning, QStringLiteral("إعادة تسمية"),
-                        QStringLiteral("مش هينفع نغيّر الاسم."), QMessageBox::Ok, this);
+                        QStringLiteral("تعذّر تغيير الاسم."), QMessageBox::Ok, this);
         if (error) {
             box.setInformativeText(QString::fromUtf8(error->message));
             g_error_free(error);
@@ -937,7 +945,7 @@ void FileManagerWindow::newFolder()
         qWarning("sakhr-filemanager: could not make %s in %s: %s", utf8.constData(),
                  qUtf8Printable(currentPathString()), error ? error->message : "no error reported");
         QMessageBox box(QMessageBox::Warning, QStringLiteral("مجلد جديد"),
-                        QStringLiteral("مش هينفع نعمل المجلد هنا."), QMessageBox::Ok, this);
+                        QStringLiteral("تعذّر إنشاء المجلد هنا."), QMessageBox::Ok, this);
         if (error) {
             box.setInformativeText(QString::fromUtf8(error->message));
             g_error_free(error);
