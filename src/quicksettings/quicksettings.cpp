@@ -104,7 +104,7 @@ void QuickSettings::buildUi()
     title->setFont(theme::arabicFont(14, QFont::DemiBold));
     column->addWidget(title);
 
-    m_effects = new QCheckBox(QStringLiteral("المؤثرات"), m_body);
+    m_effects = new QCheckBox(QStringLiteral("التأثيرات"), m_body);
     m_weak = new QCheckBox(QStringLiteral("وضع الأجهزة الضعيفة"), m_body);
     column->addWidget(m_effects);
     column->addWidget(m_weak);

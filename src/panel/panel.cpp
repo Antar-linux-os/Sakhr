@@ -460,7 +460,7 @@ void Panel::paintEvent(QPaintEvent *)
         painter.setPen(QPen(theme::taskLabel()));
         painter.setFont(theme::arabicFont(10));
         painter.drawText(note, Qt::AlignRight | Qt::AlignVCenter,
-                         QStringLiteral("منطقة المهام — X11 بس لحد دلوقتي"));
+                         QStringLiteral("منطقة المهام — X11 فقط حتى الآن"));
         painter.setPen(Qt::NoPen);
     }
 
@@ -501,9 +501,9 @@ bool Panel::event(QEvent *event)
         const QVector<QRectF> tray = trayRects();
         if (tray.size() == 2 && tray.at(0).adjusted(-4, -8, 4, 8).contains(pos)) {
             if (!m_tray.knownNetwork)
-                text = QStringLiteral("الشبكة: مش قادر أقراها");
+                text = QStringLiteral("الشبكة: تعذّرت قراءتها");
             else if (!m_tray.online)
-                text = QStringLiteral("الشبكة: مفيش اتصال");
+                text = QStringLiteral("الشبكة: لا يوجد اتصال");
             else if (m_tray.wifiBars > 0)
                 text = QStringLiteral("الشبكة: %1 لاسلكي، الإشارة %2 من ٤")
                            .arg(m_tray.networkName).arg(m_tray.wifiBars);
@@ -511,9 +511,9 @@ bool Panel::event(QEvent *event)
                 text = QStringLiteral("الشبكة: %1 سلك").arg(m_tray.networkName);
         } else if (tray.size() == 2 && tray.at(1).adjusted(-4, -8, 4, 8).contains(pos)) {
             if (!SystemState::mixerAvailable())
-                text = QStringLiteral("الصوت: مفيش خلاط على الجهاز");
+                text = QStringLiteral("الصوت: لا يوجد خلاط على الجهاز");
             else if (!m_tray.knownVolume)
-                text = QStringLiteral("الصوت: الخلاط مش بيرد");
+                text = QStringLiteral("الصوت: الخلاط لا يستجيب");
             else if (m_tray.muted)
                 text = QStringLiteral("الصوت: مكتوم");
             else
@@ -542,7 +542,7 @@ void Panel::contextMenuEvent(QContextMenuEvent *event)
         QAction *minimise = menu->addAction(QStringLiteral("تصغير"));
         menu->addSeparator();
         QAction *close = menu->addAction(QStringLiteral("إغلاق"));
-        QAction *pin = menu->addAction(QStringLiteral("تثبيت في البانل"));
+        QAction *pin = menu->addAction(QStringLiteral("تثبيت في الشريط"));
         QAction *chosen = menu->exec(event->globalPos());
         if (chosen == raise)
             WindowList::activate(window.id);
@@ -551,9 +551,9 @@ void Panel::contextMenuEvent(QContextMenuEvent *event)
         else if (chosen == close)
             WindowList::close(window.id);
         else if (chosen == pin)
-            emit noticeRequested(QStringLiteral("تثبيت في البانل"),
-                                 QStringLiteral("تثبيت نافذة في البانل لسه مش متبني. الزرارين "
-                                                "المثبتين بيتغيّروا من الإعدادات."));
+            emit noticeRequested(QStringLiteral("تثبيت في الشريط"),
+                                 QStringLiteral("تثبيت نافذة في الشريط لم يُنجز بعد. الزرّان "
+                                                "المثبَّتان يُغيَّران من الإعدادات."));
         return;
     }
     QWidget::contextMenuEvent(event);

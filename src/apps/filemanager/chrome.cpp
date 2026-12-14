@@ -354,7 +354,7 @@ void TabBar::syncButtons()
         button->setAutoRaise(true);
         button->setCursor(Qt::PointingHandCursor);
         button->setFocusPolicy(Qt::NoFocus);
-        button->setToolTip(QStringLiteral("اقفل التبويب"));
+        button->setToolTip(QStringLiteral("إغلاق التبويب"));
         button->setStyleSheet(QStringLiteral(
             "QToolButton { border: none; background: transparent; border-radius: 3px; }"
             "QToolButton:hover { background: #cfd3d8; }"));

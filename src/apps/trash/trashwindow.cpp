@@ -18,6 +18,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include "core/arabiccount.h"
 #include "core/theme.h"
 #include "core/panetokens.h"
 #include "ui/tokens.h"
@@ -145,7 +146,7 @@ TrashWindow::TrashWindow(QWidget *parent)
     footLine->setContentsMargins(pane::panePaddingH, 8, pane::panePaddingH, 10);
     footLine->setSpacing(8);
     m_restore = new QPushButton(QStringLiteral("استرجاع"), foot);
-    m_empty = new QPushButton(QStringLiteral("إفراغ سلة المهملات"), foot);
+    m_empty = new QPushButton(QStringLiteral("إفراغ سلة المحذوفات"), foot);
     // The font first, then the width measured in that font: measuring before the
     // font is set measures the default one and sizes the button for text that is
     // not what it draws.
@@ -249,15 +250,26 @@ void TrashWindow::reload()
         item->setData(Qt::UserRole, entry.name);
         item->setToolTip(entry.deletedAt.isEmpty()
                              ? entry.originalPath
-                             : QStringLiteral("اتحذف في %1\nمن %2").arg(entry.deletedAt, entry.originalPath));
+                             : QStringLiteral("حُذف في %1\nمن %2").arg(entry.deletedAt, entry.originalPath));
     }
     // The first item is selected, so Return has something to put back the
     // moment the window opens.
     if (m_list->count() > 0)
         m_list->setCurrentRow(0);
+    // One action, one name: the window's title, the desktop tile and the file
+    // manager's sidebar all say «سلة المحذوفات», and this line said «المهملات» in
+    // both of its states. Only the name changes here.
+    // The count is a phrase, not a numeral in front of a fixed noun. The forms
+    // are the nominative ones because the phrase is a subject here («عنصران في
+    // سلة المحذوفات»); the empty question below takes the accusative ones
+    // because there it is the object of «حذف».
+    const arabic::Counted itemForms{QStringLiteral("عنصر واحد"), QStringLiteral("عنصران"),
+                                    QStringLiteral("عناصر"), QStringLiteral("عنصرًا"),
+                                    QStringLiteral("عنصر")};
     m_status->setText(entries.isEmpty()
-                          ? QStringLiteral("سلة المهملات فاضية")
-                          : QStringLiteral("%1 عنصر في سلة المهملات").arg(entries.size()));
+                          ? QStringLiteral("سلة المحذوفات فارغة")
+                          : arabic::counted(static_cast<int>(entries.size()), itemForms)
+                                + QStringLiteral(" في سلة المحذوفات"));
     updateButtons();
 }
 
@@ -280,14 +292,14 @@ void TrashWindow::restoreSelected()
     const QString target = encoded.isEmpty() ? QString() : QUrl::fromPercentEncoding(encoded.toUtf8());
     if (target.isEmpty()) {
         QMessageBox::warning(this, QStringLiteral("استرجاع"),
-                             QStringLiteral("مكان الملف الأصلي غير معروف، فمش ممكن أرجّعه."));
+                             QStringLiteral("مكان الملف الأصلي غير معروف، فتعذّر استرجاعه."));
         return;
     }
     const QString source = filesDir() + QLatin1Char('/') + name;
     QDir().mkpath(QFileInfo(target).absolutePath());
     if (!QFile::rename(source, target)) {
         QMessageBox::warning(this, QStringLiteral("استرجاع"),
-                             QStringLiteral("مش قادر أرجع الملف إلى %1").arg(target));
+                             QStringLiteral("تعذّر استرجاع الملف إلى %1").arg(target));
         return;
     }
     QFile::remove(info);
@@ -300,9 +312,16 @@ void TrashWindow::emptyTrash()
         return;
     // Yes is the default button: the question was reached by asking for the
     // empty, so Return is the answer, and Escape is the way out.
-    QMessageBox question(QMessageBox::Question, QStringLiteral("إفراغ سلة المهملات"),
-                         QStringLiteral("هيتشال %1 عنصر نهائي. مفيش رجوع بعد كده.")
-                             .arg(m_list->count()),
+    // The count is a phrase, not a numeral in front of a fixed noun: «عنصر واحد»,
+    // «عنصرين», «3 عناصر», «11 عنصرًا». The forms are the accusative ones because
+    // the phrase is the object of «حذف» here - the dual is «عنصرين», not the
+    // nominative «عنصران» the store's forms carry for a subject.
+    const arabic::Counted itemForms{QStringLiteral("عنصر واحد"), QStringLiteral("عنصرين"),
+                                    QStringLiteral("عناصر"), QStringLiteral("عنصرًا"),
+                                    QStringLiteral("عنصر")};
+    QMessageBox question(QMessageBox::Question, QStringLiteral("إفراغ سلة المحذوفات"),
+                         QStringLiteral("سيتم حذف %1 نهائيًا. لا يمكن التراجع بعد ذلك.")
+                             .arg(arabic::counted(m_list->count(), itemForms)),
                          QMessageBox::Yes | QMessageBox::No, this);
     question.setDefaultButton(QMessageBox::Yes);
     question.button(QMessageBox::Yes)->setText(QStringLiteral("إفراغ"));

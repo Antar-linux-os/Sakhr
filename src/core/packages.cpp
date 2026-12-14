@@ -150,7 +150,7 @@ QVector<Package> search(const QString &term, QString *error)
 {
     if (!available()) {
         if (error)
-            *error = QStringLiteral("مفيش apk على الجهاز ده.");
+            *error = QStringLiteral("لا يوجد apk على هذا الجهاز.");
         return {};
     }
     QString out;
@@ -181,7 +181,7 @@ QVector<Package> installed(QString *error)
 {
     if (!available()) {
         if (error)
-            *error = QStringLiteral("مفيش apk على الجهاز ده.");
+            *error = QStringLiteral("لا يوجد apk على هذا الجهاز.");
         return {};
     }
     QString out;
@@ -199,7 +199,7 @@ Plan plan(const QString &name, QString *error)
     Plan result;
     if (!available()) {
         if (error)
-            *error = QStringLiteral("مفيش apk على الجهاز ده.");
+            *error = QStringLiteral("لا يوجد apk على هذا الجهاز.");
         return result;
     }
     QString out;
@@ -253,7 +253,7 @@ qint64 installedSize(const QString &name, QString *error)
 {
     if (!available()) {
         if (error)
-            *error = QStringLiteral("مفيش apk على الجهاز ده.");
+            *error = QStringLiteral("لا يوجد apk على هذا الجهاز.");
         return -1;
     }
     QString out;
@@ -318,7 +318,7 @@ QString commandLine(const QString &action, const QString &name)
     const QString ask = elevated() ? QString() : elevator();
     const QString toolPath = tool();
     const QString program = elevated() ? QStringLiteral("(root)")
-                                       : (ask.isEmpty() ? QStringLiteral("(مفيش)") : ask);
+                                       : (ask.isEmpty() ? QStringLiteral("(لا يوجد)") : ask);
     return QStringLiteral("%1 %2 %3 %4")
         .arg(program, toolPath.isEmpty() ? QStringLiteral("apk") : toolPath, action, name);
 }
@@ -373,8 +373,8 @@ bool privileged(const QStringList &arguments, QString *program, QStringList *ful
     const QString ask = elevator();
     if (ask.isEmpty()) {
         if (error) {
-            *error = QStringLiteral("محتاج صلاحية المدير، ومفيش pkexec ولا doas ولا sudo "
-                                    "على الجهاز. ركّب الحزمة من سطر الأوامر كـ root.");
+            *error = QStringLiteral("يتطلب صلاحية المدير، ولا يوجد pkexec ولا doas ولا sudo "
+                                    "على الجهاز. ثبّت الحزمة من سطر الأوامر بصلاحية root.");
         }
         return false;
     }
@@ -391,7 +391,7 @@ bool update(QString *error, const std::function<void(const QString &line)> &prog
 {
     if (!available()) {
         if (error)
-            *error = QStringLiteral("مفيش apk على الجهاز ده، فمفيش قايمة تتحدّث.");
+            *error = QStringLiteral("لا يوجد apk على هذا الجهاز، فلا توجد قائمة تُحدَّث.");
         return false;
     }
     QString program;
@@ -406,7 +406,7 @@ bool run(const QString &action, const QString &name, QString *error,
 {
     if (!available()) {
         if (error)
-            *error = QStringLiteral("مفيش apk على الجهاز ده، فمفيش حاجة تتثبت.");
+            *error = QStringLiteral("لا يوجد apk على هذا الجهاز، فلا يوجد ما يمكن تثبيته.");
         return false;
     }
     QString program;

@@ -233,7 +233,7 @@ void StartMenu::buildUi()
     connect(m_results, &QListWidget::itemClicked, this, activate);
     column->addWidget(m_results);
 
-    m_empty = new QLabel(QStringLiteral("مفيش نتائج"), m_body);
+    m_empty = new QLabel(QStringLiteral("لا توجد نتائج"), m_body);
     m_empty->setFont(theme::arabicFont(12));
     m_empty->setAlignment(Qt::AlignCenter);
     m_empty->setFixedHeight(kRowHeight);
@@ -254,7 +254,7 @@ void StartMenu::buildUi()
     m_rowsLayout->addWidget(new ClickableRow(QStringLiteral("الأدوات"), Glyph::Hash,
                                              [this]() {
         emit noticeRequested(QStringLiteral("الأدوات"),
-                             QStringLiteral("قائمة الأدوات لسه مش متبنية."));
+                             QStringLiteral("قائمة الأدوات لم تُنجز بعد."));
     }, m_body));
     column->addLayout(m_rowsLayout);
 
@@ -495,7 +495,7 @@ void StartMenu::showRecentFiles()
         // The list emptied since the menu was drawn: say so, do not draw a box
         // with nothing in it.
         emit noticeRequested(QStringLiteral("الملفات الحديثة"),
-                             QStringLiteral("مفيش ملفات حديثة على الجهاز."));
+                             QStringLiteral("لا توجد ملفات حديثة على الجهاز."));
         return;
     }
     setRowsVisible(false);
