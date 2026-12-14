@@ -610,8 +610,21 @@ void Panel::mouseReleaseEvent(QMouseEvent *event)
         return;
     }
     const QVector<QRectF> pinned = pinnedRects();
+    // A click in the pinned strip says so, with the position and what it found.
+    // The pinned buttons were reported dead - no window, no notice, nothing in
+    // this log - and the only way to tell "the panel never saw the click" from
+    // "it saw it and matched nothing" is for the panel to say which. The strip is
+    // the pinned buttons plus the gap before the start button, so a normal click
+    // elsewhere on the panel writes nothing.
+    const double stripLeft = width() - kStartZone - 2 * (kPinnedWidth + kPinnedGap) - 20;
+    if (pos.x() >= stripLeft)
+        qWarning("sakhr-panel: release at %d,%d in the pinned strip (panel %dx%d)",
+                 int(pos.x()), int(pos.y()), width(), height());
     for (int i = 0; i < pinned.size() && i < m_pinned.size(); ++i) {
         if (pinned.at(i).contains(pos)) {
+            qWarning("sakhr-panel: pinned %d rect %.0f,%.0f %.0fx%.0f command [%s]",
+                     i, pinned.at(i).left(), pinned.at(i).top(), pinned.at(i).width(),
+                     pinned.at(i).height(), qUtf8Printable(m_pinned.at(i)));
             if (!m_pinned.at(i).isEmpty())
                 emit pinnedRequested(m_pinned.at(i));
             return;
