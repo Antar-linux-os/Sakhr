@@ -250,7 +250,7 @@ void TrashWindow::reload()
         item->setData(Qt::UserRole, entry.name);
         item->setToolTip(entry.deletedAt.isEmpty()
                              ? entry.originalPath
-                             : QStringLiteral("اتحذف في %1\nمن %2").arg(entry.deletedAt, entry.originalPath));
+                             : QStringLiteral("حُذف في %1\nمن %2").arg(entry.deletedAt, entry.originalPath));
     }
     // The first item is selected, so Return has something to put back the
     // moment the window opens.
@@ -259,9 +259,17 @@ void TrashWindow::reload()
     // One action, one name: the window's title, the desktop tile and the file
     // manager's sidebar all say «سلة المحذوفات», and this line said «المهملات» in
     // both of its states. Only the name changes here.
+    // The count is a phrase, not a numeral in front of a fixed noun. The forms
+    // are the nominative ones because the phrase is a subject here («عنصران في
+    // سلة المحذوفات»); the empty question below takes the accusative ones
+    // because there it is the object of «حذف».
+    const arabic::Counted itemForms{QStringLiteral("عنصر واحد"), QStringLiteral("عنصران"),
+                                    QStringLiteral("عناصر"), QStringLiteral("عنصرًا"),
+                                    QStringLiteral("عنصر")};
     m_status->setText(entries.isEmpty()
                           ? QStringLiteral("سلة المحذوفات فارغة")
-                          : QStringLiteral("%1 عنصر في سلة المحذوفات").arg(entries.size()));
+                          : arabic::counted(static_cast<int>(entries.size()), itemForms)
+                                + QStringLiteral(" في سلة المحذوفات"));
     updateButtons();
 }
 
@@ -284,14 +292,14 @@ void TrashWindow::restoreSelected()
     const QString target = encoded.isEmpty() ? QString() : QUrl::fromPercentEncoding(encoded.toUtf8());
     if (target.isEmpty()) {
         QMessageBox::warning(this, QStringLiteral("استرجاع"),
-                             QStringLiteral("مكان الملف الأصلي غير معروف، فمش ممكن أرجّعه."));
+                             QStringLiteral("مكان الملف الأصلي غير معروف، فتعذّر استرجاعه."));
         return;
     }
     const QString source = filesDir() + QLatin1Char('/') + name;
     QDir().mkpath(QFileInfo(target).absolutePath());
     if (!QFile::rename(source, target)) {
         QMessageBox::warning(this, QStringLiteral("استرجاع"),
-                             QStringLiteral("مش قادر أرجع الملف إلى %1").arg(target));
+                             QStringLiteral("تعذّر استرجاع الملف إلى %1").arg(target));
         return;
     }
     QFile::remove(info);

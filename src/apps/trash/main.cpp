@@ -15,7 +15,7 @@ int main(int argc, char **argv)
     theme::applyApplicationDefaults(app);
 
     QCommandLineParser parser;
-    parser.setApplicationDescription(QStringLiteral("سلة المهملات"));
+    parser.setApplicationDescription(QStringLiteral("سلة المحذوفات"));
     parser.addHelpOption();
     // The probe's read: print what the trash holds and where each item came
     // from, then leave. It reads the same directories the window reads, so a
