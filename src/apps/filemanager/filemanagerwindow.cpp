@@ -830,9 +830,12 @@ QMessageBox *FileManagerWindow::createDeleteConfirmation(int count) const
 {
     auto *box = new QMessageBox(const_cast<FileManagerWindow *>(this));
     box->setWindowTitle(QStringLiteral("حذف نهائي"));
-    box->setText(count == 1 ? QStringLiteral("هتحذف العنصر ده نهائي؟")
-                            : QStringLiteral("هتحذف %1 عنصر نهائي؟").arg(count));
-    box->setInformativeText(QStringLiteral("مش هيروح لسلة المحذوفات، ومش هينفع ترجع فيه."));
+    box->setText(count == 1 ? QStringLiteral("هل تريد حذف هذا العنصر نهائيًا؟")
+                            : QStringLiteral("هل تريد حذف %1 عنصر نهائيًا؟").arg(count));
+    // The permanent-delete question says what actually happens: this file does NOT
+    // go to the trash and cannot be brought back. It used to say it in Egyptian
+    // colloquial, in the one dialog where a beginner most needs to be certain.
+    box->setInformativeText(QStringLiteral("لن يُنقل إلى سلة المحذوفات، ولن يمكن استرجاعه."));
     box->addButton(QStringLiteral("حذف"), QMessageBox::DestructiveRole);
     QPushButton *cancel = box->addButton(QStringLiteral("إلغاء"), QMessageBox::RejectRole);
     // The safe button is the default one: a stray Enter must not delete.

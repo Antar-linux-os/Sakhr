@@ -443,7 +443,7 @@ Sidebar::Sidebar(QWidget *parent)
         // ~/.local/share/Trash/files have lost their names' meaning without the
         // .trashinfo beside them), so this row opens the window that owns it.
         // The path is the marker the window reads.
-        {QStringLiteral("سلة المهملات"), Glyph::Trash, QStringLiteral("trash:")},
+        {QStringLiteral("سلة المحذوفات"), Glyph::Trash, QStringLiteral("trash:")},
     };
     devices_.append({QStringLiteral("القرص المحلي"), QStringLiteral("/")});
     layoutRows();
