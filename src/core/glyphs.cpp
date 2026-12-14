@@ -55,14 +55,25 @@ void drawTerminal(QPainter &p, qreal x, qreal y, qreal w, qreal h)
 
 void drawSettings(QPainter &p, qreal x, qreal y, qreal w, qreal h)
 {
-    p.drawEllipse(QRectF(x + w * 0.30, y + h * 0.30, w * 0.40, h * 0.40));
+    // A gear: the body circle, eight teeth standing on its edge, and the hole in
+    // the middle. The construction is the one this glyph always had; the rays
+    // that stood off the circle are gone because a circle with rays reads as a
+    // brightness sun, not as settings. Teeth are wider than rays were, so they
+    // read as teeth and not as spikes, and the pen is otherwise the tile pen.
+    const qreal cx = x + w * 0.5;
+    const qreal cy = y + h * 0.5;
+    p.drawEllipse(QPointF(cx, cy), w * 0.24, h * 0.24);
+    QPen tooth = p.pen();
+    tooth.setWidthF(qMax(2.0, w * 0.11));
+    p.save();
+    p.setPen(tooth);
     for (int angle = 0; angle < 360; angle += 45) {
         const qreal rad = angle * kPi / 180.0;
-        const qreal cx = x + w * 0.5;
-        const qreal cy = y + h * 0.5;
-        p.drawLine(QPointF(cx + std::cos(rad) * w * 0.24, cy + std::sin(rad) * h * 0.24),
+        p.drawLine(QPointF(cx + std::cos(rad) * w * 0.26, cy + std::sin(rad) * h * 0.26),
                    QPointF(cx + std::cos(rad) * w * 0.38, cy + std::sin(rad) * h * 0.38));
     }
+    p.restore();
+    p.drawEllipse(QPointF(cx, cy), w * 0.09, h * 0.09);
 }
 
 void drawStore(QPainter &p, qreal x, qreal y, qreal w, qreal h)
