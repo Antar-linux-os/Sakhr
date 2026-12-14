@@ -655,7 +655,7 @@ int main(int argc, char *argv[])
             // warn when the key is still not ours.
             auto attempts = std::make_shared<int>(0);
             auto grab = std::make_shared<std::function<void()>>();
-            *grab = [&superKey, &app, &runShortcut, attempts, grab]() {
+            *grab = [&superKey, &app, &runShortcut, &menu, &panel, menuRightEdge, attempts, grab]() {
                 QString error;
                 bool ok = false;
                 if (!superKey.hasConnection()) {
