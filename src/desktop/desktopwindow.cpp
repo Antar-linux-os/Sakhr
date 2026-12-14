@@ -11,7 +11,12 @@
 namespace sakhr {
 namespace {
 
-constexpr int kColumnWidth = 66;
+// The column is as wide as the tile it holds. At 66 the 124-pixel tile was cut
+// by the column's own right edge (1206+66=1272): the tile's box and its label are
+// drawn from the column's left, so everything past 1272 was clipped - the frame
+// showed «حذوفات» where the tile is supposed to read «سلة المحذوفات». The right
+// edge stays where it was; the column grows to the left.
+constexpr int kColumnWidth = 124;
 constexpr int kColumnRightMargin = 8;
 constexpr int kColumnTopMargin = 24;
 constexpr int kPanelReserve = 60;
